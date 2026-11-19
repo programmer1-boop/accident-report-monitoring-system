@@ -8,12 +8,12 @@ import android.os.Bundle;
 import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -35,8 +35,12 @@ public class CitizenReportsActivity extends AppCompatActivity {
         tabActive = findViewById(R.id.tabActive);
         tabResolved = findViewById(R.id.tabResolved);
 
+        ImageButton ibBack = findViewById(R.id.ibBack);
+        if (ibBack != null) {
+            ibBack.setOnClickListener(v -> finish());
+        }
+
         setupFilterTabs();
-        setupBottomNavigation();
         loadPersonalReports(currentFilter);
     }
 
@@ -89,39 +93,6 @@ public class CitizenReportsActivity extends AppCompatActivity {
         }
     }
 
-    private void setupBottomNavigation() {
-        BottomNavigationView bottomNavigation = findViewById(R.id.bottomNavigation);
-        if (bottomNavigation != null) {
-            bottomNavigation.setSelectedItemId(R.id.nav_my_reports);
-            bottomNavigation.setOnItemSelectedListener(item -> {
-                int itemId = item.getItemId();
-                if (itemId == R.id.nav_home) {
-                    Intent intent = new Intent(CitizenReportsActivity.this, CitizenDashboardActivity.class);
-                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    startActivity(intent);
-                    finish();
-                    return true;
-                } else if (itemId == R.id.nav_my_reports) {
-                    return true;
-                } else if (itemId == R.id.nav_camera) {
-                    Intent intent = new Intent(CitizenReportsActivity.this, GuestReportActivity.class);
-                    startActivity(intent);
-                    return true;
-                } else if (itemId == R.id.nav_notifications) {
-                    Intent intent = new Intent(CitizenReportsActivity.this, CitizenAlertsActivity.class);
-                    startActivity(intent);
-                    finish();
-                    return true;
-                } else if (itemId == R.id.nav_profile) {
-                    Intent intent = new Intent(CitizenReportsActivity.this, CitizenProfileActivity.class);
-                    startActivity(intent);
-                    return true;
-                }
-                return false;
-            });
-        }
-    }
-
     private void loadPersonalReports(String filter) {
         if (containerReports == null) return;
 
@@ -159,78 +130,73 @@ public class CitizenReportsActivity extends AppCompatActivity {
 
             for (int i = 0; i < filteredReports.length(); i++) {
                 JSONObject rep = filteredReports.getJSONObject(i);
-                String ref = rep.optString("incident_reference", "ARMS-VAL");
-                String type = rep.optString("incident_type", "EMERGENCY");
-                String status = rep.optString("current_status", "SUBMITTED");
-                String address = rep.optString("landmark_address", "Valencia City");
-                String desc = rep.optString("description", "");
-                String date = rep.optString("created_at", "Just now");
-                String photoBase64 = rep.optString("photo_base64", "");
-                boolean hasVideo = rep.optBoolean("has_video", false);
-                String videoUri = rep.optString("video_uri", "");
+                renderReportCard(rep);
+            }
 
-                View cardView = LayoutInflater.from(this).inflate(R.layout.item_recent_report, containerReports, false);
+        } catch (Exception ignored) {}
+    }
 
-                TextView tvRef = cardView.findViewById(R.id.tvReportRef);
-                TextView tvStatus = cardView.findViewById(R.id.tvReportStatus);
-                TextView tvLocation = cardView.findViewById(R.id.tvReportLocation);
-                TextView tvTime = cardView.findViewById(R.id.tvReportTime);
-                ImageView ivThumb = cardView.findViewById(R.id.ivReportThumb);
+    private void renderReportCard(JSONObject rep) {
+        try {
+            String ref = rep.optString("incident_reference", "ARMS-VAL");
+            String type = rep.optString("incident_type", "EMERGENCY");
+            String status = rep.optString("current_status", "SUBMITTED");
+            String address = rep.optString("landmark_address", "Valencia City");
+            String desc = rep.optString("description", "");
+            String date = rep.optString("created_at", "Just now");
+            String photoBase64 = rep.optString("photo_base64", "");
 
-                if (tvRef != null) tvRef.setText("#" + ref);
-                if (tvStatus != null) {
-                    String displayStatus = status;
-                    if (displayStatus.toUpperCase().contains("DISPATCHED")) {
-                        displayStatus = "DISPATCHED";
-                    }
-                    tvStatus.setText("● " + displayStatus);
-                    if (status.equalsIgnoreCase("RESOLVED")) {
-                        tvStatus.setBackgroundColor(Color.parseColor("#E8F5E9"));
-                        tvStatus.setTextColor(Color.parseColor("#2E9D68"));
-                    } else {
-                        tvStatus.setBackgroundColor(Color.parseColor("#FFEBEE"));
-                        tvStatus.setTextColor(Color.parseColor("#DC2626"));
-                    }
+            View cardView = LayoutInflater.from(this).inflate(R.layout.item_recent_report, containerReports, false);
+
+            TextView tvRef = cardView.findViewById(R.id.tvReportRef);
+            TextView tvStatus = cardView.findViewById(R.id.tvReportStatus);
+            TextView tvLocation = cardView.findViewById(R.id.tvReportLocation);
+            TextView tvTime = cardView.findViewById(R.id.tvReportTime);
+            ImageView ivThumb = cardView.findViewById(R.id.ivReportThumb);
+
+            if (tvRef != null) tvRef.setText("#" + ref);
+            if (tvStatus != null) {
+                String displayStatus = status;
+                if (displayStatus.toUpperCase().contains("DISPATCHED")) {
+                    displayStatus = "DISPATCHED";
                 }
-                if (tvLocation != null) tvLocation.setText("📍 " + address);
-                if (tvTime != null) tvTime.setText("🕒 " + date);
+                tvStatus.setText("● " + displayStatus);
+                if (status.equalsIgnoreCase("RESOLVED")) {
+                    tvStatus.setBackgroundColor(Color.parseColor("#E8F5E9"));
+                    tvStatus.setTextColor(Color.parseColor("#2E9D68"));
+                } else {
+                    tvStatus.setBackgroundColor(Color.parseColor("#FFEBEE"));
+                    tvStatus.setTextColor(Color.parseColor("#DC2626"));
+                }
+            }
+            if (tvLocation != null) tvLocation.setText("📍 " + address);
+            if (tvTime != null) tvTime.setText("🕒 " + date);
 
-                if (ivThumb != null) {
-                    try {
-                        if (photoBase64 != null && !photoBase64.trim().isEmpty()) {
-                            byte[] decoded = Base64.decode(photoBase64, Base64.NO_WRAP);
-                            Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
-                            if (bmp != null) {
-                                ivThumb.setImageBitmap(bmp);
-                            }
-                        } else {
-                            Bitmap bmp = Bitmap.createBitmap(200, 150, Bitmap.Config.ARGB_8888);
-                            android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
-                            canvas.drawColor(android.graphics.Color.parseColor("#142B4A"));
-                            android.graphics.Paint paint = new android.graphics.Paint();
-                            paint.setColor(android.graphics.Color.WHITE);
-                            paint.setTextSize(24f);
-                            canvas.drawText("ARMS", 20f, 85f, paint);
+            if (ivThumb != null) {
+                try {
+                    if (photoBase64 != null && !photoBase64.trim().isEmpty()) {
+                        byte[] decoded = Base64.decode(photoBase64, Base64.NO_WRAP);
+                        Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
+                        if (bmp != null) {
                             ivThumb.setImageBitmap(bmp);
                         }
-                    } catch (Exception ignored) {}
-                }
-
-                cardView.setOnClickListener(v -> {
-                    Intent intent = new Intent(this, CitizenReportDetailsActivity.class);
-                    intent.putExtra("incident_type", type);
-                    intent.putExtra("incident_ref", ref);
-                    intent.putExtra("status", status);
-                    intent.putExtra("location", address);
-                    intent.putExtra("description", desc);
-                    intent.putExtra("photo_base64", photoBase64);
-                    intent.putExtra("has_video", hasVideo);
-                    intent.putExtra("video_uri", videoUri);
-                    startActivity(intent);
-                });
-
-                containerReports.addView(cardView);
+                    } else {
+                        ivThumb.setImageResource(R.drawable.ic_reports);
+                    }
+                } catch (Exception ignored) {}
             }
+
+            cardView.setOnClickListener(v -> {
+                Intent intent = new Intent(this, CitizenReportDetailsActivity.class);
+                intent.putExtra("incident_type", type);
+                intent.putExtra("incident_ref", ref);
+                intent.putExtra("status", status);
+                intent.putExtra("location", address);
+                intent.putExtra("description", desc);
+                startActivity(intent);
+            });
+
+            containerReports.addView(cardView);
         } catch (Exception ignored) {}
     }
 }

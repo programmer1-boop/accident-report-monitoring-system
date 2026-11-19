@@ -57,6 +57,22 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Dispatcher Mobile Dashboard Activity -->
+        <activity
+            android:name=".DispatcherDashboardActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".DispatcherCustomMapActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".DispatcherReportDetailsActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Welcome / First-Choice Access Selection Screen -->
         <activity
             android:name=".WelcomeActivity"
@@ -103,29 +119,8 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Responder Dashboard Activities -->
         <activity
-            android:name=".ResponderDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".BfpDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderAssignedActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderHistoryActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderAlertsActivity"
+            android:name=".CitizenHistoryActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />
 

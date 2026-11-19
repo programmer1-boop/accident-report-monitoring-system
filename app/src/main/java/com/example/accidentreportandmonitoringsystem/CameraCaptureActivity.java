@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.widget.ImageButton;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -14,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.google.android.material.button.MaterialButton;
 
 import java.io.ByteArrayOutputStream;
 
@@ -25,13 +27,20 @@ public class CameraCaptureActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().getDecorView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        setContentView(R.layout.activity_camera_capture);
+
+        ImageButton ibBack = findViewById(R.id.ibBack);
+        MaterialButton btnCapturePhotoEvidence = findViewById(R.id.btnCapturePhotoEvidence);
+
+        if (ibBack != null) {
+            ibBack.setOnClickListener(v -> finish());
+        }
 
         cameraLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    Toast.makeText(this, "📸 Media captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "📸 Photo captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
 
                     String photoBase64 = "";
                     try {
@@ -57,14 +66,18 @@ public class CameraCaptureActivity extends AppCompatActivity {
             }
         );
 
-        checkAndLaunchNativeCamera();
+        if (btnCapturePhotoEvidence != null) {
+            btnCapturePhotoEvidence.setOnClickListener(v -> checkAndLaunchCamera());
+        }
+
+        checkAndLaunchCamera();
     }
 
-    private void checkAndLaunchNativeCamera() {
+    private void checkAndLaunchCamera() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             launchNativeCameraApp();
         } else {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, CAMERA_PERMISSION_CODE);
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
         }
     }
 
@@ -85,7 +98,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 launchNativeCameraApp();
             } else {
-                Toast.makeText(this, "Camera and audio permissions are required to capture evidence.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Camera permission is required.", Toast.LENGTH_SHORT).show();
                 finish();
             }
         }

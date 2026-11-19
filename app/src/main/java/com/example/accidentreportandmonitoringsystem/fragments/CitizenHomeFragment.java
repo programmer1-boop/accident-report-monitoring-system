@@ -1,5 +1,6 @@
 package com.example.accidentreportandmonitoringsystem.fragments;
 
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -7,7 +8,9 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,19 +19,67 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
+import com.google.android.material.button.MaterialButton;
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 public class CitizenHomeFragment extends Fragment {
 
     private SessionManager sessionManager;
     private LinearLayout containerHomeRecentReports;
+    private ActivityResultLauncher<Intent> galleryLauncher;
+    private AlertDialog activeProfileDialog = null;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        galleryLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    Uri imageUri = result.getData().getData();
+                    if (imageUri != null) {
+                        try {
+                            InputStream inputStream = requireContext().getContentResolver().openInputStream(imageUri);
+                            Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
+                            if (inputStream != null) inputStream.close();
+
+                            if (bitmap != null) {
+                                Bitmap scaledBitmap = scaleBitmap(bitmap, 300);
+                                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 90, baos);
+                                String encoded = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT | Base64.NO_WRAP);
+                                sessionManager.saveProfileImageUri(encoded);
+
+                                Toast.makeText(requireContext(), "🖼️ Profile picture added successfully!", Toast.LENGTH_SHORT).show();
+
+                                requireActivity().runOnUiThread(() -> {
+                                    if (activeProfileDialog != null && activeProfileDialog.isShowing()) {
+                                        activeProfileDialog.dismiss();
+                                    }
+                                    checkProfilePicturePopup();
+                                });
+                            }
+                        } catch (Exception e) {
+                            Toast.makeText(requireContext(), "Error saving image: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }
+            }
+        );
+    }
 
     @Nullable
     @Override
@@ -38,6 +89,7 @@ public class CitizenHomeFragment extends Fragment {
         sessionManager = new SessionManager(requireContext());
         containerHomeRecentReports = view.findViewById(R.id.containerHomeRecentReports);
 
+        checkProfilePicturePopup();
         setupHotlineCopyButtons(view);
         loadRecentReportsInstantly();
 
@@ -47,7 +99,65 @@ public class CitizenHomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        checkProfilePicturePopup();
         loadRecentReportsInstantly();
+    }
+
+    private void checkProfilePicturePopup() {
+        if (isAdded() && getContext() != null) {
+            String avatar = sessionManager.getProfileImageUri();
+            boolean hasAvatar = (avatar != null && !avatar.trim().isEmpty() && !avatar.equals("null"));
+
+            if (hasAvatar) {
+                if (activeProfileDialog != null && activeProfileDialog.isShowing()) {
+                    activeProfileDialog.dismiss();
+                }
+                return;
+            }
+
+            if (activeProfileDialog == null || !activeProfileDialog.isShowing()) {
+                View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_profile_reminder, null);
+                activeProfileDialog = new AlertDialog.Builder(requireContext())
+                    .setView(dialogView)
+                    .setCancelable(false)
+                    .create();
+
+                if (activeProfileDialog.getWindow() != null) {
+                    activeProfileDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                }
+
+                MaterialButton btnAddPhoto = dialogView.findViewById(R.id.btnDialogAddPhoto);
+                MaterialButton btnLater = dialogView.findViewById(R.id.btnDialogLater);
+
+                if (btnAddPhoto != null) {
+                    btnAddPhoto.setOnClickListener(v -> {
+                        Intent pickIntent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                        galleryLauncher.launch(pickIntent);
+                    });
+                }
+
+                if (btnLater != null) {
+                    btnLater.setOnClickListener(v -> activeProfileDialog.dismiss());
+                }
+
+                activeProfileDialog.show();
+            }
+        }
+    }
+
+    private Bitmap scaleBitmap(Bitmap bm, int maxSize) {
+        int width = bm.getWidth();
+        int height = bm.getHeight();
+        if (width <= maxSize && height <= maxSize) return bm;
+        float bitmapRatio = (float) width / (float) height;
+        if (bitmapRatio > 1) {
+            width = maxSize;
+            height = (int) (width / bitmapRatio);
+        } else {
+            height = maxSize;
+            width = (int) (height * bitmapRatio);
+        }
+        return Bitmap.createScaledBitmap(bm, width, height, true);
     }
 
     private void setupHotlineCopyButtons(View view) {
@@ -93,8 +203,6 @@ public class CitizenHomeFragment extends Fragment {
                     String desc = rep.optString("description", "");
                     String dateStr = rep.optString("created_at", "Just now");
                     String photoBase64 = rep.optString("photo_base64", "");
-                    boolean hasVideo = rep.optBoolean("has_video", false);
-                    String videoUri = rep.optString("video_uri", "");
 
                     View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_recent_report, containerHomeRecentReports, false);
 

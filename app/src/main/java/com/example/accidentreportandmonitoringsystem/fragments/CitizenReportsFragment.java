@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.R;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import org.json.JSONArray;
@@ -47,7 +48,7 @@ public class CitizenReportsFragment extends Fragment {
 
         setupFilterTabs();
 
-        // Load local persistent reports immediately
+        // Load local persistent reports immediately & sync with PostgreSQL backend database
         loadAndDisplayReports();
 
         return view;
@@ -93,6 +94,61 @@ public class CitizenReportsFragment extends Fragment {
         } catch (Exception e) {
             allReportsCache = sessionManager.getLocalReports();
             displayReports(allReportsCache, currentFilter);
+        }
+
+        // Sync with PostgreSQL backend database so reinstalled app restores past reports
+        String token = sessionManager.getAuthToken();
+        if (token != null && !token.trim().isEmpty()) {
+            ApiClient.get("/incidents/my-reports", token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    try {
+                        JSONArray serverReports = response.optJSONArray("reports");
+                        if (serverReports != null && isAdded() && getActivity() != null) {
+                            for (int i = 0; i < serverReports.length(); i++) {
+                                JSONObject rep = serverReports.optJSONObject(i);
+                                if (rep != null) {
+                                    sessionManager.saveLocalReport(rep);
+                                    ValenciaGlobalIncidentStore.addReport(rep);
+                                }
+                            }
+                            requireActivity().runOnUiThread(() -> {
+                                try {
+                                    JSONArray local = sessionManager.getLocalReports();
+                                    JSONArray global = ValenciaGlobalIncidentStore.getReports();
+                                    JSONArray merged = new JSONArray();
+                                    Set<String> seenRefs = new HashSet<>();
+                                    if (global != null) {
+                                        for (int i = 0; i < global.length(); i++) {
+                                            JSONObject r = global.getJSONObject(i);
+                                            String ref = r.optString("incident_reference", "");
+                                            if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                                                seenRefs.add(ref);
+                                                merged.put(r);
+                                            }
+                                        }
+                                    }
+                                    if (local != null) {
+                                        for (int i = 0; i < local.length(); i++) {
+                                            JSONObject r = local.getJSONObject(i);
+                                            String ref = r.optString("incident_reference", "");
+                                            if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                                                seenRefs.add(ref);
+                                                merged.put(r);
+                                            }
+                                        }
+                                    }
+                                    allReportsCache = merged;
+                                    displayReports(allReportsCache, currentFilter);
+                                } catch (Exception ignored) {}
+                            });
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                @Override
+                public void onError(int statusCode, String errorMessage) {}
+            });
         }
     }
 
@@ -228,9 +284,7 @@ public class CitizenReportsFragment extends Fragment {
                     startActivity(intent);
                 });
 
-                if (containerReports != null) {
-                    containerReports.addView(cardView);
-                }
+                containerReports.addView(cardView);
             }
         } catch (Exception ignored) {}
     }

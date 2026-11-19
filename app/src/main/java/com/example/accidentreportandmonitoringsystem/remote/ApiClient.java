@@ -16,8 +16,8 @@ import java.util.concurrent.Executors;
 
 public class ApiClient {
 
-    // Use 10.0.2.2 for Android Emulator to connect to PC backend server instantly without Wi-Fi/firewall issues!
-    // (Or use your PC's local IP like 192.168.x.x if testing on a physical phone).
+    // Use 10.0.2.2 for Android Emulator to connect to PC backend server instantly!
+    // (If testing on a physical phone, replace 10.0.2.2 with your PC's local Wi-Fi IPv4 address e.g. 192.168.1.50).
     public static final String BASE_URL = "http://10.0.2.2:5000/api";
 
     private static final ExecutorService executor = Executors.newCachedThreadPool();
@@ -46,8 +46,8 @@ public class ApiClient {
             conn.setRequestMethod(method);
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(5000);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
 
             if (authToken != null && !authToken.trim().isEmpty()) {
                 conn.setRequestProperty("Authorization", "Bearer " + authToken);

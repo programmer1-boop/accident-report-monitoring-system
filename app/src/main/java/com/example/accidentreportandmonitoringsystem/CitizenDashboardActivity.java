@@ -75,6 +75,11 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         }
     }
 
+    public void switchToProfileTab() {
+        switchFragment(profileFragment);
+        updateActiveTab(3);
+    }
+
     private void setupBottomNavigation() {
         if (navHome != null) {
             navHome.setOnClickListener(v -> {

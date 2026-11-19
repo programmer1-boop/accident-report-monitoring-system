@@ -25,10 +25,10 @@ public class SplashActivity extends AppCompatActivity {
                     String email = sessionManager.getUserEmail() != null ? sessionManager.getUserEmail().toLowerCase() : "";
                     if ("ADMIN".equalsIgnoreCase(role) || email.contains("admin")) {
                         intent = new Intent(SplashActivity.this, AdminDashboardActivity.class);
-                    } else if ("CITIZEN".equalsIgnoreCase(role)) {
-                        intent = new Intent(SplashActivity.this, CitizenDashboardActivity.class);
+                    } else if ("DISPATCHER".equalsIgnoreCase(role) || email.contains("dispatcher")) {
+                        intent = new Intent(SplashActivity.this, DispatcherDashboardActivity.class);
                     } else {
-                        intent = new Intent(SplashActivity.this, ResponderDashboardActivity.class);
+                        intent = new Intent(SplashActivity.this, CitizenDashboardActivity.class);
                     }
                 } else {
                     intent = new Intent(SplashActivity.this, WelcomeActivity.class);

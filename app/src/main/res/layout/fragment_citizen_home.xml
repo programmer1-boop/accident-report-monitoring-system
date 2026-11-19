@@ -94,9 +94,9 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Copy Hotline"
-                    android:src="@drawable/ic_content_copy"
-                    app:tint="#64748B" />
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_reports"
+                    app:tint="@color/arms_navy" />
             </RelativeLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -126,7 +126,7 @@
                     android:background="@drawable/shutter_inner_circle"
                     android:contentDescription="@string/app_name"
                     android:padding="8dp"
-                    android:src="@drawable/ic_camera"
+                    android:src="@drawable/ic_alert"
                     app:tint="#64748B" />
 
                 <LinearLayout
@@ -164,9 +164,9 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Copy Hotline"
-                    android:src="@drawable/ic_content_copy"
-                    app:tint="#64748B" />
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_reports"
+                    app:tint="@color/arms_navy" />
             </RelativeLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -234,19 +234,19 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Copy Hotline"
-                    android:src="@drawable/ic_content_copy"
-                    app:tint="#64748B" />
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_reports"
+                    app:tint="@color/arms_navy" />
             </RelativeLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 4. Medical / City Hospital Individual Card with Copy Icon -->
+        <!-- 4. Medical / HEMS Individual Card with Copy Icon -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardMed"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="24dp"
             app:cardBackgroundColor="@color/arms_card_bg"
             app:cardCornerRadius="16dp"
             app:cardElevation="2dp"
@@ -282,7 +282,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="HEMS / City Health Office"
+                        android:text="HEMS (Health Office / Medical)"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -305,20 +305,20 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Copy Hotline"
-                    android:src="@drawable/ic_content_copy"
-                    app:tint="#64748B" />
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_reports"
+                    app:tint="@color/arms_navy" />
             </RelativeLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Recent Reports Section Title -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:layout_marginBottom="12dp"
-            android:text="Recent Emergency Reports"
+            android:text="Your Recent Emergency Reports"
             android:textColor="@color/arms_navy"
-            android:textSize="18sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <LinearLayout

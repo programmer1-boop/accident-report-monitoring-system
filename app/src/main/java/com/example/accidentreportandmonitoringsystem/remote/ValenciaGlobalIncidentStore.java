@@ -1,7 +1,11 @@
 package com.example.accidentreportandmonitoringsystem.remote;
 
+import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class ValenciaGlobalIncidentStore {
     private static final JSONArray globalReports = new JSONArray();
@@ -41,6 +45,54 @@ public class ValenciaGlobalIncidentStore {
 
     public static synchronized JSONArray getReports() {
         return globalReports;
+    }
+
+    public static synchronized JSONArray getAllReportsCombined(Context context) {
+        JSONArray combined = new JSONArray();
+        Set<String> seenRefs = new HashSet<>();
+
+        try {
+            JSONArray globals = getReports();
+            for (int i = 0; i < globals.length(); i++) {
+                JSONObject r = globals.optJSONObject(i);
+                if (r != null) {
+                    String ref = r.optString("incident_reference", "");
+                    if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                        seenRefs.add(ref);
+                        combined.put(r);
+                    }
+                }
+            }
+
+            if (context != null) {
+                SessionManager sm = new SessionManager(context);
+                JSONArray locals = sm.getLocalReports();
+                for (int i = 0; i < locals.length(); i++) {
+                    JSONObject r = locals.optJSONObject(i);
+                    if (r != null) {
+                        String ref = r.optString("incident_reference", "");
+                        if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                            seenRefs.add(ref);
+                            combined.put(r);
+                        }
+                    }
+                }
+
+                JSONArray resolved = sm.getResolvedHistory();
+                for (int i = 0; i < resolved.length(); i++) {
+                    JSONObject r = resolved.optJSONObject(i);
+                    if (r != null) {
+                        String ref = r.optString("incident_reference", "");
+                        if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                            seenRefs.add(ref);
+                            combined.put(r);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        return combined;
     }
 
     public static synchronized void addNotification(JSONObject notif) {

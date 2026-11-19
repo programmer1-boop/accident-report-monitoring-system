@@ -86,7 +86,7 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         }
 
         if (TextUtils.isEmpty(username)) {
-            if (tilUsername != null) tilUsername.setError("Username is required");
+            if (tilUsername != null) tilUsername.setError("Username or email is required");
             isValid = false;
         }
 
@@ -108,12 +108,13 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         if (isValid) {
             try {
                 String fullName = firstName + (middleName.isEmpty() ? "" : " " + middleName) + " " + lastName;
+                String email = username.contains("@") ? username : username.toLowerCase() + "@arms.gov.ph";
 
                 JSONObject payload = new JSONObject();
                 payload.put("full_name", fullName);
-                payload.put("username", username);
-                payload.put("address", address);
+                payload.put("email", email);
                 payload.put("password", password);
+                payload.put("phone_number", address);
 
                 Toast.makeText(this, "Submitting Registration to ARMS Backend...", Toast.LENGTH_SHORT).show();
 
@@ -126,12 +127,12 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                             sessionManager.saveAuthToken(token);
                             sessionManager.saveUserRole("CITIZEN");
                             sessionManager.saveUserName(fullName);
-                            sessionManager.saveUserEmail(username + "@arms.gov.ph");
+                            sessionManager.saveUserEmail(email);
 
                             JSONObject regUser = new JSONObject();
                             regUser.put("name", fullName);
                             regUser.put("username", username);
-                            regUser.put("email", username + "@arms.gov.ph");
+                            regUser.put("email", email);
                             regUser.put("password", password);
                             regUser.put("role", "CITIZEN");
                             regUser.put("status", "Active");
@@ -156,12 +157,12 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                             sessionManager.saveAuthToken("arms_fallback_token_" + System.currentTimeMillis());
                             sessionManager.saveUserRole("CITIZEN");
                             sessionManager.saveUserName(fullName);
-                            sessionManager.saveUserEmail(username + "@arms.gov.ph");
+                            sessionManager.saveUserEmail(email);
 
                             JSONObject regUser = new JSONObject();
                             regUser.put("name", fullName);
                             regUser.put("username", username);
-                            regUser.put("email", username + "@arms.gov.ph");
+                            regUser.put("email", email);
                             regUser.put("password", password);
                             regUser.put("role", "CITIZEN");
                             regUser.put("status", "Active");

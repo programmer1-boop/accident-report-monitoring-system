@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import com.example.accidentreportandmonitoringsystem.CitizenHistoryActivity;
 import com.example.accidentreportandmonitoringsystem.EditProfileActivity;
 import com.example.accidentreportandmonitoringsystem.HelpSupportActivity;
 import com.example.accidentreportandmonitoringsystem.R;
@@ -79,11 +80,9 @@ public class CitizenProfileFragment extends Fragment {
                                 saveImageLocally(scaledBitmap);
 
                                 if (ivProfileAvatar != null) {
-                                    ivProfileAvatar.post(() -> {
-                                        ivProfileAvatar.setImageBitmap(scaledBitmap);
-                                        ivProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                                        ivProfileAvatar.requestLayout();
-                                    });
+                                    ivProfileAvatar.setImageBitmap(scaledBitmap);
+                                    ivProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                    ivProfileAvatar.requestLayout();
                                 }
                                 Toast.makeText(requireContext(), "🖼️ Profile picture updated successfully!", Toast.LENGTH_SHORT).show();
                             }
@@ -186,6 +185,16 @@ public class CitizenProfileFragment extends Fragment {
         setupMenuRow(view, R.id.menuMedicalInfo);
         setupMenuRow(view, R.id.menuSecurity);
         setupMenuRow(view, R.id.menuNotificationsSetting);
+
+        View menuHistory = view.findViewById(R.id.menuReportHistory);
+        if (menuHistory != null) {
+            menuHistory.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                Intent intent = new Intent(requireContext(), CitizenHistoryActivity.class);
+                startActivity(intent);
+            });
+        }
 
         View menuPrivacy = view.findViewById(R.id.menuPrivacy);
         if (menuPrivacy != null) {
