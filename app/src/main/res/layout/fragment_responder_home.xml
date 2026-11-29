@@ -3,58 +3,125 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8FAFC"
+    android:background="@color/responder_surface_subtle"
     android:orientation="vertical">
 
-    <!-- Top Bar: Agency-Branded Header with Notification Bell -->
-    <RelativeLayout
+    <!-- Agency-Branded Hero Header -->
+    <LinearLayout
         android:id="@+id/rlResponderHeader"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="@color/arms_navy"
-        android:paddingHorizontal="16dp"
-        app:elevation="2dp">
+        android:layout_height="wrap_content"
+        android:background="@color/responder_pnp_primary"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="18dp">
 
-        <TextView
-            android:id="@+id/tvResponderHeaderTitle"
-            android:layout_width="wrap_content"
+        <!-- Top Utility Row: Agency Badge, Duty Pill, Map & Bell -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="Responder Command Center"
-            android:textColor="@color/arms_white"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <FrameLayout
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true">
-
-            <ImageButton
-                android:id="@+id/ibResponderHeaderBell"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_gravity="center"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Notifications"
-                android:src="@drawable/ic_bell"
-                app:tint="@color/arms_white" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/tvResponderHeaderAlertBadge"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_gravity="top|end"
-                android:layout_margin="2dp"
-                android:background="@drawable/bg_badge_red"
-                android:gravity="center"
-                android:text="1"
+                android:id="@+id/tvAgencyRoleBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_responder_pill"
+                android:backgroundTint="#33FFFFFF"
+                android:letterSpacing="0.06"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:text="EMERGENCY RESPONDER"
+                android:textAllCaps="true"
                 android:textColor="@color/arms_white"
-                android:textSize="9sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
-        </FrameLayout>
-    </RelativeLayout>
+
+            <TextView
+                android:id="@+id/tvDutyStatusPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_responder_pill"
+                android:backgroundTint="#DCFCE7"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
+                android:text="● ON DUTY"
+                android:textColor="#166534"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/ibResponderQuickMap"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Accident Map"
+                android:src="@drawable/ic_responder_map"
+                app:tint="@color/arms_white" />
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp">
+
+                <ImageButton
+                    android:id="@+id/ibResponderHeaderBell"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Notifications"
+                    android:src="@drawable/ic_bell"
+                    app:tint="@color/arms_white" />
+
+                <TextView
+                    android:id="@+id/tvResponderHeaderAlertBadge"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="2dp"
+                    android:background="@drawable/bg_badge_red"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textColor="@color/arms_white"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Dashboard Title & Officer Info -->
+        <TextView
+            android:id="@+id/tvResponderHeaderTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Responder Dashboard"
+            android:textColor="@color/arms_white"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvOfficeName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Valencia City Emergency Agency • Officer"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
@@ -69,194 +136,300 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Top White Greeting & Stat Cards Header Block with Shadow & Border -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- Section 1: 2x2 Agency KPI Summary Grid (Exact 4 Metrics per MD Sections 6-9) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:letterSpacing="0.08"
+                android:text="DASHBOARD METRICS"
+                android:textColor="@color/responder_text_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <!-- KPI Row 1 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="3dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
+                android:layout_marginBottom="10dp"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
+                <!-- KPI Card 1 -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardKpi1"
+                    android:layout_width="0dp"
+                    android:layout_height="104dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="#FFFBEB"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="1dp"
+                    app:strokeColor="#FDE68A"
+                    app:strokeWidth="1.2dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Good evening!"
-                        android:textColor="@color/arms_navy"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvOfficeName"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Emergency Response Team"
-                        android:textColor="@color/arms_secondary_text"
-                        android:textSize="13sp" />
-
-                    <!-- 2 Stat Cards (Ongoing & Resolved) -->
-                    <LinearLayout
+                    <RelativeLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="20dp"
-                        android:orientation="horizontal">
+                        android:layout_height="match_parent"
+                        android:padding="14dp">
 
-                        <!-- Ongoing Card -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="0dp"
+                        <TextView
+                            android:id="@+id/tvKpiLabel1"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            app:cardBackgroundColor="#FFF3E0"
-                            app:cardCornerRadius="16dp"
-                            app:cardElevation="1dp"
-                            app:strokeColor="#FCD34D"
-                            app:strokeWidth="1dp">
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="New Incidents"
+                            android:textColor="#334155"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="14dp">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Ongoing"
-                                    android:textColor="@color/arms_secondary_text"
-                                    android:textSize="12sp" />
-
-                                <TextView
-                                    android:id="@+id/tvCountOngoing"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="4dp"
-                                    android:text="00"
-                                    android:textColor="#D97706"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <!-- Resolved Card -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="0dp"
+                        <TextView
+                            android:id="@+id/tvKpiCount1"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            app:cardBackgroundColor="#E8F5E9"
-                            app:cardCornerRadius="16dp"
-                            app:cardElevation="1dp"
-                            app:strokeColor="#86EFAC"
-                            app:strokeWidth="1dp">
+                            android:layout_alignParentBottom="true"
+                            android:text="00"
+                            android:textColor="#B45309"
+                            android:textSize="26sp"
+                            android:textStyle="bold" />
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="14dp">
+                        <ImageView
+                            android:id="@+id/ivKpiIcon1"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_alignParentEnd="true"
+                            android:layout_alignParentBottom="true"
+                            android:contentDescription="@string/app_name"
+                            android:src="@drawable/ic_alert"
+                            app:tint="#B45309" />
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Resolved"
-                                    android:textColor="@color/arms_secondary_text"
-                                    android:textSize="12sp" />
+                <!-- KPI Card 2 -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardKpi2"
+                    android:layout_width="0dp"
+                    android:layout_height="104dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="#EFF6FF"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="1dp"
+                    app:strokeColor="#BFDBFE"
+                    app:strokeWidth="1.2dp">
 
-                                <TextView
-                                    android:id="@+id/tvCountResolved"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="4dp"
-                                    android:text="00"
-                                    android:textColor="@color/arms_green"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
+                    <RelativeLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="14dp">
 
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                        <TextView
+                            android:id="@+id/tvKpiLabel2"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="Assigned Cases"
+                            android:textColor="#334155"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
-            <!-- Emergency Hotline Card with Rotating Animated Gradient Border -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardResponderHotline"
+                        <TextView
+                            android:id="@+id/tvKpiCount2"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentBottom="true"
+                            android:text="00"
+                            android:textColor="#1D4ED8"
+                            android:textSize="26sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:id="@+id/ivKpiIcon2"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_alignParentEnd="true"
+                            android:layout_alignParentBottom="true"
+                            android:contentDescription="@string/app_name"
+                            android:src="@drawable/ic_responder_clipboard"
+                            app:tint="#1D4ED8" />
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- KPI Row 2 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="3dp"
-                app:strokeWidth="0dp">
+                android:layout_marginBottom="20dp"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
+                <!-- KPI Card 3 -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardKpi3"
+                    android:layout_width="0dp"
+                    android:layout_height="104dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="#EEF2FF"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="1dp"
+                    app:strokeColor="#C7D2FE"
+                    app:strokeWidth="1.2dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Emergency Hotline"
-                        android:textColor="@color/arms_navy"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Valencia City Command Center"
-                        android:textColor="@color/arms_secondary_text"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvResponderHotlineNum"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="(088) 828-1234"
-                        android:textColor="#D92D39"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnCallResponderHotline"
-                        style="@style/Widget.ARMS.Button.Emergency"
+                    <RelativeLayout
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="16dp"
-                        android:text="Call Hotline"
-                        android:textSize="14sp"
-                        app:cornerRadius="12dp"
-                        app:elevation="2dp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                        android:layout_height="match_parent"
+                        android:padding="14dp">
 
-            <!-- My Assigned Incidents Section Header -->
+                        <TextView
+                            android:id="@+id/tvKpiLabel3"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="Under Investigation"
+                            android:textColor="#334155"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvKpiCount3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentBottom="true"
+                            android:text="00"
+                            android:textColor="#4338CA"
+                            android:textSize="26sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:id="@+id/ivKpiIcon3"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_alignParentEnd="true"
+                            android:layout_alignParentBottom="true"
+                            android:contentDescription="@string/app_name"
+                            android:src="@drawable/ic_shield"
+                            app:tint="#4338CA" />
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- KPI Card 4 -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardKpi4"
+                    android:layout_width="0dp"
+                    android:layout_height="104dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="#ECFDF5"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="1dp"
+                    app:strokeColor="#A7F3D0"
+                    app:strokeWidth="1.2dp">
+
+                    <RelativeLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:id="@+id/tvKpiLabel4"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="Completed Cases"
+                            android:textColor="#334155"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvKpiCount4"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentBottom="true"
+                            android:text="00"
+                            android:textColor="#16865C"
+                            android:textSize="26sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:id="@+id/ivKpiIcon4"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_alignParentEnd="true"
+                            android:layout_alignParentBottom="true"
+                            android:contentDescription="@string/app_name"
+                            android:src="@drawable/ic_responder_check"
+                            app:tint="#16865C" />
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- Section 2: Agency Operations Menu (Exact MD Dashboard Modules) -->
             <RelativeLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:paddingHorizontal="4dp">
+                android:layout_marginBottom="10dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="My Assigned Incidents"
+                    android:letterSpacing="0.08"
+                    android:text="AGENCY OPERATIONS"
+                    android:textColor="@color/responder_text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvAgencyTagline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    android:text="Valencia City, Bukidnon"
+                    android:textColor="#94A3B8"
+                    android:textSize="11sp" />
+            </RelativeLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                app:cardBackgroundColor="@color/arms_card_bg"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/responder_border_soft"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:id="@+id/containerAgencyOperationsMenu"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Section 3: Live Priority Dispatches Queue -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp">
+
+                <TextView
+                    android:id="@+id/tvLiveQueueTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Active Dispatches"
                     android:textColor="@color/arms_navy"
-                    android:textSize="15sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -265,20 +438,22 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:text="View All"
-                    android:textColor="#2563EB"
-                    android:textSize="13sp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="4dp"
+                    android:text="View All ›"
+                    android:textColor="@color/responder_pnp_accent"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </RelativeLayout>
 
-            <!-- Container for ALL Ongoing Active Incidents -->
             <LinearLayout
                 android:id="@+id/containerResponderActiveIncidents"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="vertical">
-            </LinearLayout>
+                android:orientation="vertical" />
 
         </LinearLayout>
     </ScrollView>

@@ -146,6 +146,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".RedCrossDashboardActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ResponderAssignedActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />

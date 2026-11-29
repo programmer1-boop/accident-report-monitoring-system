@@ -27,6 +27,9 @@ public class SessionManager {
     private static final String KEY_ALERTS_HISTORY = "citizen_notifications_history";
     private static final String KEY_REGISTERED_USERS_JSON = "registered_users_json";
     private static final String KEY_PENDING_SYNC_REPORTS = "pending_sync_reports_queue";
+    private static final String KEY_RESPONDER_ON_DUTY = "responder_on_duty";
+    private static final String KEY_RESPONDER_NOTES_MAP = "responder_notes_map_json";
+    private static final String KEY_RESPONDER_CHECKLIST_MAP = "responder_checklist_map_json";
 
     private final Context context;
     private final SharedPreferences pref;
@@ -385,12 +388,111 @@ public class SessionManager {
         } catch (Exception ignored) {}
     }
 
+    public void saveResponderOnDuty(boolean onDuty) {
+        editor.putBoolean(KEY_RESPONDER_ON_DUTY, onDuty);
+        editor.apply();
+    }
+
+    public boolean isResponderOnDuty() {
+        return pref.getBoolean(KEY_RESPONDER_ON_DUTY, true);
+    }
+
+    public void appendResponderNote(String ref, String agency, String officerName, String noteText) {
+        if (ref == null || ref.trim().isEmpty() || noteText == null || noteText.trim().isEmpty()) return;
+        try {
+            JSONObject map = new JSONObject(pref.getString(KEY_RESPONDER_NOTES_MAP, "{}"));
+            JSONArray notesArr = map.optJSONArray(ref);
+            if (notesArr == null) notesArr = new JSONArray();
+            JSONObject entry = new JSONObject();
+            entry.put("agency", agency != null ? agency : "RESPONDER");
+            entry.put("author", officerName != null ? officerName : "Responder");
+            entry.put("note", noteText.trim());
+            entry.put("timestamp", new SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault()).format(new Date()));
+            JSONArray updated = new JSONArray();
+            updated.put(entry);
+            for (int i = 0; i < notesArr.length(); i++) {
+                updated.put(notesArr.getJSONObject(i));
+            }
+            map.put(ref, updated);
+            editor.putString(KEY_RESPONDER_NOTES_MAP, map.toString());
+            editor.apply();
+            ValenciaGlobalIncidentStore.appendResponderNote(ref, entry);
+        } catch (Exception ignored) {}
+    }
+
+    public JSONArray getResponderNotes(String ref) {
+        if (ref == null || ref.trim().isEmpty()) return new JSONArray();
+        try {
+            JSONObject map = new JSONObject(pref.getString(KEY_RESPONDER_NOTES_MAP, "{}"));
+            JSONArray localNotes = map.optJSONArray(ref);
+            if (localNotes != null && localNotes.length() > 0) {
+                return localNotes;
+            }
+        } catch (Exception ignored) {}
+        return ValenciaGlobalIncidentStore.getResponderNotes(ref);
+    }
+
+    public void saveResponderChecklist(String ref, String agency, boolean item1, boolean item2, boolean item3, boolean item4) {
+        if (ref == null || ref.trim().isEmpty()) return;
+        try {
+            JSONObject map = new JSONObject(pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}"));
+            JSONObject state = new JSONObject();
+            state.put("c1", item1);
+            state.put("c2", item2);
+            state.put("c3", item3);
+            state.put("c4", item4);
+            map.put(ref + "_" + (agency != null ? agency : "GEN"), state);
+            editor.putString(KEY_RESPONDER_CHECKLIST_MAP, map.toString());
+            editor.apply();
+        } catch (Exception ignored) {}
+    }
+
+    public JSONObject getResponderChecklist(String ref, String agency) {
+        if (ref == null || ref.trim().isEmpty()) return new JSONObject();
+        try {
+            JSONObject map = new JSONObject(pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}"));
+            JSONObject state = map.optJSONObject(ref + "_" + (agency != null ? agency : "GEN"));
+            return state != null ? state : new JSONObject();
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    public void referIncidentToMedicalCenter(String ref, String fromAgency, String referralNote) {
+        if (ref == null || ref.trim().isEmpty()) return;
+        try {
+            JSONArray reports = getLocalReports();
+            JSONArray updated = new JSONArray();
+            for (int i = 0; i < reports.length(); i++) {
+                JSONObject obj = reports.getJSONObject(i);
+                if (obj.optString("incident_reference").equals(ref)) {
+                    obj.put("current_status", "REFERRED");
+                    obj.put("referred_to", "Valencia Medical Center");
+                    obj.put("referred_from", fromAgency != null ? fromAgency : "RED_CROSS");
+                    String assigned = obj.optString("assigned_responders", "");
+                    if (!assigned.toUpperCase(Locale.ROOT).contains("MEDICAL")) {
+                        obj.put("assigned_responders", assigned.isEmpty() ? "MEDICAL_EMS" : assigned + ", MEDICAL_EMS");
+                    }
+                    saveResolvedReportToHistory(obj);
+                }
+                updated.put(obj);
+            }
+            editor.putString(KEY_LOCAL_REPORTS, updated.toString());
+            editor.apply();
+            ValenciaGlobalIncidentStore.referReport(ref, fromAgency, "Valencia Medical Center", referralNote);
+        } catch (Exception ignored) {}
+    }
+
     public void clearSession() {
         String registeredUsersJson = pref.getString(KEY_REGISTERED_USERS_JSON, "[]");
         String pendingSyncJson = pref.getString(KEY_PENDING_SYNC_REPORTS, "[]");
+        String notesMapJson = pref.getString(KEY_RESPONDER_NOTES_MAP, "{}");
+        String checklistMapJson = pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}");
         editor.clear();
         editor.putString(KEY_REGISTERED_USERS_JSON, registeredUsersJson);
         editor.putString(KEY_PENDING_SYNC_REPORTS, pendingSyncJson);
+        editor.putString(KEY_RESPONDER_NOTES_MAP, notesMapJson);
+        editor.putString(KEY_RESPONDER_CHECKLIST_MAP, checklistMapJson);
         editor.apply();
     }
 }

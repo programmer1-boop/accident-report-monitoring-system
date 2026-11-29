@@ -5,12 +5,16 @@
         android:icon="@drawable/ic_home"
         android:title="Home" />
     <item
+        android:id="@+id/nav_assigned"
+        android:icon="@drawable/ic_responder_clipboard"
+        android:title="Cases" />
+    <item
         android:id="@+id/nav_history"
-        android:icon="@drawable/ic_reports"
+        android:icon="@drawable/ic_responder_history"
         android:title="History" />
     <item
         android:id="@+id/nav_notifications"
-        android:icon="@drawable/ic_alert"
+        android:icon="@drawable/ic_bell"
         android:title="Alerts" />
     <item
         android:id="@+id/nav_profile"

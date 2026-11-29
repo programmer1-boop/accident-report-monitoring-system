@@ -1,15 +1,13 @@
 package com.example.accidentreportandmonitoringsystem.fragments;
 
-import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.net.Uri;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,31 +15,39 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
-import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;
 import com.example.accidentreportandmonitoringsystem.R;
+import com.example.accidentreportandmonitoringsystem.ResponderDashboardActivity;
+import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
-import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
-import com.example.accidentreportandmonitoringsystem.utils.RotatingGradientDrawable;
+import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 public class ResponderHomeFragment extends Fragment {
 
     private SessionManager sessionManager;
-    private TextView tvCountOngoing, tvCountResolved, tvOfficeName;
+    private ResponderAgencyConfig agencyConfig;
+
+    private View rlHeader;
+    private TextView tvAgencyRoleBadge, tvDutyStatusPill, tvResponderHeaderTitle, tvOfficeName;
+    private TextView tvResponderHeaderAlertBadge, tvAgencyTagline, tvViewAll;
+    private ImageButton ibResponderQuickMap, ibResponderHeaderBell;
+
+    private MaterialCardView[] kpiCards;
+    private TextView[] kpiLabels;
+    private TextView[] kpiCounts;
+    private ImageView[] kpiIcons;
+
+    private LinearLayout containerAgencyOperationsMenu;
     private LinearLayout containerResponderActiveIncidents;
-    private ImageButton ibResponderHeaderBell;
-    private TextView tvResponderHeaderAlertBadge;
 
     @Nullable
     @Override
@@ -49,280 +55,407 @@ public class ResponderHomeFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_responder_home, container, false);
 
         sessionManager = new SessionManager(requireContext());
-        tvCountOngoing = view.findViewById(R.id.tvCountOngoing);
-        tvCountResolved = view.findViewById(R.id.tvCountResolved);
+        agencyConfig = ResponderAgencyConfig.resolve(requireContext());
+
+        rlHeader = view.findViewById(R.id.rlResponderHeader);
+        tvAgencyRoleBadge = view.findViewById(R.id.tvAgencyRoleBadge);
+        tvDutyStatusPill = view.findViewById(R.id.tvDutyStatusPill);
+        tvResponderHeaderTitle = view.findViewById(R.id.tvResponderHeaderTitle);
         tvOfficeName = view.findViewById(R.id.tvOfficeName);
+        tvResponderHeaderAlertBadge = view.findViewById(R.id.tvResponderHeaderAlertBadge);
+        tvAgencyTagline = view.findViewById(R.id.tvAgencyTagline);
+        tvViewAll = view.findViewById(R.id.tvViewAll);
+        ibResponderQuickMap = view.findViewById(R.id.ibResponderQuickMap);
+        ibResponderHeaderBell = view.findViewById(R.id.ibResponderHeaderBell);
+
+        kpiCards = new MaterialCardView[]{
+                view.findViewById(R.id.cardKpi1),
+                view.findViewById(R.id.cardKpi2),
+                view.findViewById(R.id.cardKpi3),
+                view.findViewById(R.id.cardKpi4)
+        };
+        kpiLabels = new TextView[]{
+                view.findViewById(R.id.tvKpiLabel1),
+                view.findViewById(R.id.tvKpiLabel2),
+                view.findViewById(R.id.tvKpiLabel3),
+                view.findViewById(R.id.tvKpiLabel4)
+        };
+        kpiCounts = new TextView[]{
+                view.findViewById(R.id.tvKpiCount1),
+                view.findViewById(R.id.tvKpiCount2),
+                view.findViewById(R.id.tvKpiCount3),
+                view.findViewById(R.id.tvKpiCount4)
+        };
+        kpiIcons = new ImageView[]{
+                view.findViewById(R.id.ivKpiIcon1),
+                view.findViewById(R.id.ivKpiIcon2),
+                view.findViewById(R.id.ivKpiIcon3),
+                view.findViewById(R.id.ivKpiIcon4)
+        };
+
+        containerAgencyOperationsMenu = view.findViewById(R.id.containerAgencyOperationsMenu);
         containerResponderActiveIncidents = view.findViewById(R.id.containerResponderActiveIncidents);
 
-        ibResponderHeaderBell = view.findViewById(R.id.ibResponderHeaderBell);
-        tvResponderHeaderAlertBadge = view.findViewById(R.id.tvResponderHeaderAlertBadge);
-
-        String agency = sessionManager.getUserAgency() != null ? sessionManager.getUserAgency().toUpperCase() : "RESPONDER";
-        if (tvOfficeName != null) {
-            tvOfficeName.setText(agency + " Command Post • " + sessionManager.getUserName());
-        }
-
-        View rlHeader = view.findViewById(R.id.rlResponderHeader);
-        TextView tvHeaderTitle = view.findViewById(R.id.tvResponderHeaderTitle);
-        if (rlHeader != null && tvHeaderTitle != null) {
-            if (agency.contains("BFP")) {
-                rlHeader.setBackgroundColor(Color.parseColor("#B91C1C"));
-                tvHeaderTitle.setText("BFP Fire Command Center");
-            } else if (agency.contains("CDRRMO")) {
-                rlHeader.setBackgroundColor(Color.parseColor("#B45309"));
-                tvHeaderTitle.setText("CDRRMO Rescue Center");
-            } else if (agency.contains("PNP")) {
-                rlHeader.setBackgroundColor(Color.parseColor("#1D4ED8"));
-                tvHeaderTitle.setText("PNP Police Command");
-            } else if (agency.contains("MED") || agency.contains("HEMS")) {
-                rlHeader.setBackgroundColor(Color.parseColor("#047857"));
-                tvHeaderTitle.setText("Medical / EMS Command");
-            }
-        }
-
-        View cardHotline = view.findViewById(R.id.cardResponderHotline);
-        if (cardHotline != null) {
-            startSpinningBorder(cardHotline);
-        }
-
-        MaterialButton btnCall = view.findViewById(R.id.btnCallResponderHotline);
-        if (btnCall != null) {
-            btnCall.setOnClickListener(v -> {
-                Intent intent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:0888281234"));
-                startActivity(intent);
-            });
-        }
-
-        setupResponderHeaderBell();
-        loadResponderHeaderBadge();
-        loadAllActiveReports();
+        bindAgencyChrome();
+        setupHeaderActions();
+        loadDashboardData();
 
         return view;
-    }
-
-    private void startSpinningBorder(View card) {
-        if (card == null) return;
-        card.post(() -> {
-            RotatingGradientDrawable drawable = new RotatingGradientDrawable();
-            if (card instanceof MaterialCardView) {
-                ((MaterialCardView) card).setCardBackgroundColor(Color.TRANSPARENT);
-                ((MaterialCardView) card).setRadius(16f);
-                ((MaterialCardView) card).setCardElevation(3f);
-            }
-            card.setBackground(drawable);
-
-            android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 360f);
-            animator.setDuration(3000);
-            animator.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            animator.setInterpolator(new android.view.animation.LinearInterpolator());
-            animator.addUpdateListener(animation -> {
-                float angle = (float) animation.getAnimatedValue();
-                drawable.setRotationAngle(angle);
-            });
-            animator.start();
-        });
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        loadResponderHeaderBadge();
-        loadAllActiveReports();
+        agencyConfig = ResponderAgencyConfig.resolve(requireContext());
+        updateDutyPillVisual();
+        loadDashboardData();
     }
 
-    private void loadResponderHeaderBadge() {
-        if (tvResponderHeaderAlertBadge == null) return;
-        try {
-            JSONArray reports = ValenciaGlobalIncidentStore.getReports();
-            int count = 0;
-            String myAgency = sessionManager.getUserAgency();
-            if (myAgency == null || myAgency.isEmpty()) myAgency = "BFP";
+    private void bindAgencyChrome() {
+        if (rlHeader != null) rlHeader.setBackgroundColor(agencyConfig.primaryColor);
+        if (tvAgencyRoleBadge != null) tvAgencyRoleBadge.setText(agencyConfig.roleBadgeText);
+        if (tvResponderHeaderTitle != null) tvResponderHeaderTitle.setText(agencyConfig.dashboardTitle);
+        if (tvOfficeName != null) {
+            tvOfficeName.setText(agencyConfig.fullAgencyName + " • " + sessionManager.getUserName());
+        }
+        if (tvAgencyTagline != null) tvAgencyTagline.setText("Valencia City, Bukidnon");
+        if (tvViewAll != null) tvViewAll.setTextColor(agencyConfig.primaryColor);
 
-            if (reports != null) {
-                for (int i = 0; i < reports.length(); i++) {
-                    JSONObject r = reports.getJSONObject(i);
-                    String status = r.optString("current_status", "").toUpperCase();
-                    String assigned = r.optString("assigned_responders", "").toUpperCase();
-                    if (!status.contains("RESOLVED") && (assigned.contains(myAgency.toUpperCase()) || assigned.isEmpty())) {
-                        count++;
+        updateDutyPillVisual();
+
+        for (int i = 0; i < 4 && i < agencyConfig.kpis.length; i++) {
+            final ResponderAgencyConfig.KpiItem item = agencyConfig.kpis[i];
+            if (kpiCards[i] != null) {
+                kpiCards[i].setCardBackgroundColor(item.bgColor);
+                kpiCards[i].setStrokeColor(item.strokeColor);
+                kpiCards[i].setOnClickListener(v -> {
+                    if (getActivity() instanceof ResponderDashboardActivity) {
+                        ((ResponderDashboardActivity) getActivity()).openAgencyModule(item.filterKey, item.label);
                     }
-                }
+                });
             }
-            tvResponderHeaderAlertBadge.setText(String.valueOf(count));
-            tvResponderHeaderAlertBadge.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
-        } catch (Exception ignored) {}
+            if (kpiLabels[i] != null) kpiLabels[i].setText(item.label);
+            if (kpiCounts[i] != null) kpiCounts[i].setTextColor(item.accentColor);
+            if (kpiIcons[i] != null) {
+                kpiIcons[i].setImageResource(item.iconRes);
+                kpiIcons[i].setColorFilter(item.accentColor);
+            }
+        }
     }
 
-    private void setupResponderHeaderBell() {
+    private void updateDutyPillVisual() {
+        if (tvDutyStatusPill == null) return;
+        boolean onDuty = sessionManager.isResponderOnDuty();
+        tvDutyStatusPill.setText(onDuty ? "● ON DUTY" : "● STANDBY");
+        tvDutyStatusPill.setBackgroundTintList(ColorStateList.valueOf(
+                Color.parseColor(onDuty ? "#DCFCE7" : "#FEF3C7")
+        ));
+        tvDutyStatusPill.setTextColor(Color.parseColor(onDuty ? "#166534" : "#92400E"));
+    }
+
+    private void setupHeaderActions() {
+        if (tvDutyStatusPill != null) {
+            tvDutyStatusPill.setOnClickListener(v -> {
+                boolean next = !sessionManager.isResponderOnDuty();
+                sessionManager.saveResponderOnDuty(next);
+                updateDutyPillVisual();
+                Toast.makeText(requireContext(),
+                        next ? "Unit status set to ON DUTY" : "Unit status set to STANDBY",
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        if (ibResponderQuickMap != null) {
+            ibResponderQuickMap.setOnClickListener(v -> {
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).openAccidentMap();
+                }
+            });
+        }
+
         if (ibResponderHeaderBell != null) {
             ibResponderHeaderBell.setOnClickListener(v -> {
-                if (getActivity() != null) {
-                    com.google.android.material.bottomnavigation.BottomNavigationView nav =
-                            getActivity().findViewById(R.id.bottomNavigation);
-                    if (nav != null) {
-                        nav.setSelectedItemId(R.id.nav_notifications);
-                        return;
-                    }
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).showResponderNotificationsDialog();
                 }
-                Toast.makeText(requireContext(), "Opening " + sessionManager.getUserAgency() + " Alerts...", Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        if (tvViewAll != null) {
+            tvViewAll.setOnClickListener(v -> {
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).selectTab(R.id.nav_assigned);
+                }
             });
         }
     }
 
-    private void loadAllActiveReports() {
+    private void loadDashboardData() {
         if (containerResponderActiveIncidents == null || !isAdded()) return;
         containerResponderActiveIncidents.removeAllViews();
 
         android.widget.ProgressBar progressBar = new android.widget.ProgressBar(requireContext());
-        progressBar.setPadding(0, 32, 0, 32);
+        progressBar.setPadding(0, 28, 0, 28);
         containerResponderActiveIncidents.addView(progressBar);
 
         String token = sessionManager.getAuthToken();
         if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
-            new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository()
-                    .getResponderDispatches(token, new com.example.accidentreportandmonitoringsystem.remote.ApiClient.ApiCallback() {
-                        @Override
-                        public void onSuccess(JSONObject response) {
-                            if (!isAdded()) return;
-                            JSONArray dispatches = response.optJSONArray("dispatches");
-                            renderActiveReports(dispatches);
-                        }
+            new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    if (!isAdded()) return;
+                    renderDashboard(response.optJSONArray("dispatches"));
+                }
 
-                        @Override
-                        public void onError(int statusCode, String errorMessage) {
-                            if (!isAdded()) return;
-                            renderActiveReports(null);
-                        }
-                    });
+                @Override
+                public void onError(int statusCode, String errorMessage) {
+                    if (!isAdded()) return;
+                    renderDashboard(null);
+                }
+            });
         } else {
-            renderActiveReports(null);
+            renderDashboard(null);
         }
     }
 
-    private void renderActiveReports(@Nullable JSONArray apiDispatches) {
+    private void renderDashboard(@Nullable JSONArray apiDispatches) {
+        if (!isAdded()) return;
+        List<JSONObject> allWithHistory = agencyConfig.collectVisibleReports(sessionManager, apiDispatches, true);
+        List<JSONObject> activeList = new ArrayList<>();
+        for (JSONObject r : allWithHistory) {
+            if (agencyConfig.isActiveStatus(r.optString("current_status", "DISPATCHED"))) {
+                activeList.add(r);
+            }
+        }
+
+        // 1. Update 4 MD KPI Cards
+        int[] counts = agencyConfig.computeKpiCounts(allWithHistory);
+        for (int i = 0; i < 4 && i < kpiCounts.length; i++) {
+            if (kpiCounts[i] != null) {
+                kpiCounts[i].setText(String.format(Locale.getDefault(), "%02d", counts[i]));
+            }
+        }
+
+        // 2. Update Header Bell & Bottom Nav Badge
+        int activeCount = activeList.size();
+        if (tvResponderHeaderAlertBadge != null) {
+            tvResponderHeaderAlertBadge.setText(activeCount > 99 ? "99" : String.valueOf(activeCount));
+            tvResponderHeaderAlertBadge.setVisibility(activeCount > 0 ? View.VISIBLE : View.GONE);
+        }
+        if (getActivity() instanceof ResponderDashboardActivity) {
+            ((ResponderDashboardActivity) getActivity()).updateBottomAlertBadge(apiDispatches);
+        }
+
+        // 3. Render Exact Agency Operational Menu (Sections 6-9)
+        renderOperationsMenu(allWithHistory, activeCount);
+
+        // 4. Render Live Active Dispatches Feed
+        renderActiveFeed(activeList);
+    }
+
+    private void renderOperationsMenu(List<JSONObject> allWithHistory, int activeAlertCount) {
+        if (containerAgencyOperationsMenu == null || !isAdded()) return;
+        containerAgencyOperationsMenu.removeAllViews();
+
+        List<ResponderAgencyConfig.MenuItemConfig> items = agencyConfig.menuItems;
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+
+        for (int i = 0; i < items.size(); i++) {
+            final ResponderAgencyConfig.MenuItemConfig item = items.get(i);
+            View row = inflater.inflate(R.layout.item_responder_menu_row, containerAgencyOperationsMenu, false);
+
+            FrameLayout flIconBg = row.findViewById(R.id.flMenuIconBg);
+            ImageView ivIcon = row.findViewById(R.id.ivMenuIcon);
+            TextView tvTitle = row.findViewById(R.id.tvMenuTitle);
+            TextView tvSub = row.findViewById(R.id.tvMenuSubtitle);
+            TextView tvBadge = row.findViewById(R.id.tvMenuCountBadge);
+            View divider = row.findViewById(R.id.viewMenuDivider);
+
+            if (flIconBg != null) {
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(item.iconBgColor);
+                flIconBg.setBackground(circle);
+            }
+            if (ivIcon != null) {
+                ivIcon.setImageResource(item.iconRes);
+                ivIcon.setColorFilter(item.iconTintColor);
+            }
+            if (tvTitle != null) tvTitle.setText(item.title);
+            if (tvSub != null) tvSub.setText(item.subtitle);
+
+            int badgeCount = 0;
+            boolean showBadge = false;
+            if (ResponderAgencyConfig.ACTION_HISTORY.equals(item.actionOrFilter)) {
+                badgeCount = agencyConfig.countForFilter(allWithHistory, ResponderAgencyConfig.FILTER_COMPLETED)
+                        + agencyConfig.countForFilter(allWithHistory, ResponderAgencyConfig.FILTER_REFERRED);
+                showBadge = badgeCount > 0;
+            } else if (ResponderAgencyConfig.ACTION_ALERTS.equals(item.actionOrFilter)) {
+                badgeCount = activeAlertCount;
+                showBadge = badgeCount > 0;
+            } else if (!ResponderAgencyConfig.ACTION_MAP.equals(item.actionOrFilter)) {
+                badgeCount = agencyConfig.countForFilter(allWithHistory, item.actionOrFilter);
+                showBadge = badgeCount > 0;
+            }
+
+            if (tvBadge != null) {
+                if (showBadge) {
+                    tvBadge.setVisibility(View.VISIBLE);
+                    tvBadge.setText(String.valueOf(badgeCount));
+                    tvBadge.setBackgroundTintList(ColorStateList.valueOf(item.iconBgColor));
+                    tvBadge.setTextColor(item.iconTintColor);
+                } else {
+                    tvBadge.setVisibility(View.GONE);
+                }
+            }
+
+            if (divider != null && i == items.size() - 1) {
+                divider.setVisibility(View.GONE);
+            }
+
+            View root = row.findViewById(R.id.layoutMenuRowRoot);
+            if (root != null) {
+                root.setOnClickListener(v -> {
+                    if (getActivity() instanceof ResponderDashboardActivity) {
+                        ((ResponderDashboardActivity) getActivity()).openAgencyModule(item.actionOrFilter, item.title);
+                    }
+                });
+            }
+
+            containerAgencyOperationsMenu.addView(row);
+        }
+    }
+
+    private void renderActiveFeed(List<JSONObject> activeList) {
         if (containerResponderActiveIncidents == null || !isAdded()) return;
         containerResponderActiveIncidents.removeAllViews();
 
-        try {
-            JSONArray globalReports = apiDispatches != null ? apiDispatches : ValenciaGlobalIncidentStore.getReports();
-            JSONArray localReports = sessionManager.getLocalReports();
-            JSONArray resolvedHistory = ValenciaGlobalIncidentStore.getResolvedHistory();
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
 
-            JSONArray combinedActive = new JSONArray();
-            Set<String> seenRefs = new HashSet<>();
-            long now = System.currentTimeMillis();
-            long oneMonthMillis = 30L * 24 * 60 * 60 * 1000L;
+        if (activeList.isEmpty()) {
+            View emptyCard = inflater.inflate(R.layout.layout_empty_state, containerResponderActiveIncidents, false);
+            TextView tvEmptyTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
+            TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
+            if (tvEmptyTitle != null) tvEmptyTitle.setText("All Clear • No Active Dispatches");
+            if (tvEmptySub != null) {
+                tvEmptySub.setText("No pending or ongoing incidents for " + agencyConfig.fullAgencyName + " right now.");
+            }
+            containerResponderActiveIncidents.addView(emptyCard);
+            return;
+        }
 
-            if (globalReports != null) {
-                for (int i = 0; i < globalReports.length(); i++) {
-                    JSONObject rep = globalReports.getJSONObject(i);
-                    String ref = rep.optString("incident_reference", "");
-                    String st = rep.optString("current_status", "DISPATCHED").toUpperCase();
-                    long t = rep.optLong("timestamp_millis", now);
-                    if (!ref.isEmpty() && !seenRefs.contains(ref) && !st.contains("RESOLVED") && (now - t <= oneMonthMillis)) {
-                        seenRefs.add(ref);
-                        combinedActive.put(rep);
-                    }
+        int maxShown = Math.min(activeList.size(), 5);
+        for (int i = 0; i < maxShown; i++) {
+            final JSONObject rep = activeList.get(i);
+            View card = bindActiveIncidentCard(inflater, containerResponderActiveIncidents, rep);
+            containerResponderActiveIncidents.addView(card);
+        }
+    }
+
+    private View bindActiveIncidentCard(LayoutInflater inflater, ViewGroup parent, JSONObject rep) {
+        View cardView = inflater.inflate(R.layout.item_responder_active_card, parent, false);
+
+        String ref = rep.optString("incident_reference", "ARMS-VAL");
+        String type = rep.optString("incident_type", "EMERGENCY");
+        String address = rep.optString("landmark_address", "Valencia City, Bukidnon, Philippines");
+        String status = rep.optString("current_status", "DISPATCHED");
+        String createdAt = rep.optString("created_at", "Just now");
+        String desc = rep.optString("description", "");
+        String referredFrom = rep.optString("referred_from", "");
+
+        int vehicles = ResponderAgencyConfig.extractVehiclesCount(rep);
+        int people = ResponderAgencyConfig.extractPeopleCount(rep);
+        int injured = ResponderAgencyConfig.extractInjuredCount(rep);
+
+        View stripe = cardView.findViewById(R.id.viewIncidentStatusStripe);
+        TextView tvTitle = cardView.findViewById(R.id.tvIncidentTitle);
+        TextView tvMeta = cardView.findViewById(R.id.tvIncidentMeta);
+        TextView tvStatusBadge = cardView.findViewById(R.id.tvResponderStatusBadge);
+        TextView tvReferralTag = cardView.findViewById(R.id.tvReferralTag);
+        TextView tvLocation = cardView.findViewById(R.id.tvIncidentLocation);
+        TextView tvVehicles = cardView.findViewById(R.id.tvMetricVehicles);
+        TextView tvPeople = cardView.findViewById(R.id.tvMetricPeople);
+        TextView tvInjured = cardView.findViewById(R.id.tvMetricInjured);
+        TextView tvAssigned = cardView.findViewById(R.id.tvAssignedResponders);
+        TextView tvDesc = cardView.findViewById(R.id.tvIncidentDescription);
+        TextView tvNotePreview = cardView.findViewById(R.id.tvLatestNotePreview);
+        MaterialButton btnManage = cardView.findViewById(R.id.btnCardManageCase);
+        MaterialButton btnNav = cardView.findViewById(R.id.btnCardStartNavigation);
+
+        if (stripe != null) stripe.setBackgroundColor(ResponderAgencyConfig.statusAccentColor(status));
+        if (tvTitle != null) tvTitle.setText(ResponderAgencyConfig.formatIncidentType(type));
+        if (tvMeta != null) tvMeta.setText("#" + ref + " • " + createdAt);
+        ResponderAgencyConfig.styleStatusPill(tvStatusBadge, status);
+        if (tvLocation != null) tvLocation.setText(address);
+
+        if (tvReferralTag != null) {
+            if (!referredFrom.isEmpty() || "REFERRED".equalsIgnoreCase(status)) {
+                tvReferralTag.setVisibility(View.VISIBLE);
+                tvReferralTag.setText("Referral: " + (referredFrom.isEmpty() ? "Field Unit" : referredFrom) + " → Valencia Medical Center");
+            } else {
+                tvReferralTag.setVisibility(View.GONE);
+            }
+        }
+
+        if (tvVehicles != null) tvVehicles.setText("Vehicles: " + vehicles);
+        if (tvPeople != null) tvPeople.setText("People: " + people);
+        if (tvInjured != null) {
+            tvInjured.setText("Injured: " + injured);
+            tvInjured.setBackgroundColor(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F1F5F9"));
+            tvInjured.setTextColor(Color.parseColor(injured > 0 ? "#B91C1C" : "#334155"));
+        }
+
+        if (tvAssigned != null) {
+            String assignedUnits = rep.optString("assigned_responders", "").trim();
+            tvAssigned.setText("Assigned Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
+        }
+
+        if (tvDesc != null) {
+            if (!desc.trim().isEmpty()) {
+                tvDesc.setText(desc);
+                tvDesc.setVisibility(View.VISIBLE);
+            } else {
+                tvDesc.setVisibility(View.GONE);
+            }
+        }
+
+        if (tvNotePreview != null) {
+            JSONArray notes = sessionManager.getResponderNotes(ref);
+            if (notes != null && notes.length() > 0) {
+                JSONObject latest = notes.optJSONObject(0);
+                if (latest != null) {
+                    tvNotePreview.setVisibility(View.VISIBLE);
+                    tvNotePreview.setText("Latest Note (" + latest.optString("agency", agencyConfig.agencyCode) + "): " + latest.optString("note", ""));
                 }
+            } else {
+                tvNotePreview.setVisibility(View.GONE);
             }
-            if (localReports != null) {
-                for (int i = 0; i < localReports.length(); i++) {
-                    JSONObject rep = localReports.getJSONObject(i);
-                    String ref = rep.optString("incident_reference", "");
-                    String st = rep.optString("current_status", "DISPATCHED").toUpperCase();
-                    long t = rep.optLong("timestamp_millis", now);
-                    if (!ref.isEmpty() && !seenRefs.contains(ref) && !st.contains("RESOLVED") && (now - t <= oneMonthMillis)) {
-                        seenRefs.add(ref);
-                        combinedActive.put(rep);
-                    }
+        }
+
+        if (btnManage != null) {
+            btnManage.setText(agencyConfig.primaryCardActionLabel);
+            btnManage.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
+            btnManage.setOnClickListener(v -> {
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).openIncidentWorkbench(rep);
                 }
-            }
+            });
+        }
 
-            int ongoingCount = combinedActive.length();
-            int resolvedCount = resolvedHistory != null ? resolvedHistory.length() : 0;
-
-            if (tvCountOngoing != null) tvCountOngoing.setText(String.format(Locale.getDefault(), "%02d", ongoingCount));
-            if (tvCountResolved != null) tvCountResolved.setText(String.format(Locale.getDefault(), "%02d", resolvedCount));
-
-            if (combinedActive.length() == 0) {
-                View emptyCard = LayoutInflater.from(requireContext()).inflate(R.layout.layout_empty_state, containerResponderActiveIncidents, false);
-                TextView tvEmptyTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
-                TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
-                if (tvEmptyTitle != null) tvEmptyTitle.setText("No Active Incidents");
-                if (tvEmptySub != null) tvEmptySub.setText("No active assigned incidents currently pending for your unit.");
-                containerResponderActiveIncidents.addView(emptyCard);
-                return;
-            }
-
-            for (int i = 0; i < combinedActive.length(); i++) {
-                JSONObject rep = combinedActive.optJSONObject(i);
-                if (rep == null) continue;
-                String ref = rep.optString("incident_reference", "ARMS-VAL");
-                String type = rep.optString("incident_type", "EMERGENCY");
-                String address = rep.optString("landmark_address", "Valencia City, Bukidnon, Philippines");
-                String status = rep.optString("current_status", "DISPATCHED");
-                String desc = rep.optString("description", "");
-                double lat = rep.optDouble("latitude", 7.9064);
-                double lng = rep.optDouble("longitude", 125.0942);
-                String photoBase64 = rep.optString("photo_base64", "");
-                boolean hasVideo = rep.optBoolean("has_video", false);
-                String videoUri = rep.optString("video_uri", "");
-                String assignmentId = rep.optString("assignment_id", "");
-
-                View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_responder_active_card, containerResponderActiveIncidents, false);
-                TextView tvTitle = cardView.findViewById(R.id.tvIncidentTitle);
-                TextView tvStatusBadge = cardView.findViewById(R.id.tvResponderStatusBadge);
-                TextView tvLocation = cardView.findViewById(R.id.tvIncidentLocation);
-                TextView tvAssigned = cardView.findViewById(R.id.tvAssignedResponders);
-                TextView tvDesc = cardView.findViewById(R.id.tvIncidentDescription);
-
-                if (tvTitle != null) tvTitle.setText(type.replace("_", " "));
-                if (tvStatusBadge != null) tvStatusBadge.setText(status);
-                if (tvLocation != null) tvLocation.setText(address + " • #" + ref);
-                if (tvAssigned != null) tvAssigned.setText("Assigned Units: " + sessionManager.getUserAgency());
-                if (tvDesc != null) tvDesc.setText("Details: " + desc);
-
-                MaterialButton btnCardStartNav = cardView.findViewById(R.id.btnCardStartNavigation);
-                if (btnCardStartNav != null) {
-                    btnCardStartNav.setOnClickListener(v -> {
-                        String ag = sessionManager.getUserAgency() != null ? sessionManager.getUserAgency().toUpperCase() : "CDRRMO";
-                        double sLat = 7.9018, sLng = 125.0912; // CDRRMO Command Center (Sayre Hwy South)
-                        if (ag.contains("BFP")) { sLat = 7.9118; sLng = 125.0926; } // BFP Fire Station (Sayre Hwy North)
-                        else if (ag.contains("PNP")) { sLat = 7.9048; sLng = 125.0978; } // PNP Police Station (Poblacion East)
-                        else if (ag.contains("MED") || ag.contains("HEMS")) { sLat = 7.9162; sLng = 125.0904; } // Medical / Hospital (Bagontaas Hwy)
-
-                        Intent navIntent = new Intent(requireContext(), IncidentLocationActivity.class);
-                        navIntent.putExtra("is_dispatcher_map", true);
-                        navIntent.putExtra("auto_start_navigation", true);
-                        navIntent.putExtra("incident_lat", lat);
-                        navIntent.putExtra("incident_lng", lng);
-                        navIntent.putExtra("station_lat", sLat);
-                        navIntent.putExtra("station_lng", sLng);
-                        navIntent.putExtra("incident_ref", ref);
-                        navIntent.putExtra("incident_type", type);
-                        navIntent.putExtra("address", address);
-                        startActivity(navIntent);
-                    });
+        if (btnNav != null) {
+            btnNav.setOnClickListener(v -> {
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).openIncidentNavigation(rep);
                 }
+            });
+        }
 
-                cardView.setOnClickListener(v -> {
-                    Intent intent = new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.ResponderStatusUpdateActivity.class);
-                    intent.putExtra("incident_lat", lat);
-                    intent.putExtra("incident_lng", lng);
-                    intent.putExtra("incident_ref", ref);
-                    intent.putExtra("incident_type", type);
-                    intent.putExtra("status", status);
-                    intent.putExtra("address", address);
-                    intent.putExtra("photo_base64", photoBase64);
-                    intent.putExtra("has_video", hasVideo);
-                    intent.putExtra("video_uri", videoUri);
-                    intent.putExtra("assignment_id", assignmentId);
-                    startActivity(intent);
-                });
-
-                containerResponderActiveIncidents.addView(cardView);
+        cardView.setOnClickListener(v -> {
+            if (getActivity() instanceof ResponderDashboardActivity) {
+                ((ResponderDashboardActivity) getActivity()).openIncidentWorkbench(rep);
             }
+        });
 
-        } catch (Exception ignored) {}
+        return cardView;
     }
 }

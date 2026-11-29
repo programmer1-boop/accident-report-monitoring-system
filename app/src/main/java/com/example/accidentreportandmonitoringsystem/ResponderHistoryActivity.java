@@ -1,8 +1,8 @@
 package com.example.accidentreportandmonitoringsystem;
 
 import android.os.Bundle;
-import android.widget.ImageButton;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.accidentreportandmonitoringsystem.fragments.ResponderHistoryFragment;
 
 public class ResponderHistoryActivity extends AppCompatActivity {
 
@@ -11,9 +11,11 @@ public class ResponderHistoryActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_responder_history);
 
-        ImageButton ibBack = findViewById(R.id.ibBack);
-        if (ibBack != null) {
-            ibBack.setOnClickListener(v -> finish());
+        if (savedInstanceState == null) {
+            getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.responderHistoryActivityContainer, ResponderHistoryFragment.newInstance(true))
+                    .commit();
         }
     }
 }

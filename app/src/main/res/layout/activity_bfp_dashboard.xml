@@ -1,28 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/arms_background"
-    android:fitsSystemWindows="true">
+    android:background="@color/responder_surface_subtle"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <!-- Fragment Container for Sliding Tab Content (Home, History, Alerts each with their own header + bell) -->
     <FrameLayout
         android:id="@+id/fragmentContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_above="@id/bottomNavigation" />
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
-    <!-- Responder Bottom Navigation Bar: Navy Blue Background with Red Icons (Permanently Fixed!) -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/responder_border_soft" />
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:background="@color/arms_navy"
-        app:elevation="12dp"
-        app:itemIconTint="#DC2626"
-        app:itemTextColor="#DC2626"
+        android:background="@color/arms_card_bg"
+        app:elevation="8dp"
+        app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
+        app:itemIconTint="@color/responder_navigation_item"
+        app:itemTextColor="@color/responder_navigation_item"
+        app:labelVisibilityMode="labeled"
         app:menu="@menu/menu_responder_bottom" />
 
-</RelativeLayout>
+</LinearLayout>

@@ -23,4 +23,24 @@
     <color name="arms_amber">#D97706</color>
     <color name="arms_card_bg">#FFFFFF</color>
     <color name="arms_divider">#E6EAF0</color>
+
+    <!-- Responder Agency Theme Tokens (MD Sections 6-9) -->
+    <color name="responder_pnp_primary">#1E3A8A</color>
+    <color name="responder_pnp_accent">#1D4ED8</color>
+    <color name="responder_pnp_surface">#EFF6FF</color>
+    <color name="responder_redcross_primary">#B91C1C</color>
+    <color name="responder_redcross_accent">#DC2626</color>
+    <color name="responder_redcross_surface">#FEF2F2</color>
+    <color name="responder_fire_primary">#C2410C</color>
+    <color name="responder_fire_accent">#EA580C</color>
+    <color name="responder_fire_surface">#FFF7ED</color>
+    <color name="responder_medical_primary">#047857</color>
+    <color name="responder_medical_accent">#059669</color>
+    <color name="responder_medical_surface">#ECFDF5</color>
+    <color name="responder_cdrrmo_primary">#9A3412</color>
+    <color name="responder_cdrrmo_accent">#D97706</color>
+    <color name="responder_cdrrmo_surface">#FFFBEB</color>
+    <color name="responder_surface_subtle">#F8FAFC</color>
+    <color name="responder_border_soft">#E2E8F0</color>
+    <color name="responder_text_muted">#64748B</color>
 </resources>
