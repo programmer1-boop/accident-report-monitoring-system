@@ -40,11 +40,11 @@
                 android:textStyle="bold" />
         </RelativeLayout>
 
-        <!-- Banner Evidence Image Preview Card (Dynamic Flexible Height & Ratio) -->
+        <!-- Banner Evidence Image Preview Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardEvidenceCard"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="220dp"
             android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/arms_navy"
             app:cardCornerRadius="16dp"
@@ -53,12 +53,9 @@
             <ImageView
                 android:id="@+id/ivEvidencePhoto"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:adjustViewBounds="true"
+                android:layout_height="match_parent"
                 android:contentDescription="@string/app_name"
-                android:maxHeight="360dp"
-                android:minHeight="180dp"
-                android:scaleType="fitCenter" />
+                android:scaleType="centerCrop" />
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Incident Header Info -->
@@ -77,7 +74,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Ref: #ARMS-VAL-0000"
+            android:text="Apr 28, 2025 • 10:24 AM · Ref: #ARMS-2025-0042"
             android:textColor="@color/arms_secondary_text"
             android:textSize="12sp" />
 
@@ -118,7 +115,7 @@
                         android:background="#FFF8E1"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="3dp"
-                        android:text="SUBMITTED"
+                        android:text="Under Review"
                         android:textColor="#F57F17"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -152,16 +149,23 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Incident Response Timeline Tracking Card -->
+        <!-- Report History / Status Timeline Section -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Report Monitoring &amp; Timeline"
+            android:textColor="@color/arms_navy"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="10dp"
             app:cardBackgroundColor="@color/arms_card_bg"
             app:cardCornerRadius="16dp"
-            app:cardElevation="2dp"
-            app:strokeColor="#E2E8F0"
-            app:strokeWidth="1dp">
+            app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -169,314 +173,229 @@
                 android:orientation="vertical"
                 android:padding="20dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:text="Emergency Response Timeline"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <!-- Step 1: Report Submitted -->
+                <!-- Step 1: Submitted Successfully -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_reports"
-                            app:tint="#2E9D68" />
-                        <View
-                            android:layout_width="2dp"
-                            android:layout_height="32dp"
-                            android:background="#2E9D68" />
-                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_shield"
+                        app:tint="@color/arms_green" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="1. Report Submitted &amp; Verified"
+                            android:text="1. Submitted Successfully"
                             android:textColor="@color/arms_navy"
                             android:textSize="14sp"
                             android:textStyle="bold" />
+
                         <TextView
-                            android:id="@+id/tvTimeSubmit"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="--:--"
+                            android:text="Emergency report received by system"
                             android:textColor="@color/arms_secondary_text"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Step 2: Responder Accepted -->
+                <View
+                    android:layout_width="2dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="11dp"
+                    android:background="@color/arms_green" />
+
+                <!-- Step 2: Accept / Acknowledged -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-                        <ImageView
-                            android:id="@+id/ivStepAccept"
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_shield"
-                            app:tint="#64748B" />
-                        <View
-                            android:id="@+id/lineAcceptToEnRoute"
-                            android:layout_width="2dp"
-                            android:layout_height="32dp"
-                            android:background="#E2E8F0" />
-                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivStepAccept"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_bell"
+                        app:tint="@color/arms_secondary_text" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:id="@+id/tvStepAccept"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="2. Responder Team Assigned &amp; Accepted"
-                            android:textColor="#64748B"
+                            android:text="2. Accept &amp; Acknowledge"
+                            android:textColor="@color/arms_secondary_text"
                             android:textSize="14sp"
                             android:textStyle="bold" />
+
                         <TextView
-                            android:id="@+id/tvTimeAccept"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text=""
+                            android:text="Responders accepted the dispatch"
                             android:textColor="@color/arms_secondary_text"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <View
+                    android:id="@+id/lineAcceptToEnRoute"
+                    android:layout_width="2dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="11dp"
+                    android:background="@color/arms_divider" />
 
                 <!-- Step 3: En Route -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-                        <ImageView
-                            android:id="@+id/ivStepEnRoute"
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_location"
-                            app:tint="#64748B" />
-                        <View
-                            android:id="@+id/lineEnRouteToOnScene"
-                            android:layout_width="2dp"
-                            android:layout_height="32dp"
-                            android:background="#E2E8F0" />
-                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivStepEnRoute"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_location"
+                        app:tint="@color/arms_secondary_text" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:id="@+id/tvStepEnRoute"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="3. Responders En Route"
-                            android:textColor="#64748B"
+                            android:textColor="@color/arms_secondary_text"
                             android:textSize="14sp"
                             android:textStyle="bold" />
+
                         <TextView
-                            android:id="@+id/tvTimeEnRoute"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text=""
+                            android:text="Emergency unit travelling to incident location"
                             android:textColor="@color/arms_secondary_text"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <View
+                    android:id="@+id/lineEnRouteToOnScene"
+                    android:layout_width="2dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="11dp"
+                    android:background="@color/arms_divider" />
 
                 <!-- Step 4: On Scene -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-                        <ImageView
-                            android:id="@+id/ivStepOnScene"
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_alert"
-                            app:tint="#64748B" />
-                        <View
-                            android:id="@+id/lineOnSceneToResolved"
-                            android:layout_width="2dp"
-                            android:layout_height="32dp"
-                            android:background="#E2E8F0" />
-                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivStepOnScene"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_alert"
+                        app:tint="@color/arms_secondary_text" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:id="@+id/tvStepOnScene"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="4. Responders On Scene"
-                            android:textColor="#64748B"
+                            android:textColor="@color/arms_secondary_text"
                             android:textSize="14sp"
                             android:textStyle="bold" />
+
                         <TextView
-                            android:id="@+id/tvTimeOnScene"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text=""
+                            android:text="Active emergency suppression &amp; rescue operations"
                             android:textColor="@color/arms_secondary_text"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Step 5: Resolved -->
+                <View
+                    android:id="@+id/lineOnSceneToResolved"
+                    android:layout_width="2dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="11dp"
+                    android:background="@color/arms_divider" />
+
+                <!-- Step 5: Resolved / Solved -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-                        <ImageView
-                            android:id="@+id/ivStepResolved"
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_reports"
-                            app:tint="#64748B" />
-                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivStepResolved"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_arms_shield_logo"
+                        app:tint="@color/arms_secondary_text" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:id="@+id/tvStepResolved"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="5. Incident Resolved &amp; Closed"
-                            android:textColor="#64748B"
+                            android:text="5. Incident Resolved Successfully"
+                            android:textColor="@color/arms_secondary_text"
                             android:textSize="14sp"
                             android:textStyle="bold" />
+
                         <TextView
-                            android:id="@+id/tvTimeResolved"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text=""
+                            android:text="Emergency response completed &amp; marked as solved"
                             android:textColor="@color/arms_secondary_text"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-<<<<<<< HEAD
-        <!-- Dispatcher Actions Panel (Hidden by default, visible for dispatchers/admins) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardDispatcherActions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/arms_card_bg"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp"
-            app:strokeColor="#2563EB"
-            app:strokeWidth="1.5dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Dispatcher Operations Command"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginBottom="16dp"
-                    android:text="Dispatch authorized emergency responder teams or reject invalid reports."
-                    android:textColor="@color/arms_secondary_text"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnVerifyReport"
-                    style="@style/Widget.ARMS.Button.Primary"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginBottom="10dp"
-                    android:text="✅ Verify Report"
-                    app:cornerRadius="12dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAssignTeam"
-                    style="@style/Widget.ARMS.Button.Emergency"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginBottom="10dp"
-                    android:text="🚨 Assign Responder Team"
-                    app:cornerRadius="12dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRejectReport"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:text="❌ Reject Report"
-                    android:textColor="@color/arms_red"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/arms_red"
-                    app:strokeWidth="1.5dp" />
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-=======
         <!-- Track Live Responder Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTrackLiveResponder"
@@ -486,7 +405,6 @@
             android:layout_marginTop="18dp"
             android:text="Track Live Responder on GPS Map"
             app:cornerRadius="14dp" />
->>>>>>> origin/main
 
     </LinearLayout>
 </ScrollView>

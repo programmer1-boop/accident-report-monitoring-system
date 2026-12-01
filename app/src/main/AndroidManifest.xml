@@ -46,37 +46,6 @@
             </intent-filter>
         </activity>
 
-<<<<<<< HEAD
-        <!-- Admin Dashboard & Management Activities -->
-        <activity
-            android:name=".AdminDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".AdminCreateResponderActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Dispatcher Mobile Dashboard Activity -->
-        <activity
-            android:name=".DispatcherDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".DispatcherCustomMapActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".DispatcherReportDetailsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Welcome / First-Choice Access Selection Screen -->
-=======
->>>>>>> origin/main
         <activity
             android:name=".WelcomeActivity"
             android:exported="false"
@@ -123,11 +92,6 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-<<<<<<< HEAD
-        <activity
-            android:name=".CitizenHistoryActivity"
-            android:exported="true"
-=======
         <!-- Emergency Responder Dashboards & Workbench (Sections 6-9 & 20) -->
         <activity
             android:name=".ResponderDashboardActivity"
@@ -194,7 +158,6 @@
         <activity
             android:name=".IncidentLocationActivity"
             android:exported="false"
->>>>>>> origin/main
             android:windowSoftInputMode="adjustResize" />
 
         <activity

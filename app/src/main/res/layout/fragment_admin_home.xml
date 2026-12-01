@@ -349,192 +349,22 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-<<<<<<< HEAD
-            <!-- Row 2: Incident Records & View Analytics -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                android:orientation="horizontal">
-
-                <!-- 3. Incident Records -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardQuickIncidentRecords"
-                    android:layout_width="0dp"
-                    android:layout_height="80dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:cardBackgroundColor="@color/arms_card_bg"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="2dp"
-                    app:strokeColor="#E2E8F0"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="16dp">
-
-                        <ImageView
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_file"
-                            app:tint="@color/arms_navy" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:text="Incident Records"
-                            android:textColor="@color/arms_navy"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- 4. View Analytics -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardQuickAnalytics"
-                    android:layout_width="0dp"
-                    android:layout_height="80dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:cardBackgroundColor="@color/arms_card_bg"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="2dp"
-                    app:strokeColor="#E2E8F0"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="16dp">
-
-                        <ImageView
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_reports"
-                            app:tint="@color/arms_navy" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:text="View Analytics"
-                            android:textColor="@color/arms_navy"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
-
-            <!-- 4. Analytics & Reports: Monthly Trend & Category Breakdown -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="ANALYTICS &amp; REPORTS"
-                android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <!-- Card 1: Monthly Safety Incident Trend (Line Curve Chart) -->
-=======
             <!-- 3. Section 11 Accident Monitoring Map & Period Analytics Card -->
->>>>>>> origin/main
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardQuickAccidentMap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-<<<<<<< HEAD
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="MONTHLY SAFETY INCIDENT TREND"
-                        android:textColor="@color/arms_navy"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <!-- Custom Curve / Line Chart Container -->
-                    <FrameLayout
-                        android:id="@+id/containerLineChart"
-                        android:layout_width="match_parent"
-                        android:layout_height="160dp"
-                        android:layout_marginTop="16dp" />
-
-                    <!-- Month Labels Row -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="JAN" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="FEB" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="MAR" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="APR" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="MAY" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="JUN" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="JUL" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="AUG" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="SEP" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="OCT" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="NOV" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="DEC" android:textColor="@color/arms_secondary_text" android:textSize="9sp" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Card 2: Incidents & Resolved Breakdown by Category -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardCategoryAnalytics"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
-=======
                 android:layout_marginBottom="20dp"
                 android:clickable="true"
                 android:focusable="true"
                 app:cardBackgroundColor="@color/arms_navy"
                 app:cardCornerRadius="18dp"
                 app:cardElevation="3dp">
->>>>>>> origin/main
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-<<<<<<< HEAD
-                    android:padding="20dp">
-=======
                     android:padding="18dp">
 
                     <LinearLayout
@@ -596,62 +426,15 @@
                         android:layout_height="1dp"
                         android:layout_marginVertical="12dp"
                         android:background="#26FFFFFF" />
->>>>>>> origin/main
 
                     <TextView
                         android:id="@+id/tvAdminStatsPeriodSummary"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-<<<<<<< HEAD
-                        android:text="INCIDENTS &amp; RESOLVED BY CATEGORY"
-                        android:textColor="@color/arms_navy"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <!-- Legend Row -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center"
-                        android:orientation="horizontal">
-
-                        <View android:layout_width="12dp" android:layout_height="12dp" android:background="#2563EB" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginEnd="16dp" android:text="Active" android:textColor="@color/arms_secondary_text" android:textSize="11sp" />
-
-                        <View android:layout_width="12dp" android:layout_height="12dp" android:background="#16865C" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Resolved" android:textColor="@color/arms_secondary_text" android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <!-- Grouped / Stacked Bar Chart Container -->
-                    <LinearLayout
-                        android:id="@+id/containerGroupedBarChart"
-                        android:layout_width="match_parent"
-                        android:layout_height="160dp"
-                        android:layout_marginTop="16dp"
-                        android:gravity="bottom"
-                        android:orientation="horizontal"
-                        android:weightSum="5" />
-
-                    <!-- Category Labels Row -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Accident" android:textColor="@color/arms_secondary_text" android:textSize="10sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Fire" android:textColor="@color/arms_secondary_text" android:textSize="10sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Medical" android:textColor="@color/arms_secondary_text" android:textSize="10sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Crime" android:textColor="@color/arms_secondary_text" android:textSize="10sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Disaster" android:textColor="@color/arms_secondary_text" android:textSize="10sp" />
-                    </LinearLayout>
-=======
                         android:text="Today: 0  •  Week: 0  •  Month: 0  •  Year: 0"
                         android:textColor="#93C5FD"
                         android:textSize="11sp"
                         android:textStyle="bold" />
->>>>>>> origin/main
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
