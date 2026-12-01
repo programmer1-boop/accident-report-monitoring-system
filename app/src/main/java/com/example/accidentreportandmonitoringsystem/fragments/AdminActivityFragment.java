@@ -184,8 +184,8 @@ public class AdminActivityFragment extends Fragment {
             }
 
             // Standard audit logs
-            activities.put(new JSONObject().put("module", "USERS").put("action", "New responder account created (BFP)").put("user", "System Administrator · Admin").put("time", "Today, 08:15 AM").put("category", "USER").put("target", "Responder User #42").put("ip", "192.168.1.2").put("desc", "Admin provisioned a new BFP firefighter responder account."));
-            activities.put(new JSONObject().put("module", "TEAMS").put("action", "Responder assigned to CDRRMO rescue team").put("user", "Dispatcher Officer · Dispatcher").put("time", "Yesterday, 04:30 PM").put("category", "TEAM").put("target", "Team CDRRMO").put("ip", "192.168.1.10").put("desc", "Assigned certified emergency responder to active rescue team."));
+            activities.put(new JSONObject().put("module", "USERS").put("action", "New responder account created (Valencia Fire Station)").put("user", "System Super Admin · Admin").put("time", "Today, 08:15 AM").put("category", "USER").put("target", "Responder User #42").put("ip", "192.168.1.2").put("desc", "Super Admin provisioned a verified Valencia City Fire Station responder account."));
+            activities.put(new JSONObject().put("module", "TEAMS").put("action", "Incident dispatched to PNP & Red Cross").put("user", "System Super Admin · Admin").put("time", "Yesterday, 04:30 PM").put("category", "TEAM").put("target", "PNP / Red Cross").put("ip", "192.168.1.10").put("desc", "Assigned verified road accident report to PNP and Philippine Red Cross."));
             activities.put(new JSONObject().put("module", "SYSTEM").put("action", "System security parameters updated").put("user", "System Administrator · Admin").put("time", "May 12, 10:00 AM").put("category", "SYSTEM").put("target", "Security Policy").put("ip", "192.168.1.1").put("desc", "Updated JWT session timeout and PostgreSQL connection pool limits."));
 
             int totalCount = activities.length();

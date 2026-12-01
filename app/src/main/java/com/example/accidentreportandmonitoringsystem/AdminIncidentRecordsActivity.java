@@ -214,10 +214,14 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
             TextView tvLocation = card.findViewById(R.id.tvReportLocation);
             TextView tvTime = card.findViewById(R.id.tvReportTime);
 
-            if (tvRef != null) tvRef.setText(type.replace("_", " ") + " • #" + ref);
-            if (tvStatus != null) tvStatus.setText(status);
+            if (tvRef != null) {
+                tvRef.setText(com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
+            }
+            com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.styleStatusPill(tvStatus, status);
             if (tvLocation != null) tvLocation.setText(addr);
-            if (tvTime != null) tvTime.setText(rep.optString("created_at", "Today"));
+            if (tvTime != null) tvTime.setText(rep.optString("created_at", "Today") + " • Tap to Verify or Dispatch");
+
+            card.setOnClickListener(v -> showAdminDispatchDialog(ref, type, addr, status));
 
             containerRecords.addView(card);
         }
@@ -230,5 +234,76 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
             if (tvEmptySub != null) tvEmptySub.setText("Submitted reports for Valencia City will appear here.");
             containerRecords.addView(emptyCard);
         }
+    }
+
+    private void showAdminDispatchDialog(String reportRef, String type, String address, String currentStatus) {
+        final String[] agencyLabels = {
+                "Philippine National Police (PNP)",
+                "Philippine Red Cross – Emergency Medical",
+                "Valencia City Fire Station",
+                "Valencia Medical Center"
+        };
+        final String[] agencyCodes = {"PNP", "RED_CROSS", "BFP", "MEDICAL_EMS"};
+        final boolean[] checked = {true, false, false, false};
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Manage & Dispatch #" + reportRef)
+                .setMultiChoiceItems(agencyLabels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("Dispatch Selected", (dialog, which) -> {
+                    List<String> selected = new ArrayList<>();
+                    for (int i = 0; i < checked.length; i++) {
+                        if (checked[i]) selected.add(agencyCodes[i]);
+                    }
+                    if (selected.isEmpty()) {
+                        android.widget.Toast.makeText(this, "Select at least one agency to dispatch.", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository()
+                            .dispatchReportToAgencies(reportRef, selected, sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                                @Override
+                                public void onSuccess(JSONObject response) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this,
+                                            response.optString("message", "Dispatched successfully!"),
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                    loadRecords();
+                                }
+
+                                @Override
+                                public void onError(int statusCode, String errorMessage) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this, errorMessage, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .setNeutralButton("Verify Report", (dialog, which) -> {
+                    new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository()
+                            .verifyOrRejectReport(reportRef, true, "Verified by Super Admin", sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                                @Override
+                                public void onSuccess(JSONObject response) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this, "Report #" + reportRef + " Verified!", android.widget.Toast.LENGTH_SHORT).show();
+                                    loadRecords();
+                                }
+
+                                @Override
+                                public void onError(int statusCode, String errorMessage) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this, errorMessage, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .setNegativeButton("Reject", (dialog, which) -> {
+                    new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository()
+                            .verifyOrRejectReport(reportRef, false, "Rejected by Super Admin", sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                                @Override
+                                public void onSuccess(JSONObject response) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this, "Report #" + reportRef + " Rejected.", android.widget.Toast.LENGTH_SHORT).show();
+                                    loadRecords();
+                                }
+
+                                @Override
+                                public void onError(int statusCode, String errorMessage) {
+                                    android.widget.Toast.makeText(AdminIncidentRecordsActivity.this, errorMessage, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .show();
     }
 }

@@ -7,12 +7,17 @@ import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
+import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalUserStore;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
+/**
+ * Super Admin Responder Account Creation (Section 4.3 & Section 10).
+ * Creates verified accounts for PNP, Red Cross, Valencia City Fire Station, and Valencia Medical Center via `POST /api/users`.
+ */
 public class AdminCreateResponderActivity extends AppCompatActivity {
 
     private TextInputEditText etOfficeEmail, etContactNumber, etUsername, etPassword, etConfirmPassword;
@@ -41,86 +46,126 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
     }
 
     private void setupSpinner() {
-        String[] offices = {"BFP – Bureau of Fire Protection", "PNP – Philippine National Police", "CDRRMO – City Disaster Risk Reduction and Management Office", "CHO / HEMS – City Health Office"};
+        String[] offices = {
+                "Philippine National Police (PNP)",
+                "Philippine Red Cross – Emergency Medical",
+                "Valencia City Fire Station",
+                "Valencia Medical Center"
+        };
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, offices);
         if (spinnerOfficeName != null) {
             spinnerOfficeName.setAdapter(adapter);
         }
     }
 
+    private String resolveRoleCode(String selectedAgency) {
+        String s = selectedAgency.toUpperCase();
+        if (s.contains("PNP") || s.contains("POLICE")) return "pnp";
+        if (s.contains("RED CROSS")) return "red_cross";
+        if (s.contains("FIRE")) return "fire_station";
+        if (s.contains("MEDICAL")) return "medical_center";
+        return "red_cross";
+    }
+
     private void validateAndCreateOfficeAccount() {
-        String office = spinnerOfficeName != null ? spinnerOfficeName.getSelectedItem().toString() : "BFP";
+        String office = spinnerOfficeName != null && spinnerOfficeName.getSelectedItem() != null
+                ? spinnerOfficeName.getSelectedItem().toString()
+                : "Philippine National Police (PNP)";
         String email = etOfficeEmail != null && etOfficeEmail.getText() != null ? etOfficeEmail.getText().toString().trim() : "";
         String phone = etContactNumber != null && etContactNumber.getText() != null ? etContactNumber.getText().toString().trim() : "";
-        String username = etUsername != null && etUsername.getText() != null ? etUsername.getText().toString().trim() : "";
+        String responderName = etUsername != null && etUsername.getText() != null ? etUsername.getText().toString().trim() : "";
         String password = etPassword != null && etPassword.getText() != null ? etPassword.getText().toString().trim() : "";
         String confirmPass = etConfirmPassword != null && etConfirmPassword.getText() != null ? etConfirmPassword.getText().toString().trim() : "";
 
-        if (email.isEmpty() || phone.isEmpty() || username.isEmpty() || password.isEmpty() || confirmPass.isEmpty()) {
+        if (email.isEmpty() || phone.isEmpty() || responderName.isEmpty() || password.isEmpty() || confirmPass.isEmpty()) {
             Toast.makeText(this, "Please fill in all required fields.", Toast.LENGTH_SHORT).show();
             return;
         }
-
+        if (password.length() < 6) {
+            Toast.makeText(this, "Password must be at least 6 characters.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!password.equals(confirmPass)) {
             Toast.makeText(this, "Passwords do not match.", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // Check if office already exists
+        String roleCode = resolveRoleCode(office);
+        SessionManager sm = new SessionManager(this);
+        String token = sm.getAuthToken();
+
+        if (btnSubmitOfficeAccount != null) {
+            btnSubmitOfficeAccount.setEnabled(false);
+            btnSubmitOfficeAccount.setText("Provisioning Responder...");
+        }
+
         try {
-            JSONArray users = ValenciaGlobalUserStore.getUsers();
-            for (int i = 0; i < users.length(); i++) {
-                JSONObject u = users.getJSONObject(i);
-                if (u.optString("office_name", "").equalsIgnoreCase(office) || u.optString("name", "").equalsIgnoreCase(office)) {
-                    new AlertDialog.Builder(this)
-                            .setTitle("⚠️ Existing Office Account")
-                            .setMessage("This office already has an existing account.")
-                            .setPositiveButton("OK", null)
-                            .show();
-                    return;
+            JSONObject apiPayload = new JSONObject();
+            apiPayload.put("full_name", responderName);
+            apiPayload.put("email", email);
+            apiPayload.put("phone_number", phone);
+            apiPayload.put("role", roleCode);
+            apiPayload.put("responder_rank", "HEAD");
+            apiPayload.put("agency", office);
+            apiPayload.put("password", password);
+
+            ApiClient.post("/users", apiPayload, token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    resetButton();
+                    cacheLocally(responderName, office, roleCode, email, phone, password);
+                    showSuccessDialog(office, email);
                 }
-            }
 
-            // Create office account
-            JSONObject officeAccount = new JSONObject();
-            officeAccount.put("name", office);
-            officeAccount.put("office_name", office);
-            officeAccount.put("email", email);
-            officeAccount.put("phone", phone);
-            officeAccount.put("username", username);
-            officeAccount.put("role", "RESPONDER");
-            officeAccount.put("status", "Active");
-            officeAccount.put("type", "STAFF");
-            ValenciaGlobalUserStore.addUser(officeAccount);
-
-            com.example.accidentreportandmonitoringsystem.remote.SessionManager sm =
-                    new com.example.accidentreportandmonitoringsystem.remote.SessionManager(this);
-            String token = sm.getAuthToken();
-            if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
-                JSONObject apiPayload = new JSONObject();
-                apiPayload.put("full_name", office);
-                apiPayload.put("email", email);
-                apiPayload.put("phone_number", phone);
-                apiPayload.put("role", "RESPONDER");
-                apiPayload.put("password", password);
-                com.example.accidentreportandmonitoringsystem.remote.ApiClient.post("/admin/provision-staff", apiPayload, token,
-                        new com.example.accidentreportandmonitoringsystem.remote.ApiClient.ApiCallback() {
-                            @Override
-                            public void onSuccess(JSONObject response) {}
-                            @Override
-                            public void onError(int statusCode, String errorMessage) {}
-                        });
-            }
-
-            new AlertDialog.Builder(this)
-                    .setTitle("✅ Office Account Created")
-                    .setMessage("Official account for " + office + " has been successfully provisioned.")
-                    .setPositiveButton("Back to Users", (dialog, which) -> finish())
-                    .setCancelable(false)
-                    .show();
-
+                @Override
+                public void onError(int statusCode, String errorMessage) {
+                    resetButton();
+                    if (statusCode == 503 || statusCode >= 500) {
+                        cacheLocally(responderName, office, roleCode, email, phone, password);
+                        showSuccessDialog(office, email + " (Saved Locally)");
+                    } else {
+                        Toast.makeText(AdminCreateResponderActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
         } catch (Exception e) {
+            resetButton();
             Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void resetButton() {
+        if (btnSubmitOfficeAccount != null) {
+            btnSubmitOfficeAccount.setEnabled(true);
+            btnSubmitOfficeAccount.setText("Create Responder Account");
+        }
+    }
+
+    private void cacheLocally(String responderName, String office, String roleCode, String email, String phone, String password) {
+        try {
+            JSONObject officeAccount = new JSONObject();
+            officeAccount.put("name", responderName);
+            officeAccount.put("username", responderName);
+            officeAccount.put("office_name", office);
+            officeAccount.put("agency_type", roleCode.toUpperCase());
+            officeAccount.put("email", email);
+            officeAccount.put("phone", phone);
+            officeAccount.put("password", password);
+            officeAccount.put("role", "RESPONDER");
+            officeAccount.put("responder_rank", "HEAD");
+            officeAccount.put("status", "Active");
+            officeAccount.put("type", "STAFF");
+            new SessionManager(this).saveRegisteredUser(officeAccount);
+            ValenciaGlobalUserStore.addUser(officeAccount);
+        } catch (Exception ignored) {}
+    }
+
+    private void showSuccessDialog(String office, String email) {
+        new AlertDialog.Builder(this)
+                .setTitle("Agency Head Account Created")
+                .setMessage("Verified Head Account for " + office + " (" + email + ") is now ACTIVE.\n\nThis Head Account can sign in at the Responder Portal to create Member accounts and assign members to any report.")
+                .setPositiveButton("Done", (dialog, which) -> finish())
+                .setCancelable(false)
+                .show();
     }
 }

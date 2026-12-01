@@ -144,6 +144,10 @@ public class ResponderDashboardActivity extends AppCompatActivity {
     }
 
     public void openAgencyModule(String filterKey, String screenTitle) {
+        if (ResponderAgencyConfig.ACTION_TEAM_MEMBERS.equals(filterKey)) {
+            startActivity(new Intent(this, ResponderMembersActivity.class));
+            return;
+        }
         if (ResponderAgencyConfig.ACTION_MAP.equals(filterKey)) {
             openAccidentMap();
             return;

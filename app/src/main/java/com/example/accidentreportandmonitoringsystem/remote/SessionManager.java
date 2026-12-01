@@ -17,7 +17,9 @@ public class SessionManager {
     private static final String KEY_USER_NAME = "user_full_name";
     private static final String KEY_USER_EMAIL = "user_email";
     private static final String KEY_USER_PHONE = "user_phone";
+    private static final String KEY_USER_ADDRESS = "user_address";
     private static final String KEY_USER_AGENCY = "user_agency";
+    private static final String KEY_FCM_TOKEN = "fcm_device_token";
     private static final String KEY_GUEST_TRACKING_TOKEN = "guest_tracking_token";
     private static final String KEY_PROFILE_IMAGE_URI = "profile_image_uri";
     private static final String KEY_LOCAL_REPORTS = "local_submitted_reports";
@@ -28,8 +30,10 @@ public class SessionManager {
     private static final String KEY_REGISTERED_USERS_JSON = "registered_users_json";
     private static final String KEY_PENDING_SYNC_REPORTS = "pending_sync_reports_queue";
     private static final String KEY_RESPONDER_ON_DUTY = "responder_on_duty";
+    private static final String KEY_RESPONDER_RANK = "responder_rank";
     private static final String KEY_RESPONDER_NOTES_MAP = "responder_notes_map_json";
     private static final String KEY_RESPONDER_CHECKLIST_MAP = "responder_checklist_map_json";
+    private static final String KEY_MEMBER_ASSIGNMENTS_MAP = "responder_member_assignments_json";
 
     private final Context context;
     private final SharedPreferences pref;
@@ -120,6 +124,24 @@ public class SessionManager {
         editor.apply();
     }
 
+    public void saveUserAddress(String address) {
+        editor.putString(KEY_USER_ADDRESS, address);
+        editor.apply();
+    }
+
+    public String getUserAddress() {
+        return pref.getString(KEY_USER_ADDRESS, "");
+    }
+
+    public void saveFcmToken(String fcmToken) {
+        editor.putString(KEY_FCM_TOKEN, fcmToken);
+        editor.apply();
+    }
+
+    public String getFcmToken() {
+        return pref.getString(KEY_FCM_TOKEN, null);
+    }
+
     public String getUserPhone() {
         return pref.getString(KEY_USER_PHONE, "09123456789");
     }
@@ -131,6 +153,22 @@ public class SessionManager {
 
     public String getUserAgency() {
         return pref.getString(KEY_USER_AGENCY, "General");
+    }
+
+    public void saveResponderRank(String rank) {
+        String normalized = (rank != null && "MEMBER".equalsIgnoreCase(rank.trim())) ? "MEMBER" : "HEAD";
+        editor.putString(KEY_RESPONDER_RANK, normalized);
+        editor.apply();
+    }
+
+    public String getResponderRank() {
+        return pref.getString(KEY_RESPONDER_RANK, "HEAD");
+    }
+
+    public boolean isAgencyHead() {
+        String role = getUserRole();
+        if ("SUPER_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role)) return true;
+        return !"MEMBER".equalsIgnoreCase(getResponderRank());
     }
 
     public void saveGuestTrackingToken(String token) {
@@ -483,16 +521,104 @@ public class SessionManager {
         } catch (Exception ignored) {}
     }
 
+    public void saveMemberAssignment(String ref, String agencyCode, String memberName, String memberEmail) {
+        if (ref == null || ref.trim().isEmpty()) return;
+        try {
+            String ag = agencyCode != null ? agencyCode.trim().toUpperCase(Locale.ROOT) : "PNP";
+            JSONObject map = new JSONObject(pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}"));
+            JSONObject entry = new JSONObject();
+            entry.put("name", memberName != null ? memberName : "Assigned Member");
+            entry.put("email", memberEmail != null ? memberEmail : "");
+            entry.put("agency", ag);
+            map.put(ref.trim() + "_" + ag, entry);
+            editor.putString(KEY_MEMBER_ASSIGNMENTS_MAP, map.toString());
+            editor.apply();
+        } catch (Exception ignored) {}
+    }
+
+    public JSONObject getMemberAssignment(String ref, String agencyCode) {
+        if (ref == null || ref.trim().isEmpty()) return null;
+        try {
+            String ag = agencyCode != null ? agencyCode.trim().toUpperCase(Locale.ROOT) : "PNP";
+            JSONObject map = new JSONObject(pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}"));
+            return map.optJSONObject(ref.trim() + "_" + ag);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public JSONArray getAgencyMembersWithSeeds(String agencyCode) {
+        String ag = agencyCode != null ? agencyCode.trim().toUpperCase(Locale.ROOT) : "PNP";
+        JSONArray out = new JSONArray();
+        java.util.Set<String> seenEmails = new java.util.HashSet<>();
+
+        try {
+            JSONObject seedHead = new JSONObject();
+            JSONObject seedMember = new JSONObject();
+            if (ag.contains("PNP")) {
+                seedHead.put("full_name", "PNP Station Head Commander").put("email", "pnp@arms.gov.ph").put("phone_number", "0888281221").put("responder_rank", "HEAD").put("agency_type", "PNP");
+                seedMember.put("full_name", "Patrolman Marco Reyes (PNP)").put("email", "pnp.member@arms.gov.ph").put("phone_number", "09171001221").put("responder_rank", "MEMBER").put("agency_type", "PNP");
+            } else if (ag.contains("FIRE") || ag.contains("BFP")) {
+                seedHead.put("full_name", "Valencia Fire Marshal (Head)").put("email", "fire@arms.gov.ph").put("phone_number", "0888281119").put("responder_rank", "HEAD").put("agency_type", "BFP");
+                seedMember.put("full_name", "FO1 Carlo Mendoza (Fire Station)").put("email", "fire.member@arms.gov.ph").put("phone_number", "09171001119").put("responder_rank", "MEMBER").put("agency_type", "BFP");
+            } else if (ag.contains("MED")) {
+                seedHead.put("full_name", "Medical Center ER Head").put("email", "medical@arms.gov.ph").put("phone_number", "0888285555").put("responder_rank", "HEAD").put("agency_type", "MEDICAL_EMS");
+                seedMember.put("full_name", "Dr. Elena Santos (ER Member)").put("email", "medical.member@arms.gov.ph").put("phone_number", "09171005555").put("responder_rank", "MEMBER").put("agency_type", "MEDICAL_EMS");
+            } else {
+                seedHead.put("full_name", "Red Cross Chapter Head").put("email", "redcross@arms.gov.ph").put("phone_number", "0888281234").put("responder_rank", "HEAD").put("agency_type", "RED_CROSS");
+                seedMember.put("full_name", "EMT Sofia Cruz (Red Cross)").put("email", "redcross.member@arms.gov.ph").put("phone_number", "09171001234").put("responder_rank", "MEMBER").put("agency_type", "RED_CROSS");
+            }
+
+            JSONArray localUsers = getRegisteredUsers();
+            for (int i = 0; i < localUsers.length(); i++) {
+                JSONObject u = localUsers.optJSONObject(i);
+                if (u == null) continue;
+                if ("CITIZEN".equalsIgnoreCase(u.optString("role", ""))) continue;
+                String uAg = u.optString("agency_type", u.optString("office_name", "")).toUpperCase(Locale.ROOT);
+                boolean match = (ag.contains("PNP") && uAg.contains("PNP"))
+                        || ((ag.contains("FIRE") || ag.contains("BFP")) && (uAg.contains("FIRE") || uAg.contains("BFP")))
+                        || (ag.contains("MED") && uAg.contains("MED"))
+                        || (ag.contains("RED") && uAg.contains("RED"));
+                if (!match) continue;
+                String em = u.optString("email", "").toLowerCase(Locale.ROOT);
+                if (!em.isEmpty() && !seenEmails.contains(em)) {
+                    seenEmails.add(em);
+                    JSONObject norm = new JSONObject();
+                    norm.put("id", u.optString("id", ""));
+                    norm.put("full_name", u.optString("full_name", u.optString("name", em)));
+                    norm.put("email", em);
+                    norm.put("phone_number", u.optString("phone_number", u.optString("phone", "")));
+                    norm.put("responder_rank", u.optString("responder_rank", "MEMBER"));
+                    norm.put("agency_type", ag);
+                    out.put(norm);
+                }
+            }
+
+            for (JSONObject seed : new JSONObject[]{seedMember, seedHead}) {
+                String em = seed.optString("email", "").toLowerCase(Locale.ROOT);
+                if (!seenEmails.contains(em)) {
+                    seenEmails.add(em);
+                    out.put(seed);
+                }
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
     public void clearSession() {
         String registeredUsersJson = pref.getString(KEY_REGISTERED_USERS_JSON, "[]");
         String pendingSyncJson = pref.getString(KEY_PENDING_SYNC_REPORTS, "[]");
         String notesMapJson = pref.getString(KEY_RESPONDER_NOTES_MAP, "{}");
         String checklistMapJson = pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}");
+        String memberAssignJson = pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}");
+        String localReportsJson = pref.getString(KEY_LOCAL_REPORTS, "[]");
         editor.clear();
         editor.putString(KEY_REGISTERED_USERS_JSON, registeredUsersJson);
         editor.putString(KEY_PENDING_SYNC_REPORTS, pendingSyncJson);
         editor.putString(KEY_RESPONDER_NOTES_MAP, notesMapJson);
         editor.putString(KEY_RESPONDER_CHECKLIST_MAP, checklistMapJson);
+        editor.putString(KEY_MEMBER_ASSIGNMENTS_MAP, memberAssignJson);
+        editor.putString(KEY_LOCAL_REPORTS, localReportsJson);
         editor.apply();
     }
 }

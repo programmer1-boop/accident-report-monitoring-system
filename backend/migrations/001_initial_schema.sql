@@ -41,7 +41,11 @@ CREATE TABLE IF NOT EXISTS profiles (
     phone_number VARCHAR(20),
     role VARCHAR(50) NOT NULL
         CHECK (role IN (
-            'CITIZEN', 'RESPONDER', 'DISPATCHER', 'SUPER_ADMIN'
+            'CITIZEN', 'RESPONDER', 'SUPER_ADMIN'
+        )),
+    responder_rank VARCHAR(20)
+        CHECK (responder_rank IS NULL OR responder_rank IN (
+            'HEAD', 'MEMBER'
         )),
     account_status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE'
         CHECK (account_status IN (
@@ -90,11 +94,10 @@ CREATE TABLE IF NOT EXISTS responder_teams (
     team_name VARCHAR(255) NOT NULL UNIQUE,
     team_type VARCHAR(100) NOT NULL
         CHECK (team_type IN (
-            'CDRRMO', 'BFP', 'PNP', 'MEDICAL_EMS',
-            'RED_CROSS', 'OTHER'
+            'PNP', 'RED_CROSS', 'BFP', 'MEDICAL_EMS'
         )),
     description TEXT,
-    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -156,14 +159,10 @@ CREATE TABLE IF NOT EXISTS incidents (
 
     current_status VARCHAR(50) NOT NULL DEFAULT 'SUBMITTED'
         CHECK (current_status IN (
-            'SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
+            'SUBMITTED', 'PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
             'ASSIGNED', 'ACCEPTED', 'RESPONDING',
-            'ON_SCENE', 'RESOLVED', 'CANCELLED'
+            'ON_SCENE', 'REFERRED', 'RESOLVED', 'CANCELLED'
         )),
-
-    linked_by_user_id UUID
-        REFERENCES profiles(id) ON DELETE SET NULL,
-    linked_at TIMESTAMPTZ,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -171,11 +170,6 @@ CREATE TABLE IF NOT EXISTS incidents (
     CONSTRAINT chk_gps_both_or_none CHECK (
         (latitude IS NULL AND longitude IS NULL)
         OR (latitude IS NOT NULL AND longitude IS NOT NULL)
-    ),
-
-    CONSTRAINT chk_link_fields_consistent CHECK (
-        (linked_by_user_id IS NULL AND linked_at IS NULL)
-        OR (linked_by_user_id IS NOT NULL AND linked_at IS NOT NULL)
     )
 );
 
@@ -184,44 +178,7 @@ BEFORE UPDATE ON incidents
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- =========================================================
--- 7. GUEST REPORT ACCESS
--- Store a hash of a cryptographically random tracking token.
--- Never store or log the raw token.
--- =========================================================
-
-CREATE TABLE IF NOT EXISTS guest_report_access (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    incident_id UUID NOT NULL UNIQUE
-        REFERENCES incidents(id) ON DELETE RESTRICT,
-    protected_token_hash VARCHAR(255) NOT NULL UNIQUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at TIMESTAMPTZ,
-    revoked_at TIMESTAMPTZ,
-
-    CONSTRAINT chk_guest_token_expiry CHECK (
-        expires_at IS NULL OR expires_at > created_at
-    )
-);
-
-CREATE INDEX IF NOT EXISTS idx_guest_access_valid_token
-    ON guest_report_access (protected_token_hash)
-    WHERE revoked_at IS NULL;
-
--- Secure guest-to-citizen linking is a backend workflow:
--- 1. Authenticate the citizen account.
--- 2. Require proof of possession of the original guest token
---    or another explicitly approved ownership-verification method.
--- 3. Hash and verify the token server-side; check expiry/revocation.
--- 4. In one transaction, lock the incident and access record,
---    confirm reporter_user_id IS NULL, then set reporter_user_id,
---    linked_by_user_id, and linked_at.
--- 5. Record the linking event in audit_logs.
--- 6. Revoke guest tracking access only according to the approved
---    post-link policy. Never authorize linking by public incident ID.
--- The SQL schema alone does not implement this authorization workflow.
-
--- =========================================================
--- 8. INCIDENT MEDIA
+-- 7. INCIDENT MEDIA
 -- storage_path should identify private storage, not a public URL.
 -- Backend validates actual media contents and upload permissions.
 -- =========================================================
@@ -257,6 +214,8 @@ CREATE TABLE IF NOT EXISTS incident_assignments (
         REFERENCES incidents(id) ON DELETE RESTRICT,
     responder_team_id UUID NOT NULL
         REFERENCES responder_teams(id) ON DELETE RESTRICT,
+    assigned_member_id UUID
+        REFERENCES profiles(id) ON DELETE SET NULL,
     assigned_by UUID
         REFERENCES profiles(id) ON DELETE SET NULL,
 
@@ -352,16 +311,14 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_entity
 INSERT INTO responder_teams
     (team_name, team_type, description, is_active)
 VALUES
-    ('Valencia City CDRRMO', 'CDRRMO',
-     'Placeholder; verify participation before activation', FALSE),
-    ('BFP Valencia Station', 'BFP',
-     'Placeholder; verify participation before activation', FALSE),
-    ('PNP Valencia Station', 'PNP',
-     'Placeholder; verify participation before activation', FALSE),
-    ('Valencia City Medical Response', 'MEDICAL_EMS',
-     'Placeholder; verify authorized medical response arrangements', FALSE),
-    ('Philippine Red Cross - Bukidnon Chapter', 'RED_CROSS',
-     'Placeholder; verify participation before activation', FALSE)
+    ('Philippine National Police (PNP)', 'PNP',
+     'Law enforcement, accident verification & investigation', TRUE),
+    ('Philippine Red Cross – Emergency Medical', 'RED_CROSS',
+     'Emergency medical triage, first aid & casualty referral', TRUE),
+    ('Valencia City Fire Station', 'BFP',
+     'Vehicle extraction, fire containment & rescue operations', TRUE),
+    ('Valencia Medical Center', 'MEDICAL_EMS',
+     'Emergency room intake & severe casualty care', TRUE)
 ON CONFLICT (team_name) DO NOTHING;
 
 COMMIT;

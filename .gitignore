@@ -16,4 +16,9 @@ local.properties
 .env
 *.env
 *.properties
+!gradle-wrapper.properties
 secrets.properties
+node_modules/
+backend/node_modules/
+backend/uploads/
+app/build/

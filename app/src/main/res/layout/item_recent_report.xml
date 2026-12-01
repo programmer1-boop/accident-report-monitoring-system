@@ -3,11 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
+    android:layout_marginBottom="10dp"
+    android:clickable="true"
+    android:focusable="true"
     app:cardBackgroundColor="@color/arms_card_bg"
-    app:cardCornerRadius="14dp"
+    app:cardCornerRadius="16dp"
     app:cardElevation="1dp"
-    app:strokeColor="#E2E8F0"
+    app:strokeColor="@color/arms_divider"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -15,21 +17,14 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="10dp">
+        android:padding="12dp">
 
-        <!-- Hidden compat view -->
-        <TextView
-            android:id="@+id/tvReportType"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:visibility="gone" />
-
-        <!-- Incident Thumbnail Photo (Prominent) -->
+        <!-- Thumbnail / Icon Container -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="76dp"
-            android:layout_height="54dp"
-            app:cardBackgroundColor="#E2E8F0"
-            app:cardCornerRadius="10dp"
+            android:layout_width="64dp"
+            android:layout_height="56dp"
+            app:cardBackgroundColor="#F1F5F9"
+            app:cardCornerRadius="12dp"
             app:cardElevation="0dp">
 
             <ImageView
@@ -37,83 +32,96 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/app_name"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_camera" />
+                android:padding="14dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_reports"
+                app:tint="@color/arms_navy" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Incident Details with Adaptive Flexible Spacing -->
+        <!-- Report Metadata -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvReportRef"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvReportRef"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Road Accident • #RPT-001"
+                    android:textColor="@color/arms_ink"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvReportStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_status_pill"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="9dp"
+                    android:paddingVertical="3dp"
+                    android:text="PENDING"
+                    android:textColor="#92400E"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvReportType"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="INC-2026-004"
-                android:textColor="@color/arms_navy"
+                android:textColor="@color/arms_ink"
                 android:textSize="12sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvReportLocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:text="📍 Purok 3, Valencia City"
-                android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp" />
+                android:text="Sayre Highway, Poblacion, Valencia City"
+                android:textColor="@color/arms_body"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvReportTime"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="🕒 2 mins ago"
+                android:text="Just now"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="10sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Compact Status Badge & Right Arrow -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:layout_marginStart="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tvReportStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="#FFEBEE"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="2dp"
-                android:text="● New"
-                android:textColor="#DC2626"
-                android:textSize="9sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:text="›"
-                android:textColor="@color/arms_secondary_text"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:contentDescription="Details"
+            android:src="@drawable/ic_responder_arrow_right"
+            app:tint="#94A3B8" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

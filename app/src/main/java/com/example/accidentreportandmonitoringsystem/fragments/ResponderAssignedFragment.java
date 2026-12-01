@@ -24,6 +24,7 @@ import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRep
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
+import com.example.accidentreportandmonitoringsystem.utils.ResponderMemberAssignmentHelper;
 import com.google.android.material.button.MaterialButton;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -241,8 +242,10 @@ public class ResponderAssignedFragment extends Fragment {
                 String type = rep.optString("incident_type", "").toLowerCase(Locale.ROOT);
                 String addr = rep.optString("landmark_address", "").toLowerCase(Locale.ROOT);
                 String desc = rep.optString("description", "").toLowerCase(Locale.ROOT);
+                String member = ResponderMemberAssignmentHelper.extractAssignedMemberName(rep, sessionManager, agencyConfig.agencyCode).toLowerCase(Locale.ROOT);
                 if (!ref.contains(searchQuery) && !type.contains(searchQuery)
-                        && !addr.contains(searchQuery) && !desc.contains(searchQuery)) {
+                        && !addr.contains(searchQuery) && !desc.contains(searchQuery)
+                        && !member.contains(searchQuery)) {
                     continue;
                 }
             }
@@ -298,9 +301,11 @@ public class ResponderAssignedFragment extends Fragment {
         TextView tvPeople = cardView.findViewById(R.id.tvMetricPeople);
         TextView tvInjured = cardView.findViewById(R.id.tvMetricInjured);
         TextView tvAssigned = cardView.findViewById(R.id.tvAssignedResponders);
+        TextView tvAssignedMemberBadge = cardView.findViewById(R.id.tvAssignedMemberBadge);
         TextView tvDesc = cardView.findViewById(R.id.tvIncidentDescription);
         TextView tvNotePreview = cardView.findViewById(R.id.tvLatestNotePreview);
         MaterialButton btnManage = cardView.findViewById(R.id.btnCardManageCase);
+        MaterialButton btnAssignMember = cardView.findViewById(R.id.btnCardAssignMember);
         MaterialButton btnNav = cardView.findViewById(R.id.btnCardStartNavigation);
 
         if (stripe != null) stripe.setBackgroundColor(ResponderAgencyConfig.statusAccentColor(status));
@@ -329,6 +334,40 @@ public class ResponderAssignedFragment extends Fragment {
         if (tvAssigned != null) {
             String assignedUnits = rep.optString("assigned_responders", "").trim();
             tvAssigned.setText("Assigned Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
+        }
+
+        if (tvAssignedMemberBadge != null) {
+            String memberName = ResponderMemberAssignmentHelper.extractAssignedMemberName(rep, sessionManager, agencyConfig.agencyCode);
+            if (!memberName.isEmpty()) {
+                boolean isMe = memberName.equalsIgnoreCase(sessionManager.getUserName());
+                tvAssignedMemberBadge.setText(isMe ? "★ Assigned to You: " + memberName : "Assigned Member: " + memberName);
+                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF"));
+                tvAssignedMemberBadge.setTextColor(Color.parseColor(isMe ? "#166534" : "#1E3A8A"));
+            } else {
+                tvAssignedMemberBadge.setText(sessionManager.isAgencyHead()
+                        ? "Assigned Member: Unassigned (Tap Assign)"
+                        : "Assigned Member: Unassigned");
+                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor("#F1F5F9"));
+                tvAssignedMemberBadge.setTextColor(Color.parseColor("#475569"));
+            }
+        }
+
+        if (btnAssignMember != null) {
+            if (sessionManager.isAgencyHead()) {
+                btnAssignMember.setVisibility(View.VISIBLE);
+                btnAssignMember.setTextColor(agencyConfig.primaryColor);
+                btnAssignMember.setStrokeColor(ColorStateList.valueOf(agencyConfig.softBorderColor));
+                btnAssignMember.setOnClickListener(v ->
+                        ResponderMemberAssignmentHelper.showAssignMemberDialog(
+                                requireContext(),
+                                ref,
+                                agencyConfig,
+                                (mName, mEmail) -> loadIncidents()
+                        )
+                );
+            } else {
+                btnAssignMember.setVisibility(View.GONE);
+            }
         }
 
         if (tvDesc != null) {

@@ -183,6 +183,21 @@
                 android:textSize="11sp" />
 
             <TextView
+                android:id="@+id/tvAssignedMemberBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="#EFF6FF"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
+                android:text="Assigned Member: Unassigned"
+                android:textColor="#1E3A8A"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/tvIncidentDescription"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -208,7 +223,7 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
 
-            <!-- Dual Action Footer -->
+            <!-- Action Footer -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -218,36 +233,57 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCardManageCase"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1.25"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1.2"
                     android:backgroundTint="@color/arms_navy"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:paddingHorizontal="8dp"
                     android:text="Manage Case"
                     android:textColor="@color/arms_white"
-                    android:textSize="13sp"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCardAssignMember"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginHorizontal="3dp"
+                    android:layout_weight="0.95"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="6dp"
+                    android:text="Assign"
+                    android:textColor="@color/arms_navy"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/responder_border_soft"
+                    app:strokeWidth="1.2dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCardStartNavigation"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="5dp"
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="Route Map"
+                    android:paddingHorizontal="6dp"
+                    android:text="Map"
                     android:textColor="@color/arms_navy"
-                    android:textSize="13sp"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_responder_map"
                     app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconSize="16dp"
+                    app:iconPadding="4dp"
+                    app:iconSize="15dp"
                     app:iconTint="@color/arms_navy"
                     app:strokeColor="@color/responder_border_soft"
                     app:strokeWidth="1.2dp" />

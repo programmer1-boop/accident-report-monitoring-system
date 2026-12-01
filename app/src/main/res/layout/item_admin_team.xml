@@ -53,7 +53,7 @@
                     android:id="@+id/tvTeamAcronym"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CDRRMO"
+                    android:text="PNP"
                     android:textColor="@color/arms_navy"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -63,11 +63,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:background="#E8F5E9"
-                    android:paddingHorizontal="8dp"
+                    android:background="@drawable/bg_status_pill"
+                    android:backgroundTint="#DCFCE7"
+                    android:paddingHorizontal="9dp"
                     android:paddingVertical="2dp"
                     android:text="Active"
-                    android:textColor="#198754"
+                    android:textColor="#15803D"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>

@@ -172,13 +172,14 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/tvProfileVerificationCaption"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:background="#F8FAFC"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="7dp"
-                        android:text="✓ Verified Agency Account • Provisioned by Super Admin (RBAC Protected)"
+                        android:text="✓ Verified Agency Head Account • Can create accounts &amp; assign reports"
                         android:textColor="#166534"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -384,6 +385,25 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/rowManageAgencyMembers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="16dp"
+                        android:text="Team Roster, Head &amp; Member Accounts"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:id="@+id/dividerManageAgencyMembers"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#F1F5F9" />
 
                     <TextView
                         android:id="@+id/rowEditOfficerProfile"

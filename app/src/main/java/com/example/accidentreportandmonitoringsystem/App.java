@@ -18,6 +18,10 @@ public class App extends Application {
         // Force Light Mode globally so ARMS design colors render correctly on all devices regardless of system dark mode
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
 
+        // Initialize Retrofit + OkHttp client (with JWT interceptor) and Notification Channel
+        com.example.accidentreportandmonitoringsystem.network.RetrofitClient.init(this);
+        com.example.accidentreportandmonitoringsystem.notifications.ArmsNotificationHelper.ensureChannel(this);
+
         // Global crash handler to catch unhandled exceptions, log them, and show toast instead of silent exit
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             @Override

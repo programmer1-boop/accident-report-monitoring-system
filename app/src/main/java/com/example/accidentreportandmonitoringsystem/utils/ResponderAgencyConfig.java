@@ -7,7 +7,6 @@ import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import com.example.accidentreportandmonitoringsystem.BfpDashboardActivity;
-import com.example.accidentreportandmonitoringsystem.CdrrmoDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.MedicalDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.PnpDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.R;
@@ -33,8 +32,7 @@ public class ResponderAgencyConfig {
         PNP,
         RED_CROSS,
         FIRE_STATION,
-        MEDICAL_CENTER,
-        CDRRMO
+        MEDICAL_CENTER
     }
 
     public static final String FILTER_ALL = "ALL";
@@ -53,6 +51,7 @@ public class ResponderAgencyConfig {
     public static final String ACTION_MAP = "ACTION_MAP";
     public static final String ACTION_HISTORY = "ACTION_HISTORY";
     public static final String ACTION_ALERTS = "ACTION_ALERTS";
+    public static final String ACTION_TEAM_MEMBERS = "ACTION_TEAM_MEMBERS";
 
     public static class KpiItem {
         public final String label;
@@ -216,9 +215,6 @@ public class ResponderAgencyConfig {
         }
         if (context instanceof MedicalDashboardActivity || upper.contains("MED") || upper.contains("HEMS") || upper.contains("HOSPITAL")) {
             return forAgency(AgencyType.MEDICAL_CENTER);
-        }
-        if (context instanceof CdrrmoDashboardActivity || upper.contains("CDRRMO")) {
-            return forAgency(AgencyType.CDRRMO);
         }
         return forAgency(AgencyType.RED_CROSS);
     }
@@ -408,66 +404,6 @@ public class ResponderAgencyConfig {
                 );
             }
 
-            case CDRRMO: {
-                KpiItem[] kpis = new KpiItem[]{
-                        new KpiItem("Emergency Reports", FILTER_ALL, Color.parseColor("#FEF2F2"), Color.parseColor("#FECACA"), Color.parseColor("#B91C1C"), R.drawable.ic_alert),
-                        new KpiItem("Pending Response", FILTER_PENDING, Color.parseColor("#FFFBEB"), Color.parseColor("#FDE68A"), Color.parseColor("#B45309"), R.drawable.ic_responder_clipboard),
-                        new KpiItem("Responding", FILTER_RESPONDING, Color.parseColor("#EFF6FF"), Color.parseColor("#BFDBFE"), Color.parseColor("#1D4ED8"), R.drawable.ic_responder_medical),
-                        new KpiItem("Completed", FILTER_COMPLETED, Color.parseColor("#ECFDF5"), Color.parseColor("#A7F3D0"), Color.parseColor("#16865C"), R.drawable.ic_responder_check)
-                };
-                List<MenuItemConfig> menu = new ArrayList<>();
-                menu.add(new MenuItemConfig("Emergency Reports", "Casualty metrics & urgent medical/rescue alerts", FILTER_ALL, R.drawable.ic_reports, Color.parseColor("#FFF7ED"), Color.parseColor("#9A3412")));
-                menu.add(new MenuItemConfig("Active Responses", "Field emergency care & hospital referrals", FILTER_RESPONDING, R.drawable.ic_responder_medical, Color.parseColor("#EFF6FF"), Color.parseColor("#1D4ED8")));
-                menu.add(new MenuItemConfig("Accident Map", "Live GPS navigation to incident coordinates", ACTION_MAP, R.drawable.ic_responder_map, Color.parseColor("#E0F2FE"), Color.parseColor("#0369A1")));
-                menu.add(new MenuItemConfig("Response History", "Completed & referred response records", ACTION_HISTORY, R.drawable.ic_responder_history, Color.parseColor("#ECFDF5"), Color.parseColor("#16865C")));
-                menu.add(new MenuItemConfig("Notifications", "Real-time dispatch & emergency alerts", ACTION_ALERTS, R.drawable.ic_bell, Color.parseColor("#FEF2F2"), Color.parseColor("#DC2626")));
-
-                List<FilterTab> tabs = new ArrayList<>();
-                tabs.add(new FilterTab("All Emergency", FILTER_ALL));
-                tabs.add(new FilterTab("Pending", FILTER_PENDING));
-                tabs.add(new FilterTab("Responding", FILTER_RESPONDING));
-                tabs.add(new FilterTab("Referred", FILTER_REFERRED));
-
-                return new ResponderAgencyConfig(
-                        AgencyType.CDRRMO,
-                        "CDRRMO",
-                        "Emergency Medical & Rescue",
-                        "CDRRMO • Emergency Medical & Rescue",
-                        "Emergency Medical Triage, Rescue & Hospital Coordination",
-                        "EMERGENCY MEDICAL & RESCUE",
-                        "Valencia City CDRRMO Operations Center",
-                        "Sayre Highway South, Valencia City, Bukidnon",
-                        "(088) 828-1234",
-                        "tel:0888281234",
-                        7.9018,
-                        125.0912,
-                        Color.parseColor("#9A3412"),
-                        Color.parseColor("#D97706"),
-                        Color.parseColor("#FFFBEB"),
-                        Color.parseColor("#FDE68A"),
-                        "Emergency Medical Reports",
-                        "Response History",
-                        "Emergency Alerts",
-                        "Emergency Medical Response",
-                        "Manage Response",
-                        "Field Medical & Rescue Assistance Notes",
-                        "Record patient vitals, first aid administered, triage level, or rescue actions...",
-                        "1. Accept Emergency Request",
-                        "2. Responding / En Route",
-                        "3. On Scene (Field Care)",
-                        "4. Complete Field Response",
-                        new String[]{
-                                "Casualties triaged & vital signs assessed",
-                                "Emergency first aid / stabilization applied",
-                                "Stretcher / ambulance transport prepared",
-                                "Receiving hospital notified if referral needed"
-                        },
-                        kpis,
-                        menu,
-                        tabs
-                );
-            }
-
             case RED_CROSS:
             default: {
                 KpiItem[] kpis = new KpiItem[]{
@@ -592,9 +528,7 @@ public class ResponderAgencyConfig {
             case MEDICAL_CENTER:
                 return combined.contains("MED") || combined.contains("HEMS") || combined.contains("HOSPITAL") || combined.contains("VALENCIA MEDICAL");
             case RED_CROSS:
-                return combined.contains("RED") || combined.contains("CROSS") || combined.contains("CDRRMO") || combined.contains("MED");
-            case CDRRMO:
-                return combined.contains("CDRRMO") || combined.contains("RED") || combined.contains("RESCUE");
+                return combined.contains("RED") || combined.contains("CROSS") || combined.contains("MED");
             default:
                 return true;
         }
@@ -614,7 +548,7 @@ public class ResponderAgencyConfig {
         if (isCompletedStatus(s) || "REJECTED".equals(s) || "CANCELLED".equals(s) || "DECLINED".equals(s)) {
             return false;
         }
-        // A REFERRED case is handed off for Red Cross / CDRRMO, but actively incoming for Valencia Medical Center
+        // A REFERRED case is handed off for Red Cross, but actively incoming for Valencia Medical Center
         if ("REFERRED".equals(s) && agencyType != AgencyType.MEDICAL_CENTER) {
             return false;
         }
@@ -632,7 +566,7 @@ public class ResponderAgencyConfig {
 
         switch (filterKey) {
             case FILTER_COMPLETED:
-                if (agencyType == AgencyType.RED_CROSS || agencyType == AgencyType.CDRRMO) {
+                if (agencyType == AgencyType.RED_CROSS) {
                     return isCompletedStatus(status) || isReferredStatus(status);
                 }
                 return isCompletedStatus(status);

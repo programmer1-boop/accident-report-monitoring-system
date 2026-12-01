@@ -2,11 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Network & Hardware Permissions for Camera, GPS & API Communication -->
+    <!-- Network & Hardware Permissions for Photo Evidence, GPS & API Communication -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -26,7 +25,7 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.ACCIDENTREPORTANDMONITORINGSYSTEM">
 
-        <!-- FileProvider for secure camera image capturing -->
+        <!-- FileProvider for secure camera photo capturing -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -37,7 +36,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Splash Activity (Primary Launcher) -->
+        <!-- Entry & Authentication Activities (Sections 4 & 20) -->
         <activity
             android:name=".SplashActivity"
             android:exported="true">
@@ -47,173 +46,143 @@
             </intent-filter>
         </activity>
 
-        <!-- Admin Dashboard & Management Activities -->
-        <activity
-            android:name=".AdminDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".AdminCreateResponderActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Welcome / First-Choice Access Selection Screen -->
         <activity
             android:name=".WelcomeActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- In-App Camera Capture Activity (Guest Report Entry) -->
-        <activity
-            android:name=".CameraCaptureActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Guest Emergency Reporting Activity -->
-        <activity
-            android:name=".GuestReportActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Incident Location & GPS Map Activity -->
-        <activity
-            android:name=".IncidentLocationActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Citizen Authentication Activities -->
         <activity
             android:name=".CitizenLoginActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".CitizenRegisterActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Citizen Dashboard & Report Details Activities -->
-        <activity
-            android:name=".CitizenDashboardActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".CitizenProfileActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".CitizenAlertsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".CitizenReportsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".CitizenReportDetailsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- Responder Dashboard Activities -->
-        <activity
-            android:name=".ResponderDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".BfpDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".CdrrmoDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".PnpDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".MedicalDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".RedCrossDashboardActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderAssignedActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderHistoryActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ResponderAlertsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".EditProfileActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".HelpSupportActivity"
-            android:exported="true"
+            android:name=".ResponderLoginActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ForgotPasswordActivity"
-            android:exported="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Citizen Module Activities (Sections 5 & 20) -->
+        <activity
+            android:name=".CitizenDashboardActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".GuestReportTrackingActivity"
-            android:exported="true"
+            android:name=".CameraCaptureActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".DispatcherDashboardActivity"
-            android:exported="true"
+            android:name=".ReportAccidentActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".DispatcherIncidentReviewActivity"
-            android:exported="true"
+            android:name=".CitizenReportDetailsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Emergency Responder Dashboards & Workbench (Sections 6-9 & 20) -->
+        <activity
+            android:name=".ResponderDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".PnpDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".RedCrossDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".BfpDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".MedicalDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ResponderAssignedActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ResponderStatusUpdateActivity"
-            android:exported="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ResponderMembersActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Super Admin Module Activities (Sections 10, 11 & 20) -->
+        <activity
+            android:name=".AdminDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AdminCreateResponderActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".AdminIncidentRecordsActivity"
-            android:exported="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Shared Maps, Profile & Utility Activities (Sections 18 & 20) -->
+        <activity
+            android:name=".maps.AccidentMapActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".AdminCategoriesRoutingActivity"
-            android:exported="true"
+            android:name=".IncidentLocationActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".EditProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".HelpSupportActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Firebase Cloud Messaging Service (Section 17) -->
+        <service
+            android:name=".notifications.ArmsFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
     </application>
 

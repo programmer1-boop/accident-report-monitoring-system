@@ -26,6 +26,7 @@ import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
+import com.example.accidentreportandmonitoringsystem.utils.ResponderMemberAssignmentHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.textfield.TextInputEditText;
@@ -193,12 +194,77 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
 
         bindMediaEvidence();
+        setupMemberAssignmentPanel(stored);
         setupAgencySpecificPanels();
         setupStatusProgressionButtons();
         setupChecklistAndNotes();
         setupDeclineCard();
 
         updateLifecycleVisuals();
+    }
+
+    private void setupMemberAssignmentPanel(JSONObject stored) {
+        TextView tvRankPill = findViewById(R.id.tvDetailAccountRankPill);
+        TextView tvAssignedMember = findViewById(R.id.tvDetailAssignedMember);
+        View layoutActions = findViewById(R.id.layoutHeadAssignActions);
+        MaterialButton btnAssign = findViewById(R.id.btnDetailAssignMember);
+        MaterialButton btnRoster = findViewById(R.id.btnDetailManageRoster);
+
+        boolean isHead = sessionManager.isAgencyHead();
+        if (tvRankPill != null) {
+            tvRankPill.setText(isHead ? "HEAD ACCOUNT" : "MEMBER ACCOUNT");
+            tvRankPill.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.softSurfaceColor));
+            tvRankPill.setTextColor(agencyConfig.primaryColor);
+        }
+
+        refreshAssignedMemberLabel(tvAssignedMember, stored);
+
+        if (layoutActions != null) {
+            layoutActions.setVisibility(isHead ? View.VISIBLE : View.GONE);
+        }
+        if (btnAssign != null && isHead) {
+            btnAssign.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
+            btnAssign.setOnClickListener(v -> {
+                String refKey = incidentRef != null ? incidentRef : "ARMS-VAL";
+                ResponderMemberAssignmentHelper.showAssignMemberDialog(
+                        this,
+                        refKey,
+                        agencyConfig,
+                        (mName, mEmail) -> {
+                            refreshAssignedMemberLabel(tvAssignedMember, findStoredIncident(incidentRef));
+                            renderSavedNotes();
+                        }
+                );
+            });
+        }
+        if (btnRoster != null && isHead) {
+            btnRoster.setTextColor(agencyConfig.primaryColor);
+            btnRoster.setStrokeColor(ColorStateList.valueOf(agencyConfig.softBorderColor));
+            btnRoster.setOnClickListener(v -> startActivity(new Intent(this, ResponderMembersActivity.class)));
+        }
+    }
+
+    private void refreshAssignedMemberLabel(TextView tvAssignedMember, JSONObject stored) {
+        if (tvAssignedMember == null) return;
+        JSONObject probe = stored != null ? stored : new JSONObject();
+        try {
+            if (!probe.has("incident_reference") && incidentRef != null) {
+                probe.put("incident_reference", incidentRef);
+            }
+        } catch (Exception ignored) {}
+        String memberName = ResponderMemberAssignmentHelper.extractAssignedMemberName(probe, sessionManager, agencyConfig.agencyCode);
+        if (!memberName.isEmpty()) {
+            boolean isMe = memberName.equalsIgnoreCase(sessionManager.getUserName());
+            tvAssignedMember.setText(isMe ? "★ Assigned to You: " + memberName : "Assigned Member: " + memberName);
+            tvAssignedMember.setBackgroundColor(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF"));
+            tvAssignedMember.setTextColor(Color.parseColor(isMe ? "#166534" : "#1E3A8A"));
+        } else {
+            tvAssignedMember.setText(sessionManager.isAgencyHead()
+                    ? "No field member assigned yet — tap Assign Member below"
+                    : "Assigned Member: Unassigned (awaiting Head Account assignment)");
+            tvAssignedMember.setBackgroundColor(Color.parseColor("#F8FAFC"));
+            tvAssignedMember.setTextColor(Color.parseColor("#475569"));
+        }
     }
 
     private JSONObject findStoredIncident(String ref) {
@@ -232,10 +298,11 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
 
                 if (btnVerify != null) {
                     btnVerify.setOnClickListener(v -> {
-                        sessionManager.appendResponderNote(incidentRef, "PNP", sessionManager.getUserName(),
-                                "Incident officially VERIFIED by PNP Valencia Station.");
+                        String noteMsg = "Incident officially VERIFIED by PNP Valencia Station.";
+                        sessionManager.appendResponderNote(incidentRef, "PNP", sessionManager.getUserName(), noteMsg);
                         renderSavedNotes();
                         applyStatus("VERIFIED", false);
+                        syncPnpVerifyToBackend(true, noteMsg);
                     });
                 }
                 if (btnReject != null) {
@@ -243,9 +310,10 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                             .setTitle("Reject Incident Report")
                             .setMessage("Mark report #" + incidentRef + " as REJECTED (invalid or unverified)?")
                             .setPositiveButton("Reject Report", (d, w) -> {
-                                sessionManager.appendResponderNote(incidentRef, "PNP", sessionManager.getUserName(),
-                                        "Incident marked REJECTED after PNP verification check.");
+                                String noteMsg = "Incident marked REJECTED after PNP verification check.";
+                                sessionManager.appendResponderNote(incidentRef, "PNP", sessionManager.getUserName(), noteMsg);
                                 applyStatus("REJECTED", false);
+                                syncPnpVerifyToBackend(false, noteMsg);
                                 finish();
                             })
                             .setNegativeButton("Cancel", null)
@@ -256,11 +324,10 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
             }
         }
 
-        // Red Cross / CDRRMO Hospital Referral Card (MD Section 7)
+        // Philippine Red Cross Hospital Referral Card (MD Section 7)
         View cardReferral = findViewById(R.id.cardHospitalReferral);
         if (cardReferral != null) {
-            boolean canRefer = agencyConfig.agencyType == ResponderAgencyConfig.AgencyType.RED_CROSS
-                    || agencyConfig.agencyType == ResponderAgencyConfig.AgencyType.CDRRMO;
+            boolean canRefer = agencyConfig.agencyType == ResponderAgencyConfig.AgencyType.RED_CROSS;
             cardReferral.setVisibility(canRefer ? View.VISIBLE : View.GONE);
 
             MaterialButton btnRefer = findViewById(R.id.btnReferMedicalCenter);
@@ -284,6 +351,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                                 updateLifecycleVisuals();
                                 renderSavedNotes();
                                 postLocalAlert("Case #" + incidentRef + " Referred", "Referred to Valencia Medical Center by " + agencyConfig.fullAgencyName);
+                                syncResponseOrNoteToBackend("REFERRED", finalReferralNote, null);
                                 Toast.makeText(this, "Referred to Valencia Medical Center!", Toast.LENGTH_LONG).show();
                             })
                             .setNegativeButton("Cancel", null)
@@ -369,7 +437,8 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                 sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(), text);
                 if (etResponderNotes != null) etResponderNotes.setText("");
                 renderSavedNotes();
-                Toast.makeText(this, "Note appended to case log.", Toast.LENGTH_SHORT).show();
+                syncResponseOrNoteToBackend(null, text, null);
+                Toast.makeText(this, "Note appended & synced to case log.", Toast.LENGTH_SHORT).show();
             });
         }
 
@@ -653,13 +722,13 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
 
         String token = sessionManager.getAuthToken();
         String assignmentId = getIntent().getStringExtra("assignment_id");
-        if (syncToResponderApi && assignmentId != null && !assignmentId.isEmpty() && token != null
-                && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
+        String targetId = (assignmentId != null && !assignmentId.trim().isEmpty()) ? assignmentId : incidentRef;
+        if (syncToResponderApi && targetId != null && !targetId.isEmpty() && token != null && !token.startsWith("arms_offline_")) {
             String apiStatus = newStatus;
             if ("RESPONDING".equals(newStatus)) apiStatus = "EN_ROUTE";
             else if ("COMPLETED".equals(newStatus)) apiStatus = "RESOLVED";
 
-            new IncidentRepository().updateResponderStatus(assignmentId, apiStatus, declineReason, token,
+            new IncidentRepository().updateResponderStatus(targetId, apiStatus, declineReason, token,
                     new ApiClient.ApiCallback() {
                         @Override
                         public void onSuccess(JSONObject response) {
@@ -676,6 +745,32 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         } else {
             Toast.makeText(this, "Status updated to: " + newStatus.replace("_", " "), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void syncPnpVerifyToBackend(boolean verified, String reason) {
+        String token = sessionManager.getAuthToken();
+        if (incidentRef == null || incidentRef.isEmpty() || token == null || token.startsWith("arms_offline_")) return;
+        new IncidentRepository().verifyOrRejectReport(incidentRef, verified, reason, token, new ApiClient.ApiCallback() {
+            @Override
+            public void onSuccess(JSONObject response) {}
+
+            @Override
+            public void onError(int statusCode, String errorMessage) {}
+        });
+    }
+
+    private void syncResponseOrNoteToBackend(String status, String note, String declineReason) {
+        String token = sessionManager.getAuthToken();
+        String assignmentId = getIntent().getStringExtra("assignment_id");
+        String targetId = (assignmentId != null && !assignmentId.trim().isEmpty()) ? assignmentId : incidentRef;
+        if (targetId == null || targetId.isEmpty() || token == null || token.startsWith("arms_offline_")) return;
+        new IncidentRepository().updateResponderStatusWithNotes(targetId, status, note, declineReason, token, new ApiClient.ApiCallback() {
+            @Override
+            public void onSuccess(JSONObject response) {}
+
+            @Override
+            public void onError(int statusCode, String errorMessage) {}
+        });
     }
 
     private void postLocalAlert(String title, String message) {

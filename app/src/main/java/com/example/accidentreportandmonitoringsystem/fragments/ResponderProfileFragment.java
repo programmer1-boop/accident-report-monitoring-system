@@ -26,6 +26,7 @@ import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.EditProfileActivity;
 import com.example.accidentreportandmonitoringsystem.HelpSupportActivity;
 import com.example.accidentreportandmonitoringsystem.R;
+import com.example.accidentreportandmonitoringsystem.ResponderMembersActivity;
 import com.example.accidentreportandmonitoringsystem.SettingsActivity;
 import com.example.accidentreportandmonitoringsystem.WelcomeActivity;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
@@ -65,6 +66,7 @@ public class ResponderProfileFragment extends Fragment {
         TextView tvName = view.findViewById(R.id.tvResponderOfficerName);
         TextView tvEmail = view.findViewById(R.id.tvResponderOfficerEmail);
         TextView tvAgencyPill = view.findViewById(R.id.tvResponderAgencyPill);
+        TextView tvVerificationCaption = view.findViewById(R.id.tvProfileVerificationCaption);
         TextView tvActiveCount = view.findViewById(R.id.tvProfileActiveCount);
         TextView tvCompletedCount = view.findViewById(R.id.tvProfileCompletedCount);
 
@@ -74,6 +76,8 @@ public class ResponderProfileFragment extends Fragment {
         TextView tvStationAddr = view.findViewById(R.id.tvProfileStationAddress);
         MaterialButton btnCallHotline = view.findViewById(R.id.btnProfileCallHotline);
 
+        View rowManageMembers = view.findViewById(R.id.rowManageAgencyMembers);
+        View divManageMembers = view.findViewById(R.id.dividerManageAgencyMembers);
         View rowEdit = view.findViewById(R.id.rowEditOfficerProfile);
         View rowSettings = view.findViewById(R.id.rowAppSettings);
         View rowHelp = view.findViewById(R.id.rowResponderHelp);
@@ -83,12 +87,25 @@ public class ResponderProfileFragment extends Fragment {
         if (tvHeaderAgency != null) tvHeaderAgency.setText(agencyConfig.fullAgencyName);
         if (cardAvatarBg != null) cardAvatarBg.setCardBackgroundColor(agencyConfig.primaryColor);
 
+        boolean isHead = sessionManager.isAgencyHead();
         if (tvName != null) tvName.setText(sessionManager.getUserName());
         if (tvEmail != null) tvEmail.setText(sessionManager.getUserEmail());
         if (tvAgencyPill != null) {
-            tvAgencyPill.setText(agencyConfig.agencyCode + " • " + agencyConfig.roleBadgeText);
+            tvAgencyPill.setText(agencyConfig.agencyCode + " • " + (isHead ? "HEAD ACCOUNT" : "MEMBER ACCOUNT"));
             tvAgencyPill.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.softSurfaceColor));
             tvAgencyPill.setTextColor(agencyConfig.primaryColor);
+        }
+        if (tvVerificationCaption != null) {
+            tvVerificationCaption.setText(isHead
+                    ? "✓ Verified Agency Head Account • Can create accounts & assign reports"
+                    : "✓ Verified Agency Member Account • Field Responder (RBAC Protected)");
+        }
+        if (rowManageMembers != null) {
+            rowManageMembers.setVisibility(isHead ? View.VISIBLE : View.GONE);
+            rowManageMembers.setOnClickListener(v -> startActivity(new Intent(requireContext(), ResponderMembersActivity.class)));
+        }
+        if (divManageMembers != null) {
+            divManageMembers.setVisibility(isHead ? View.VISIBLE : View.GONE);
         }
 
         if (tvStationName != null) tvStationName.setText(agencyConfig.stationName);

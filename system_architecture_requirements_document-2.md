@@ -55,15 +55,15 @@ The system contains six account types grouped into three primary tiers:
 
 1. **Main User**
    * Citizen / Reporter
-2. **Emergency Respondents**
-   * Philippine National Police (PNP)
-   * Philippine Red Cross – Emergency Medical
-   * Valencia City Fire Station
-   * Valencia Medical Center
+2. **Emergency Respondents** *(Each agency supports **Head Accounts** and **Member Accounts**)*
+   * Philippine National Police (PNP) — `HEAD` & `MEMBER`
+   * Philippine Red Cross – Emergency Medical — `HEAD` & `MEMBER`
+   * Valencia City Fire Station — `HEAD` & `MEMBER`
+   * Valencia Medical Center — `HEAD` & `MEMBER`
 3. **Administrator**
    * Super Admin
 
-Each role is equipped with a tailored dashboard, specific operational functions, and role-based permissions.
+Each role is equipped with a tailored dashboard, specific operational functions, and role-based permissions. Inside each of the four responder agencies, **Head Accounts (`HEAD`)** can create **Member Accounts (`MEMBER`)** or additional **Head Accounts (`HEAD`)** for their agency roster and can assign any agency member to any accident report.
 
 > **Two entry points:** The app separates **Citizen / Resident** access from **Emergency Responder** access (PNP, Red Cross, Fire Station, Medical Center). Citizens have their own login and registration page. Emergency Responders have their own login page that opens an agency-specific dashboard. The Super Admin signs in through the Emergency Responder login page (staff portal) and is routed to the Admin Dashboard.
 
@@ -100,45 +100,46 @@ The app has **two separate entry points** reached from a Welcome screen: one for
 * After login, the citizen is taken to the **Citizen Dashboard**
 * The citizen login accepts only accounts with the `citizen` role; responder accounts are rejected here
 
-### 4.2 Emergency Responder Authentication
+### 4.2 Emergency Responder Authentication & Agency Hierarchy (`HEAD` / `MEMBER`)
 * Has its own **Responder Login page** (`ResponderLoginActivity`)
-* **There is no self-registration.** Responder accounts are created or approved by the **Super Admin** after the agency's credentials are verified
+* **There is no public self-registration.** Initial Agency **Head Accounts (`HEAD`)** are created by the **Super Admin** after the agency's credentials are verified. Once signed in, an **Agency Head Account** can create **Member Accounts (`MEMBER`)** or additional **Head Accounts (`HEAD`)** for their own agency (`ResponderMembersActivity`) and assign any member of their agency to any accident report.
 * After login, the responder is taken to **their own agency dashboard**:
 
-| Account Role | Dashboard Opened |
-| :--- | :--- |
-| `pnp` | PNP Dashboard |
-| `red_cross` | Red Cross Dashboard |
-| `fire_station` | Fire Station Dashboard |
-| `medical_center` | Medical Center Dashboard |
-| `super_admin` | Super Admin Dashboard |
+| Account Role | Sub-Rank (`responder_rank`) | Dashboard Opened & Capabilities |
+| :--- | :--- | :--- |
+| `pnp` | `HEAD` / `MEMBER` | PNP Dashboard (`HEAD` also manages PNP roster & assigns members to reports) |
+| `red_cross` | `HEAD` / `MEMBER` | Red Cross Dashboard (`HEAD` also manages Red Cross roster & assigns members) |
+| `fire_station` | `HEAD` / `MEMBER` | Fire Station Dashboard (`HEAD` also manages Fire Station roster & assigns members) |
+| `medical_center` | `HEAD` / `MEMBER` | Medical Center Dashboard (`HEAD` also manages Medical Center roster & assigns members) |
+| `super_admin` | — | Super Admin Dashboard |
 
-* Each responder sees only the reports assigned to their own agency
+* Each responder sees only the reports assigned to their own agency, with member-level assignments clearly highlighted (`★ Assigned to You` for the assigned field member)
 * The responder login accepts only responder roles; citizen accounts are rejected here
 
-### 4.3 Responder Account Creation Flow
+### 4.3 Responder Account Creation & Member Assignment Flow
 ```text
 Agency submits credentials / request
               │
               ▼
-Super Admin verifies the agency
+Super Admin verifies the agency & creates Agency Head Account (POST /api/users, responder_rank = HEAD)
               │
               ▼
-Super Admin creates the account (POST /api/users)
-role + agency assigned, status = active
+Agency Head logs in at the Responder Login page
               │
-              ▼
-Credentials given to the agency
+              ├──> Creates Agency Member / Head Accounts (POST /api/responder/members)
               │
-              ▼
-Responder logs in at the Responder Login page
+              └──> Assigns any Agency Member to any Accident Report (POST /api/responder/assign-member)
+                        │
+                        ▼
+                   Assigned Member logs in, views assigned report, & updates response status
 ```
 
 ### Authentication Scope (Node.js + JWT)
 * Citizen registration (`POST /api/auth/register`), **citizen-only**, with passwords hashed using **bcrypt**
 * Citizen login (`POST /api/auth/login`) that returns a signed **JWT** (role must be `citizen`)
-* Responder login (`POST /api/auth/responder/login`) that returns a signed **JWT** (role must be a responder role or `super_admin`)
-* Responder account creation (`POST /api/users`), **Super Admin only**
+* Responder login (`POST /api/auth/responder/login`) that returns a signed **JWT** including `responder_rank` (`HEAD` | `MEMBER`) and `is_agency_head`
+* Responder Head account creation (`POST /api/users`), **Super Admin only**
+* Agency roster account creation (`POST /api/responder/members`) and report member assignment (`POST /api/responder/assign-member`), **Agency Head (`HEAD`) or Super Admin only**
 * Password reset capabilities (reset token sent by email)
 * Session maintenance: the Android app stores the JWT securely and sends it in the `Authorization: Bearer <token>` header
 * Role verification: the role is stored in the PostgreSQL `users` table, embedded in the JWT, and checked by RBAC middleware on every protected route, so a citizen can never open a responder dashboard, even by calling the API directly
@@ -459,6 +460,8 @@ CREATE TABLE users (
     address         VARCHAR(255),
     role            VARCHAR(20)  NOT NULL DEFAULT 'citizen',
                     -- citizen | pnp | red_cross | fire_station | medical_center | super_admin
+    responder_rank  VARCHAR(12)  DEFAULT 'HEAD',
+                    -- HEAD | MEMBER (for responder agencies; NULL for citizen / super_admin)
     agency          VARCHAR(60),
     account_status  VARCHAR(15)  NOT NULL DEFAULT 'active',
                     -- pending | active | deactivated
@@ -562,7 +565,10 @@ CREATE TABLE audit_logs (
 | POST | `/api/auth/register` | Public | Register a new **Citizen** account (citizen-only) |
 | POST | `/api/auth/login` | Public | Citizen login; receive a JWT (rejects responder accounts) |
 | POST | `/api/auth/responder/login` | Public | Emergency Responder / Super Admin login; receive a JWT (rejects citizen accounts) |
-| POST | `/api/users` | Super Admin | Create an Emergency Responder account (role + agency) |
+| POST | `/api/users` | Super Admin | Create an Emergency Responder Head/Member account (role + agency + `responder_rank`) |
+| GET | `/api/responder/members` | Respondents, Super Admin | List all `HEAD` and `MEMBER` accounts belonging to the responder's agency |
+| POST | `/api/responder/members` | Agency Head (`HEAD`), Super Admin | Create a `MEMBER` or `HEAD` account inside the responder's own agency |
+| POST | `/api/responder/assign-member` | Agency Head (`HEAD`), Super Admin | Assign an agency member to any accident report (logs note & notifies member) |
 | GET | `/api/users/me` | All roles | View own profile |
 | GET / PATCH | `/api/users` , `/api/users/:id` | Super Admin | List, approve, activate, or deactivate users |
 | POST | `/api/reports` | Citizen | Submit an accident report (multipart, with photos) |
@@ -711,9 +717,9 @@ backend/
   * `AuditLogsActivity.java`
 
 * **Shared & Utility Activities:**
-  * `MapActivity.java`
-  * `NotificationsActivity.java`
-  * `ProfileActivity.java`
+  * `ResponderMembersActivity.java` (Agency Head roster creation & report member assignment)
+  * `IncidentLocationActivity.java` (Google Maps live tracking & navigation)
+  * `SettingsActivity.java` / `EditProfileActivity.java` / `HelpSupportActivity.java`
 
 ---
 

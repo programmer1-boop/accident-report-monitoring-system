@@ -1,9 +1,11 @@
 package com.example.accidentreportandmonitoringsystem;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -36,7 +38,7 @@ public class CitizenDashboardActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#F8FAFC")));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#F4F7FB")));
         setContentView(R.layout.activity_citizen_dashboard);
 
         sessionManager = new SessionManager(this);
@@ -59,6 +61,11 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         ivNotifications = findViewById(R.id.ivNotifications);
         ivProfile = findViewById(R.id.ivProfile);
 
+        ImageButton ibBell = findViewById(R.id.ibCitizenHeaderBell);
+        if (ibBell != null) {
+            ibBell.setOnClickListener(v -> openTab(2));
+        }
+
         if (tvUserGreeting != null) {
             tvUserGreeting.setText("Hello, " + sessionManager.getUserName());
         }
@@ -75,40 +82,23 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         }
     }
 
+    public void openTab(int tabIndex) {
+        if (tabIndex == 0) switchFragment(homeFragment);
+        else if (tabIndex == 1) switchFragment(reportsFragment);
+        else if (tabIndex == 2) switchFragment(alertsFragment);
+        else if (tabIndex == 3) switchFragment(profileFragment);
+        updateActiveTab(tabIndex);
+    }
+
     private void setupBottomNavigation() {
-        if (navHome != null) {
-            navHome.setOnClickListener(v -> {
-                switchFragment(homeFragment);
-                updateActiveTab(0);
-            });
-        }
-
-        if (navReports != null) {
-            navReports.setOnClickListener(v -> {
-                switchFragment(reportsFragment);
-                updateActiveTab(1);
-            });
-        }
-
-        if (navNotifications != null) {
-            navNotifications.setOnClickListener(v -> {
-                switchFragment(alertsFragment);
-                updateActiveTab(2);
-            });
-        }
-
-        if (navProfile != null) {
-            navProfile.setOnClickListener(v -> {
-                switchFragment(profileFragment);
-                updateActiveTab(3);
-            });
-        }
+        if (navHome != null) navHome.setOnClickListener(v -> openTab(0));
+        if (navReports != null) navReports.setOnClickListener(v -> openTab(1));
+        if (navNotifications != null) navNotifications.setOnClickListener(v -> openTab(2));
+        if (navProfile != null) navProfile.setOnClickListener(v -> openTab(3));
 
         if (fabCameraReport != null) {
-            fabCameraReport.setOnClickListener(v -> {
-                android.content.Intent intent = new android.content.Intent(CitizenDashboardActivity.this, CameraCaptureActivity.class);
-                startActivity(intent);
-            });
+            fabCameraReport.setOnClickListener(v ->
+                    startActivity(new Intent(CitizenDashboardActivity.this, CameraCaptureActivity.class)));
         }
     }
 
@@ -123,29 +113,28 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         int activeBg = R.drawable.bg_nav_active_circle;
         int transparentBg = android.R.color.transparent;
         int whiteTint = Color.parseColor("#FFFFFF");
+        int navyTint = Color.parseColor("#0F2442");
 
         if (bgHome != null) bgHome.setBackgroundResource(tabIndex == 0 ? activeBg : transparentBg);
-        if (ivHome != null) ivHome.setColorFilter(tabIndex == 0 ? Color.parseColor("#142B4A") : whiteTint);
+        if (ivHome != null) ivHome.setColorFilter(tabIndex == 0 ? navyTint : whiteTint);
 
         if (bgReports != null) bgReports.setBackgroundResource(tabIndex == 1 ? activeBg : transparentBg);
-        if (ivReports != null) ivReports.setColorFilter(tabIndex == 1 ? Color.parseColor("#142B4A") : whiteTint);
+        if (ivReports != null) ivReports.setColorFilter(tabIndex == 1 ? navyTint : whiteTint);
 
         if (bgNotifications != null) bgNotifications.setBackgroundResource(tabIndex == 2 ? activeBg : transparentBg);
-        if (ivNotifications != null) ivNotifications.setColorFilter(tabIndex == 2 ? Color.parseColor("#142B4A") : whiteTint);
+        if (ivNotifications != null) ivNotifications.setColorFilter(tabIndex == 2 ? navyTint : whiteTint);
 
         if (bgProfile != null) bgProfile.setBackgroundResource(tabIndex == 3 ? activeBg : transparentBg);
-        if (ivProfile != null) ivProfile.setColorFilter(tabIndex == 3 ? Color.parseColor("#142B4A") : whiteTint);
+        if (ivProfile != null) ivProfile.setColorFilter(tabIndex == 3 ? navyTint : whiteTint);
 
         View headerView = findViewById(R.id.cardDashboardHeader);
         if (headerView != null) {
             headerView.setVisibility(tabIndex == 0 ? View.VISIBLE : View.GONE);
         }
 
-        if (tvUserGreeting != null && tvHeaderSubtitle != null) {
-            if (tabIndex == 0) {
-                tvUserGreeting.setText("Hello, " + sessionManager.getUserName());
-                tvHeaderSubtitle.setText("Stay safe and report when needed.");
-            }
+        if (tvUserGreeting != null && tvHeaderSubtitle != null && tabIndex == 0) {
+            tvUserGreeting.setText("Hello, " + sessionManager.getUserName());
+            tvHeaderSubtitle.setText("Valencia City, Bukidnon • Active Citizen Session");
         }
     }
 }

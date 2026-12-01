@@ -296,11 +296,11 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     }
 
     private static double[] getAgencyStationCoords(String agency) {
-        String ag = agency != null ? agency.toUpperCase() : "CDRRMO";
-        if (ag.contains("BFP")) return new double[]{7.9118, 125.0926}; // BFP Fire Station (Sayre Hwy North)
-        if (ag.contains("PNP")) return new double[]{7.9048, 125.0978}; // PNP Police Station (Poblacion East)
-        if (ag.contains("MED") || ag.contains("HEMS")) return new double[]{7.9162, 125.0904}; // Medical / Hospital (Bagontaas Hwy)
-        return new double[]{7.9018, 125.0912}; // CDRRMO Command Center (Sayre Hwy South)
+        String ag = agency != null ? agency.toUpperCase() : "RED_CROSS";
+        if (ag.contains("BFP") || ag.contains("FIRE")) return new double[]{7.9118, 125.0926}; // Valencia City Fire Station
+        if (ag.contains("PNP") || ag.contains("POLICE")) return new double[]{7.9048, 125.0978}; // PNP Police Station
+        if (ag.contains("MED") || ag.contains("HOSPITAL")) return new double[]{7.9162, 125.0904}; // Valencia Medical Center
+        return new double[]{7.9018, 125.0912}; // Philippine Red Cross - Bukidnon Chapter
     }
 
     private void loadMultiMarkerMapHtml() {
@@ -815,8 +815,13 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         String typeDisplay = actvIncidentType != null ? actvIncidentType.getText().toString() : "Road Accident / Collision";
         String location = etLocation != null && etLocation.getText() != null ? etLocation.getText().toString().trim() : "Barangay Poblacion, Valencia City";
-        
-        StringBuilder descBuilder = new StringBuilder("Emergency report dispatched with precise GPS coordinates (" + currentLatitude + ", " + currentLongitude + ").");
+        int vehiclesCount = 1;
+        int peopleCount = 1;
+        int injuredCount = 0;
+        String barangay = location.contains(",") ? location.split(",")[0].trim() : location;
+
+        StringBuilder descBuilder = new StringBuilder("Emergency report dispatched with precise GPS coordinates ("
+                + String.format(Locale.US, "%.5f, %.5f", currentLatitude, currentLongitude) + ").");
         if (photoBase64 != null && !photoBase64.isEmpty()) descBuilder.append(" [📸 HD Photo Evidence Attached]");
         if (hasVideo) descBuilder.append(" [🎥 Video Evidence Attached]");
         String description = descBuilder.toString();
@@ -829,41 +834,44 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         else if (typeDisplay.contains("Other")) incidentType = "OTHER_EMERGENCY";
         else incidentType = "ROAD_ACCIDENT";
 
-        String incidentRef = "ARMS-VAL-" + (System.currentTimeMillis() % 10000);
+        String incidentRef = "RPT-" + (10000 + (System.currentTimeMillis() % 89999));
 
         // INSTANT LOCAL SAVE & GLOBAL STORE BRIDGE WITH MEDIA & EXACT LIVE GPS
-        sessionManager.saveLocalReportWithMedia(incidentType, incidentRef, location, description, "DISPATCHED", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri);
+        sessionManager.saveLocalReportWithMedia(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri);
         
         try {
             JSONObject globalObj = new JSONObject();
             globalObj.put("incident_reference", incidentRef);
             globalObj.put("incident_type", incidentType);
-            globalObj.put("current_status", "DISPATCHED");
+            globalObj.put("current_status", "PENDING");
             globalObj.put("landmark_address", location);
+            globalObj.put("barangay", barangay);
             globalObj.put("description", description);
             globalObj.put("latitude", currentLatitude);
             globalObj.put("longitude", currentLongitude);
+            globalObj.put("number_of_vehicles", vehiclesCount);
+            globalObj.put("number_of_people", peopleCount);
+            globalObj.put("number_of_injured", injuredCount);
             globalObj.put("photo_base64", photoBase64);
             globalObj.put("has_video", hasVideo);
             globalObj.put("video_uri", videoUri);
             globalObj.put("created_at", new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date()));
             ValenciaGlobalIncidentStore.addReport(globalObj);
 
-            // Also save initial notification alert
             JSONObject alertObj = new JSONObject();
-            alertObj.put("title", "🚨 Emergency Report Submitted: #" + incidentRef);
-            alertObj.put("message", "Your " + incidentType.replace("_", " ").toLowerCase() + " report has been received and dispatched.");
+            alertObj.put("title", "🚨 Accident Report Submitted: #" + incidentRef);
+            alertObj.put("message", "Your " + incidentType.replace("_", " ").toLowerCase() + " report has been submitted.");
             alertObj.put("timestamp", new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date()));
             sessionManager.saveAlertNotification(alertObj);
             ValenciaGlobalIncidentStore.addNotification(alertObj);
             com.example.accidentreportandmonitoringsystem.notifications.ArmsNotificationHelper.showEmergencyNotification(
                     this,
-                    "Emergency Report Submitted: #" + incidentRef,
+                    "Accident Report Submitted: #" + incidentRef,
                     incidentType.replace("_", " ") + " at " + location
             );
         } catch (Exception ignored) {}
 
-        Toast.makeText(this, "🚨 SUCCESS! Report Sent with Media & GPS. Ref: " + incidentRef, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "🚨 Report Sent with Photo & GPS! Ref: " + incidentRef, Toast.LENGTH_LONG).show();
 
         String authToken = sessionManager.getAuthToken();
         boolean isLoggedInCitizen = (authToken != null && !authToken.trim().isEmpty());
@@ -879,44 +887,61 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         startActivity(intent);
         finish();
 
-        // Also sync with server in background silently
+        // Upload to Node.js Backend via Multer multipart/form-data (`/api/reports` or `/api/reports/guest`)
         try {
             JSONArray selResponders = new JSONArray();
-            if (getIntent().getBooleanExtra("sel_cdrrmo", true)) selResponders.put("CDRRMO");
-            if (getIntent().getBooleanExtra("sel_bfp", false)) selResponders.put("BFP");
-            if (getIntent().getBooleanExtra("sel_pnp", true)) selResponders.put("PNP");
-            if (getIntent().getBooleanExtra("sel_medical", true)) selResponders.put("MEDICAL_EMS");
+            selResponders.put("PNP");
+            if (injuredCount > 0 || "MEDICAL_EMERGENCY".equals(incidentType)) {
+                selResponders.put("RED_CROSS");
+            }
+            if ("FIRE".equals(incidentType) || "DISASTER_RESCUE".equals(incidentType)) {
+                selResponders.put("BFP");
+            }
 
             final String idempotencyKey = java.util.UUID.randomUUID().toString();
             JSONObject payload = new JSONObject();
             payload.put("idempotency_key", idempotencyKey);
             payload.put("incident_type", incidentType);
+            payload.put("accident_type", incidentType);
             payload.put("landmark_address", location);
+            payload.put("location_description", location);
+            payload.put("barangay", barangay);
             payload.put("description", description);
             payload.put("latitude", currentLatitude);
             payload.put("longitude", currentLongitude);
             payload.put("location_accuracy", (double) currentAccuracy);
+            payload.put("number_of_vehicles", vehiclesCount);
+            payload.put("number_of_people", peopleCount);
+            payload.put("number_of_injured", injuredCount);
             payload.put("photo_base64", photoBase64);
             payload.put("has_video", hasVideo);
             payload.put("video_uri", videoUri);
             payload.put("selected_responders", selResponders);
 
-            final String apiEndpoint = isLoggedInCitizen ? "/incidents" : "/incidents/guest";
-            ApiClient.post(apiEndpoint, payload, authToken, new ApiClient.ApiCallback() {
+            final String fallbackEndpoint = "/reports";
+            com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository repo =
+                    new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository();
+            ApiClient.ApiCallback cb = new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
                     sessionManager.updateLocalReportSyncStatus(incidentRef, "SYNCED");
-                    String guestToken = response.optString("tracking_token", "");
-                    if (!guestToken.isEmpty()) {
-                        sessionManager.saveGuestTrackingToken(guestToken);
-                    }
                 }
                 @Override
                 public void onError(int statusCode, String errorMessage) {
-                    sessionManager.enqueuePendingSyncReport(idempotencyKey, incidentRef, apiEndpoint, payload, authToken);
+                    sessionManager.enqueuePendingSyncReport(idempotencyKey, incidentRef, fallbackEndpoint, payload, authToken);
                 }
-            });
+            };
+            repo.submitCitizenReport(payload, authToken, cb);
         } catch (Exception ignored) {}
+    }
+
+    private int parseSafeInt(TextInputEditText et, int fallback) {
+        if (et == null || et.getText() == null) return fallback;
+        try {
+            return Integer.parseInt(et.getText().toString().trim());
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     @Override

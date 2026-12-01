@@ -19,6 +19,7 @@ import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivit
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
+import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -200,11 +201,12 @@ public class CitizenReportsFragment extends Fragment {
             }
 
             if (filteredReports.length() == 0) {
-                TextView tvEmpty = new TextView(requireContext());
-                tvEmpty.setText("No personal reports found yet. Submit an emergency report to monitor its status here.");
-                tvEmpty.setTextColor(getResources().getColor(R.color.arms_secondary_text, null));
-                tvEmpty.setPadding(24, 48, 24, 48);
-                containerReports.addView(tvEmpty);
+                View emptyCard = LayoutInflater.from(requireContext()).inflate(R.layout.layout_empty_state, containerReports, false);
+                TextView tvEmptyTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
+                TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
+                if (tvEmptyTitle != null) tvEmptyTitle.setText("No Reports Found");
+                if (tvEmptySub != null) tvEmptySub.setText("Submitted road accident reports and their live responder status will appear here.");
+                containerReports.addView(emptyCard);
                 return;
             }
 
@@ -215,36 +217,30 @@ public class CitizenReportsFragment extends Fragment {
                 String status = rep.optString("current_status", "SUBMITTED");
                 String address = rep.optString("landmark_address", "Valencia City");
                 String desc = rep.optString("description", "");
-                String date = rep.optString("created_at", "");
+                String date = rep.optString("created_at", "Just now");
                 String photoBase64 = rep.optString("photo_base64", "");
 
                 View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_recent_report, containerReports, false);
 
                 TextView tvRef = cardView.findViewById(R.id.tvReportRef);
                 TextView tvStatus = cardView.findViewById(R.id.tvReportStatus);
-                TextView tvType = cardView.findViewById(R.id.tvReportType);
                 TextView tvLocation = cardView.findViewById(R.id.tvReportLocation);
+                TextView tvTime = cardView.findViewById(R.id.tvReportTime);
                 ImageView ivThumb = cardView.findViewById(R.id.ivReportThumb);
 
-                if (tvRef != null) tvRef.setText("#" + ref);
-                if (tvStatus != null) {
-                    tvStatus.setText(status);
-                    if (status.equalsIgnoreCase("RESOLVED")) {
-                        tvStatus.setBackgroundColor(Color.parseColor("#E8F5E9"));
-                        tvStatus.setTextColor(Color.parseColor("#2E9D68"));
-                    } else {
-                        tvStatus.setBackgroundColor(Color.parseColor("#FFF3E0"));
-                        tvStatus.setTextColor(Color.parseColor("#D97706"));
-                    }
-                }
-                if (tvType != null) tvType.setText(type.replace("_", " "));
-                if (tvLocation != null) tvLocation.setText(address + " • " + date);
+                if (tvRef != null) tvRef.setText(ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
+                ResponderAgencyConfig.styleStatusPill(tvStatus, status);
+                if (tvLocation != null) tvLocation.setText(address);
+                if (tvTime != null) tvTime.setText(date.isEmpty() ? "Recent" : date);
 
                 if (ivThumb != null && photoBase64 != null && !photoBase64.trim().isEmpty()) {
                     try {
                         byte[] decoded = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
                         Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
                         if (bmp != null) {
+                            ivThumb.setPadding(0, 0, 0, 0);
+                            ivThumb.setImageTintList(null);
+                            ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                             ivThumb.setImageBitmap(bmp);
                         }
                     } catch (Exception ignored) {}

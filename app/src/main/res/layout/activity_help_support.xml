@@ -90,7 +90,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="1. Tap the camera button at the bottom of your screen.\n2. Take a clear photo of the accident or emergency.\n3. Select responding agencies (CDRRMO, BFP, PNP, Medical).\n4. Submit report for instant emergency dispatch with precise GPS."
+                    android:text="1. Open Report Accident from your Citizen Dashboard.\n2. Attach a clear photo of the accident scene.\n3. Confirm live GPS coordinates, barangay, and casualty counts.\n4. Submit your report to alert PNP, Red Cross, Fire Station, and Valencia Medical Center."
                     android:textColor="@color/arms_secondary_text"
                     android:textSize="13sp"
                     android:lineSpacingExtra="4dp" />
