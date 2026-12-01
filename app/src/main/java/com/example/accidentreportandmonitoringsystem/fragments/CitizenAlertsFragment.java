@@ -11,32 +11,37 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.R;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Notifications & Advisories Tab (Section 5 & Section 17).
+ * Fetches real-time status updates, dispatch notices, and broadcasts from `GET /api/notifications`.
+ */
 public class CitizenAlertsFragment extends Fragment {
 
     private SessionManager sessionManager;
     private LinearLayout containerAlerts;
     private TextView tabAllAlerts, tabSystemAlerts, tabUpdatesAlerts;
-    private String currentAlertFilter = "ALL"; // ALL, SYSTEM, UPDATES
+    private String currentAlertFilter = "ALL";
     private final List<AlertItem> allAlertsList = new ArrayList<>();
 
     private static class AlertItem {
         String title;
         String message;
         String time;
-        boolean isNew;
         boolean isSystem;
         boolean isRead;
 
-        AlertItem(String title, String message, String time, boolean isNew, boolean isSystem, boolean isRead) {
+        AlertItem(String title, String message, String time, boolean isSystem, boolean isRead) {
             this.title = title;
             this.message = message;
             this.time = time;
-            this.isNew = isNew;
             this.isSystem = isSystem;
             this.isRead = isRead;
         }
@@ -109,32 +114,68 @@ public class CitizenAlertsFragment extends Fragment {
     }
 
     private void loadLiveAlerts() {
-        allAlertsList.clear();
-
-        // ALERTS TAB: Strictly system-wide CDRRMO advisories & disaster warnings (NO personal report notifications)
-        allAlertsList.add(new AlertItem(
-            "🚨 Valencia City CDRRMO Advisory",
-            "All emergency responder units are on high alert due to weather conditions. Report incidents immediately using the camera button.",
-            "10 min ago",
-            true,
-            true,
-            sessionManager.hasReadAlerts()
-        ));
-
-        allAlertsList.add(new AlertItem(
-            "📢 Valencia City Safety Notice",
-            "Please ensure clear pathways for emergency vehicles along Sayre Highway during peak hours.",
-            "1 hour ago",
-            false,
-            true,
-            true
-        ));
-
+        populateBaseAndLocalAlerts();
         renderAlerts();
+
+        String token = sessionManager.getAuthToken();
+        if (token == null || token.trim().isEmpty() || token.startsWith("arms_offline_")) return;
+
+        ApiClient.get("/notifications", token, new ApiClient.ApiCallback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                if (!isAdded()) return;
+                populateBaseAndLocalAlerts();
+                JSONArray arr = response.optJSONArray("notifications");
+                if (arr != null) {
+                    for (int i = arr.length() - 1; i >= 0; i--) {
+                        JSONObject n = arr.optJSONObject(i);
+                        if (n == null) continue;
+                        String type = n.optString("type", "status_update");
+                        boolean isBroadcast = "broadcast".equalsIgnoreCase(type);
+                        allAlertsList.add(0, new AlertItem(
+                                n.optString("title", "ARMS Notification"),
+                                n.optString("message", ""),
+                                n.optString("created_at", "Just now").replace("T", " ").replaceAll("\\.\\d+Z$", ""),
+                                isBroadcast,
+                                n.optBoolean("is_read", false)
+                        ));
+                    }
+                }
+                renderAlerts();
+            }
+
+            @Override
+            public void onError(int statusCode, String errorMessage) {}
+        });
+    }
+
+    private void populateBaseAndLocalAlerts() {
+        allAlertsList.clear();
+        JSONArray localAlerts = sessionManager.getNotificationHistory();
+        if (localAlerts != null) {
+            for (int i = 0; i < localAlerts.length(); i++) {
+                JSONObject a = localAlerts.optJSONObject(i);
+                if (a == null) continue;
+                allAlertsList.add(new AlertItem(
+                        a.optString("title", "Report Update"),
+                        a.optString("message", ""),
+                        a.optString("timestamp", "Recent"),
+                        false,
+                        false
+                ));
+            }
+        }
+        allAlertsList.add(new AlertItem(
+                "Valencia City Emergency Response Network",
+                "PNP, Philippine Red Cross, Valencia City Fire Station, and Valencia Medical Center are active 24/7 for coordinated dispatch.",
+                "Official Advisory",
+                true,
+                true
+        ));
     }
 
     private void renderAlerts() {
-        if (containerAlerts == null) return;
+        if (!isAdded() || containerAlerts == null) return;
         containerAlerts.removeAllViews();
 
         List<AlertItem> displayList = new ArrayList<>();
@@ -149,11 +190,12 @@ public class CitizenAlertsFragment extends Fragment {
         }
 
         if (displayList.isEmpty()) {
-            TextView tvEmpty = new TextView(requireContext());
-            tvEmpty.setText("No alerts or advisories available.");
-            tvEmpty.setTextColor(getResources().getColor(R.color.arms_secondary_text, null));
-            tvEmpty.setPadding(24, 48, 24, 48);
-            containerAlerts.addView(tvEmpty);
+            View emptyCard = LayoutInflater.from(requireContext()).inflate(R.layout.layout_empty_state, containerAlerts, false);
+            TextView tvEmptyTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
+            TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
+            if (tvEmptyTitle != null) tvEmptyTitle.setText("No Notifications");
+            if (tvEmptySub != null) tvEmptySub.setText("Status updates and emergency broadcasts will appear here.");
+            containerAlerts.addView(emptyCard);
             return;
         }
 
@@ -161,17 +203,24 @@ public class CitizenAlertsFragment extends Fragment {
             View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_recent_report, containerAlerts, false);
             TextView tvRef = cardView.findViewById(R.id.tvReportRef);
             TextView tvStatus = cardView.findViewById(R.id.tvReportStatus);
-            TextView tvType = cardView.findViewById(R.id.tvReportType);
             TextView tvLocation = cardView.findViewById(R.id.tvReportLocation);
+            TextView tvTime = cardView.findViewById(R.id.tvReportTime);
+            android.widget.ImageView ivThumb = cardView.findViewById(R.id.ivReportThumb);
 
-            if (tvRef != null) tvRef.setText(item.time);
-            if (tvStatus != null) {
-                tvStatus.setText(item.isSystem ? "ADVISORY" : "NOTICE");
-                tvStatus.setBackgroundColor(Color.parseColor("#FFEBEE"));
-                tvStatus.setTextColor(Color.parseColor("#DC2626"));
+            if (ivThumb != null) {
+                ivThumb.setImageResource(item.isSystem ? R.drawable.ic_alert : R.drawable.ic_bell);
             }
-            if (tvType != null) tvType.setText(item.title);
+            if (tvRef != null) tvRef.setText(item.title);
+            if (tvStatus != null) {
+                android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+                pill.setCornerRadius(24f);
+                pill.setColor(Color.parseColor(item.isSystem ? "#FEE2E2" : "#DBEAFE"));
+                tvStatus.setBackground(pill);
+                tvStatus.setText(item.isSystem ? "ADVISORY" : "UPDATE");
+                tvStatus.setTextColor(Color.parseColor(item.isSystem ? "#B91C1C" : "#1D4ED8"));
+            }
             if (tvLocation != null) tvLocation.setText(item.message);
+            if (tvTime != null) tvTime.setText(item.time);
 
             containerAlerts.addView(cardView);
         }

@@ -46,8 +46,8 @@ public class SettingsActivity extends AppCompatActivity {
         if (cardAboutArms != null) {
             cardAboutArms.setOnClickListener(v -> {
                 new AlertDialog.Builder(this)
-                    .setTitle("ℹ️ About ARMS")
-                    .setMessage("Accident Report & Monitoring System (ARMS)\nVersion 1.0.0\n\nValencia City Emergency Command Center\n\nEmpowering citizens and emergency responders (BFP, PNP, Medical EMS, CDRRMO) with real-time GPS dispatch and evidence tracking.")
+                    .setTitle("About ARMS")
+                    .setMessage("Mobile-Based Accident Reporting System\nVersion 1.0.0\n\nValencia City, Bukidnon\n\nConnecting Citizens with PNP, Philippine Red Cross, Valencia City Fire Station, and Valencia Medical Center through real-time GPS dispatch and photo evidence.")
                     .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
                     .show();
             });

@@ -46,7 +46,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Alerts"
+                            android:text="Notifications"
                             android:textColor="@color/arms_navy"
                             android:textSize="18sp"
                             android:textStyle="bold" />
@@ -55,7 +55,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="1dp"
-                            android:text="Official CDRRMO bulletins &amp; safety updates."
+                            android:text="Report status updates &amp; Valencia City emergency broadcasts."
                             android:textColor="@color/arms_secondary_text"
                             android:textSize="11sp" />
                     </LinearLayout>

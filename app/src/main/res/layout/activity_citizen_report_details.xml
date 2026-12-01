@@ -408,6 +408,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+<<<<<<< HEAD
         <!-- Dispatcher Actions Panel (Hidden by default, visible for dispatchers/admins) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDispatcherActions"
@@ -475,6 +476,17 @@
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+=======
+        <!-- Track Live Responder Button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTrackLiveResponder"
+            style="@style/Widget.ARMS.Button.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="18dp"
+            android:text="Track Live Responder on GPS Map"
+            app:cornerRadius="14dp" />
+>>>>>>> origin/main
 
     </LinearLayout>
 </ScrollView>

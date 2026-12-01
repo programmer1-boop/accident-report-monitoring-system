@@ -11,6 +11,26 @@ public class ValenciaGlobalIncidentStore {
     private static final JSONArray globalReports = new JSONArray();
     private static final JSONArray resolvedHistory = new JSONArray();
     private static final JSONArray globalNotifications = new JSONArray();
+    private static final java.util.Map<String, JSONObject> responderLiveLocations = new java.util.HashMap<>();
+    private static final java.util.Map<String, JSONArray> responderNotesByRef = new java.util.HashMap<>();
+
+    public static synchronized void updateResponderLocation(String ref, double lat, double lng, String agency) {
+        if (ref == null || ref.trim().isEmpty()) return;
+        try {
+            JSONObject loc = new JSONObject();
+            loc.put("incident_reference", ref);
+            loc.put("latitude", lat);
+            loc.put("longitude", lng);
+            loc.put("agency_type", agency != null ? agency : "RESPONDER");
+            loc.put("updated_at", System.currentTimeMillis());
+            responderLiveLocations.put(ref, loc);
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized JSONObject getResponderLocation(String ref) {
+        if (ref == null) return null;
+        return responderLiveLocations.get(ref);
+    }
 
     public static synchronized void clearAll() {
         while (globalReports.length() > 0) globalReports.remove(0);
@@ -151,6 +171,49 @@ public class ValenciaGlobalIncidentStore {
                 JSONObject obj = globalReports.getJSONObject(i);
                 if (obj.optString("incident_reference").equals(ref)) {
                     obj.put("assigned_responders", assignedResponders);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public static synchronized void appendResponderNote(String ref, JSONObject noteEntry) {
+        if (ref == null || ref.trim().isEmpty() || noteEntry == null) return;
+        try {
+            JSONArray existing = responderNotesByRef.get(ref);
+            JSONArray updated = new JSONArray();
+            updated.put(noteEntry);
+            if (existing != null) {
+                for (int i = 0; i < existing.length(); i++) {
+                    updated.put(existing.getJSONObject(i));
+                }
+            }
+            responderNotesByRef.put(ref, updated);
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized JSONArray getResponderNotes(String ref) {
+        if (ref == null) return new JSONArray();
+        JSONArray existing = responderNotesByRef.get(ref);
+        return existing != null ? existing : new JSONArray();
+    }
+
+    public static synchronized void referReport(String ref, String fromAgency, String toAgency, String referralNote) {
+        if (ref == null || ref.trim().isEmpty()) return;
+        for (int i = 0; i < globalReports.length(); i++) {
+            try {
+                JSONObject obj = globalReports.getJSONObject(i);
+                if (obj.optString("incident_reference").equals(ref)) {
+                    obj.put("current_status", "REFERRED");
+                    obj.put("referred_from", fromAgency != null ? fromAgency : "RED_CROSS");
+                    obj.put("referred_to", toAgency != null ? toAgency : "Valencia Medical Center");
+                    if (referralNote != null && !referralNote.trim().isEmpty()) {
+                        obj.put("referral_note", referralNote.trim());
+                    }
+                    String assigned = obj.optString("assigned_responders", "");
+                    if (!assigned.toUpperCase().contains("MEDICAL")) {
+                        obj.put("assigned_responders", assigned.isEmpty() ? "MEDICAL_EMS" : assigned + ", MEDICAL_EMS");
+                    }
+                    resolvedHistory.put(obj);
                 }
             } catch (Exception ignored) {}
         }

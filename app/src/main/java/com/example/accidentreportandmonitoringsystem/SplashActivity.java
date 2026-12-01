@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.appcompat.app.AppCompatActivity;
-import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 
 public class SplashActivity extends AppCompatActivity {
 
@@ -15,9 +14,8 @@ public class SplashActivity extends AppCompatActivity {
         getWindow().getDecorView().setBackgroundColor(android.graphics.Color.parseColor("#142B4A"));
         setContentView(R.layout.activity_splash);
 
-        SessionManager sessionManager = new SessionManager(this);
-
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
+<<<<<<< HEAD
             try {
                 Intent intent;
                 if (sessionManager.isLoggedIn()) {
@@ -40,6 +38,11 @@ public class SplashActivity extends AppCompatActivity {
                 startActivity(intent);
                 finish();
             }
+=======
+            Intent intent = new Intent(SplashActivity.this, WelcomeActivity.class);
+            startActivity(intent);
+            finish();
+>>>>>>> origin/main
         }, 1000);
     }
 }

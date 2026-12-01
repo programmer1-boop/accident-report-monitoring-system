@@ -113,11 +113,54 @@ public class AdminActivityFragment extends Fragment {
     }
 
     private void loadActivities() {
-        if (containerAdminActivityList == null) return;
+        if (containerAdminActivityList == null || !isAdded()) return;
+        String token = sessionManager.getAuthToken();
+        if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
+            com.example.accidentreportandmonitoringsystem.remote.ApiClient.get("/admin/audit-logs?limit=20", token,
+                    new com.example.accidentreportandmonitoringsystem.remote.ApiClient.ApiCallback() {
+                        @Override
+                        public void onSuccess(JSONObject response) {
+                            if (!isAdded()) return;
+                            renderActivities(response.optJSONArray("logs"));
+                        }
+
+                        @Override
+                        public void onError(int statusCode, String errorMessage) {
+                            if (!isAdded()) return;
+                            renderActivities(null);
+                        }
+                    });
+        } else {
+            renderActivities(null);
+        }
+    }
+
+    private void renderActivities(@Nullable JSONArray apiLogs) {
+        if (containerAdminActivityList == null || !isAdded()) return;
         containerAdminActivityList.removeAllViews();
 
         try {
             JSONArray activities = new JSONArray();
+
+            if (apiLogs != null) {
+                for (int i = 0; i < apiLogs.length(); i++) {
+                    JSONObject log = apiLogs.getJSONObject(i);
+                    String action = log.optString("action", "SYSTEM_EVENT");
+                    String actor = log.optString("actor_name", "System");
+                    String actorRole = log.optString("actor_role", "ADMIN");
+                    String entityType = log.optString("entity_type", "SYSTEM");
+                    String time = log.optString("created_at", "Today");
+                    activities.put(new JSONObject()
+                            .put("module", entityType)
+                            .put("action", action)
+                            .put("user", actor + " · " + actorRole)
+                            .put("time", time)
+                            .put("category", entityType.contains("PROFILE") ? "USER" : (entityType.contains("INCIDENT") ? "INCIDENT" : "SYSTEM"))
+                            .put("target", entityType)
+                            .put("ip", "Backend API")
+                            .put("desc", log.optString("metadata", "")));
+                }
+            }
 
             // Inject real citizen reports as incident activities
             JSONArray globalReports = ValenciaGlobalIncidentStore.getReports();
@@ -141,8 +184,8 @@ public class AdminActivityFragment extends Fragment {
             }
 
             // Standard audit logs
-            activities.put(new JSONObject().put("module", "USERS").put("action", "New responder account created (BFP)").put("user", "System Administrator · Admin").put("time", "Today, 08:15 AM").put("category", "USER").put("target", "Responder User #42").put("ip", "192.168.1.2").put("desc", "Admin provisioned a new BFP firefighter responder account."));
-            activities.put(new JSONObject().put("module", "TEAMS").put("action", "Responder assigned to CDRRMO rescue team").put("user", "Dispatcher Officer · Dispatcher").put("time", "Yesterday, 04:30 PM").put("category", "TEAM").put("target", "Team CDRRMO").put("ip", "192.168.1.10").put("desc", "Assigned certified emergency responder to active rescue team."));
+            activities.put(new JSONObject().put("module", "USERS").put("action", "New responder account created (Valencia Fire Station)").put("user", "System Super Admin · Admin").put("time", "Today, 08:15 AM").put("category", "USER").put("target", "Responder User #42").put("ip", "192.168.1.2").put("desc", "Super Admin provisioned a verified Valencia City Fire Station responder account."));
+            activities.put(new JSONObject().put("module", "TEAMS").put("action", "Incident dispatched to PNP & Red Cross").put("user", "System Super Admin · Admin").put("time", "Yesterday, 04:30 PM").put("category", "TEAM").put("target", "PNP / Red Cross").put("ip", "192.168.1.10").put("desc", "Assigned verified road accident report to PNP and Philippine Red Cross."));
             activities.put(new JSONObject().put("module", "SYSTEM").put("action", "System security parameters updated").put("user", "System Administrator · Admin").put("time", "May 12, 10:00 AM").put("category", "SYSTEM").put("target", "Security Policy").put("ip", "192.168.1.1").put("desc", "Updated JWT session timeout and PostgreSQL connection pool limits."));
 
             int totalCount = activities.length();
