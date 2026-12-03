@@ -203,6 +203,10 @@ public class SessionManager {
     }
 
     public void saveLocalReportWithMedia(String type, String ref, String location, String desc, String status, double lat, double lng, String photoB64, boolean hasVideo, String videoUri) {
+        saveLocalReportWithFullDetails(type, ref, location, desc, status, lat, lng, photoB64, hasVideo, videoUri, 1, 1, 0);
+    }
+
+    public void saveLocalReportWithFullDetails(String type, String ref, String location, String desc, String status, double lat, double lng, String photoB64, boolean hasVideo, String videoUri, int vehicles, int people, int injured) {
         try {
             JSONObject rep = new JSONObject();
             rep.put("incident_type", type);
@@ -212,6 +216,11 @@ public class SessionManager {
             rep.put("current_status", status);
             rep.put("latitude", lat);
             rep.put("longitude", lng);
+            rep.put("number_of_vehicles", vehicles);
+            rep.put("number_of_people", people);
+            rep.put("number_of_injured", injured);
+            rep.put("reporter_name", getUserName());
+            rep.put("reporter_phone", getUserPhone());
             rep.put("photo_base64", photoB64);
             rep.put("has_video", hasVideo);
             rep.put("video_uri", videoUri);
@@ -605,6 +614,90 @@ public class SessionManager {
         return out;
     }
 
+    public void saveEmergencyContact(String name, String phone) {
+        editor.putString("ice_contact_name", name != null ? name.trim() : "");
+        editor.putString("ice_contact_phone", phone != null ? phone.trim() : "");
+        editor.apply();
+    }
+
+    public String getEmergencyContactName() {
+        return pref.getString("ice_contact_name", "");
+    }
+
+    public String getEmergencyContactPhone() {
+        return pref.getString("ice_contact_phone", "");
+    }
+
+    public void saveMedicalInfo(String bloodType, String medicalNotes) {
+        editor.putString("user_blood_type", bloodType != null ? bloodType.trim() : "");
+        editor.putString("user_medical_notes", medicalNotes != null ? medicalNotes.trim() : "");
+        editor.apply();
+    }
+
+    public String getBloodType() {
+        return pref.getString("user_blood_type", "");
+    }
+
+    public String getMedicalNotes() {
+        return pref.getString("user_medical_notes", "");
+    }
+
+    public void setPrefPushNotifications(boolean enabled) {
+        editor.putBoolean("pref_push_notifications", enabled);
+        editor.apply();
+    }
+
+    public boolean isPrefPushNotifications() {
+        return pref.getBoolean("pref_push_notifications", true);
+    }
+
+    public void setPrefSoundAlerts(boolean enabled) {
+        editor.putBoolean("pref_sound_alerts", enabled);
+        editor.apply();
+    }
+
+    public boolean isPrefSoundAlerts() {
+        return pref.getBoolean("pref_sound_alerts", true);
+    }
+
+    public void setPrefLocationSharing(boolean enabled) {
+        editor.putBoolean("pref_location_sharing", enabled);
+        editor.apply();
+    }
+
+    public boolean isPrefLocationSharing() {
+        return pref.getBoolean("pref_location_sharing", true);
+    }
+
+    public void setAppLanguage(String lang) {
+        editor.putString("pref_app_language", lang != null ? lang : "English");
+        editor.apply();
+    }
+
+    public String getAppLanguage() {
+        return pref.getString("pref_app_language", "English");
+    }
+
+    public void saveResolutionPhoto(String ref, String photoBase64) {
+        if (ref == null || ref.trim().isEmpty() || photoBase64 == null) return;
+        try {
+            JSONObject map = new JSONObject(pref.getString("resolution_photos_map_json", "{}"));
+            map.put(ref.trim(), photoBase64);
+            editor.putString("resolution_photos_map_json", map.toString());
+            editor.apply();
+        } catch (Exception ignored) {}
+    }
+
+    public String getResolutionPhoto(String ref) {
+        if (ref == null || ref.trim().isEmpty()) return "";
+        try {
+            JSONObject map = new JSONObject(pref.getString("resolution_photos_map_json", "{}"));
+            return map.optString(ref.trim(), "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     public void clearSession() {
         String registeredUsersJson = pref.getString(KEY_REGISTERED_USERS_JSON, "[]");
         String pendingSyncJson = pref.getString(KEY_PENDING_SYNC_REPORTS, "[]");
@@ -612,6 +705,11 @@ public class SessionManager {
         String checklistMapJson = pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}");
         String memberAssignJson = pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}");
         String localReportsJson = pref.getString(KEY_LOCAL_REPORTS, "[]");
+        String resPhotosJson = pref.getString("resolution_photos_map_json", "{}");
+        boolean pushPref = isPrefPushNotifications();
+        boolean soundPref = isPrefSoundAlerts();
+        boolean locPref = isPrefLocationSharing();
+        String langPref = getAppLanguage();
         editor.clear();
         editor.putString(KEY_REGISTERED_USERS_JSON, registeredUsersJson);
         editor.putString(KEY_PENDING_SYNC_REPORTS, pendingSyncJson);
@@ -619,6 +717,11 @@ public class SessionManager {
         editor.putString(KEY_RESPONDER_CHECKLIST_MAP, checklistMapJson);
         editor.putString(KEY_MEMBER_ASSIGNMENTS_MAP, memberAssignJson);
         editor.putString(KEY_LOCAL_REPORTS, localReportsJson);
+        editor.putString("resolution_photos_map_json", resPhotosJson);
+        editor.putBoolean("pref_push_notifications", pushPref);
+        editor.putBoolean("pref_sound_alerts", soundPref);
+        editor.putBoolean("pref_location_sharing", locPref);
+        editor.putString("pref_app_language", langPref);
         editor.apply();
     }
 }

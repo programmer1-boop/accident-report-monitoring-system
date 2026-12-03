@@ -2,9 +2,11 @@ package com.example.accidentreportandmonitoringsystem;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.remote.OfflineReportSyncManager;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
@@ -25,6 +27,7 @@ public class WelcomeActivity extends AppCompatActivity {
 
         MaterialButton btnSignIn = findViewById(R.id.btnSignIn);
         MaterialButton btnResponderPortal = findViewById(R.id.btnResponderPortal);
+        MaterialButton btnEmergencyHelp = findViewById(R.id.btnWelcomeEmergencyHelp);
         TextView tvPendingSync = findViewById(R.id.tvWelcomePendingSync);
 
         if (tvPendingSync != null) {
@@ -38,6 +41,41 @@ public class WelcomeActivity extends AppCompatActivity {
         if (btnResponderPortal != null) {
             btnResponderPortal.setOnClickListener(v -> startActivity(new Intent(this, ResponderLoginActivity.class)));
         }
+
+        if (btnEmergencyHelp != null) {
+            btnEmergencyHelp.setOnClickListener(v -> showQuickEmergencyHelpDialog());
+        }
+    }
+
+    private void showQuickEmergencyHelpDialog() {
+        final String[] options = new String[]{
+                "🚨 Send Quick GPS SOS Report (No Login Needed)",
+                "🚓 Call PNP Valencia Police — (088) 828-1221",
+                "🚑 Call Philippine Red Cross — (088) 828-1234",
+                "🚒 Call Valencia Fire Station (BFP) — (088) 828-1119",
+                "🏥 Call Valencia Medical Center — (088) 828-5555"
+        };
+        final String[] numbers = new String[]{
+                "",
+                "tel:0888281221",
+                "tel:0888281234",
+                "tel:0888281119",
+                "tel:0888285555"
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle("24/7 Valencia Emergency Help")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        startActivity(new Intent(this, ReportAccidentActivity.class));
+                    } else if (which > 0 && which < numbers.length) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(numbers[which])));
+                        } catch (Exception ignored) {}
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     @Override

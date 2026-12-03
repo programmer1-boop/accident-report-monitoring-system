@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.AuthRepository;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsFirebaseMessagingService;
@@ -46,6 +47,12 @@ public class CitizenLoginActivity extends AppCompatActivity {
         TextView tvForgotPassword = findViewById(R.id.tvForgotPassword);
         MaterialButton btnChooseCitizen = findViewById(R.id.btnChooseCitizenPortal);
         MaterialButton btnChooseResponder = findViewById(R.id.btnChooseResponderPortal);
+
+        String prefill = getIntent().getStringExtra("prefill_identifier");
+        if (prefill != null && !prefill.isEmpty() && etUsername != null) {
+            etUsername.setText(prefill);
+            if (etPassword != null) etPassword.requestFocus();
+        }
 
         if (btnLoginSubmit != null) {
             btnLoginSubmit.setOnClickListener(v -> performCitizenLogin());
@@ -104,11 +111,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
         }
 
         if (isStaffUsername(rawInput)) {
-            Toast.makeText(
-                    this,
-                    "Responder and Admin accounts must sign in through the Emergency Responder Portal.",
-                    Toast.LENGTH_LONG
-            ).show();
+            promptSwitchToResponderPortal(rawInput);
             return;
         }
 
@@ -134,11 +137,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
                             String role = userObj != null ? userObj.optString("role", "CITIZEN") : "CITIZEN";
 
                             if (!"CITIZEN".equalsIgnoreCase(role)) {
-                                Toast.makeText(
-                                        CitizenLoginActivity.this,
-                                        "Responder/Admin accounts must use the Emergency Responder Portal.",
-                                        Toast.LENGTH_LONG
-                                ).show();
+                                promptSwitchToResponderPortal(rawInput);
                                 return;
                             }
 
@@ -171,6 +170,20 @@ public class CitizenLoginActivity extends AppCompatActivity {
             btnLoginSubmit.setEnabled(true);
             btnLoginSubmit.setText("Sign In as Citizen");
         }
+    }
+
+    private void promptSwitchToResponderPortal(String identifier) {
+        new AlertDialog.Builder(this)
+                .setTitle("Responder / Admin Account Detected")
+                .setMessage("This account belongs to an Emergency Responder or Super Admin. Switch to the Responder Portal with your ID pre-filled?")
+                .setPositiveButton("Open Responder Portal", (d, w) -> {
+                    Intent intent = new Intent(this, ResponderLoginActivity.class);
+                    intent.putExtra("prefill_identifier", identifier);
+                    startActivity(intent);
+                    finish();
+                })
+                .setNegativeButton("Stay Here", null)
+                .show();
     }
 
     private void completeCitizenSession(String token, String email, String fullName, String phone, String address) {

@@ -16,6 +16,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -24,6 +25,8 @@ import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.ImageButton;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -59,6 +62,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private double currentLongitude = 125.0942;
     private float currentAccuracy = 10.0f;
     private boolean hasReceivedLiveGps = false;
+    private boolean userManuallyEditedPin = false;
+    private String latestAutoAddress = "";
 
     private boolean isResponderMode = false;
     private boolean isCitizenTrackingMode = false;
@@ -100,7 +105,11 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private View rlMapTopBar, cardNavBanner, cardNavPanel, layoutMapNavControls;
     private android.widget.TextView tvNavTurnIcon, tvNavStepDistance, tvNavInstruction, tvNavNextStep, btnToggleNavVoice;
     private android.widget.TextView tvNavEta, tvNavDistanceArrival, tvNavDestination;
-    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav;
+    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnOpenExternalMaps, btnNavMarkOnScene;
+    private TextInputEditText etQuickDetails;
+    private int selectedVehiclesCount = 1;
+    private int selectedInjuredCount = 0;
+    private ActivityResultLauncher<Intent> voiceInputLauncher;
     private boolean hasVideo = false;
     private String videoUri = "";
 
@@ -158,6 +167,22 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         btnViewAllSteps = findViewById(R.id.btnViewAllSteps);
         btnRecenterNav = findViewById(R.id.btnRecenterNav);
         btnSimulateNav = findViewById(R.id.btnSimulateNav);
+        btnOpenExternalMaps = findViewById(R.id.btnOpenExternalMaps);
+        btnNavMarkOnScene = findViewById(R.id.btnNavMarkOnScene);
+        etQuickDetails = findViewById(R.id.etQuickDetails);
+
+        voiceInputLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                        java.util.ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                        if (matches != null && !matches.isEmpty() && etQuickDetails != null) {
+                            String existing = etQuickDetails.getText() != null ? etQuickDetails.getText().toString().trim() : "";
+                            etQuickDetails.setText(existing.isEmpty() ? matches.get(0) : existing + " " + matches.get(0));
+                        }
+                    }
+                }
+        );
 
         if (isDispatcherMap && cardBottomPanel != null) {
             cardBottomPanel.setVisibility(View.GONE);
@@ -177,6 +202,37 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         etLocation = findViewById(R.id.etLocation);
         mapWebView = findViewById(R.id.mapWebView);
         MaterialButton btnSendEmergencyReport = findViewById(R.id.btnSendEmergencyReport);
+        android.widget.TextView tvAutoLocationBadge = findViewById(R.id.tvAutoLocationBadge);
+        android.widget.TextView btnRefreshGpsLocation = findViewById(R.id.btnRefreshGpsLocation);
+
+        // Apply pre-locked GPS coordinates captured during live camera capture immediately
+        if (!isDispatcherMap && getIntent().hasExtra("captured_lat") && getIntent().hasExtra("captured_lng")) {
+            currentLatitude = getIntent().getDoubleExtra("captured_lat", 7.9064);
+            currentLongitude = getIntent().getDoubleExtra("captured_lng", 125.0942);
+            currentAccuracy = getIntent().getFloatExtra("captured_accuracy", 5.0f);
+            hasReceivedLiveGps = true;
+            String preAddr = getIntent().getStringExtra("captured_address");
+            if (preAddr != null && !preAddr.trim().isEmpty() && etLocation != null) {
+                etLocation.setText(preAddr);
+            }
+            if (tvAutoLocationBadge != null) {
+                tvAutoLocationBadge.setText(String.format(Locale.US,
+                        "✅ Accident Location Auto-Detected (±%dm)", Math.max(3, Math.round(currentAccuracy))));
+            }
+        }
+
+        if (btnRefreshGpsLocation != null) {
+            btnRefreshGpsLocation.setOnClickListener(v -> {
+                userManuallyEditedPin = false;
+                if (tvAutoLocationBadge != null) {
+                    tvAutoLocationBadge.setText("🛰️ Re-locking live accident GPS...");
+                }
+                checkGpsEnabledAndRequestLocation();
+                resolveAddressFromCoordinates(currentLatitude, currentLongitude);
+            });
+        }
+
+        setupCitizenEasyReportControls();
 
         if (ibBack != null) {
             ibBack.setOnClickListener(v -> finish());
@@ -207,7 +263,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             if (isDispatcherMap) {
                 loadMultiMarkerMapHtml();
             } else {
+                mapInitialized = true;
                 loadSingleMarkerMapHtml(currentLatitude, currentLongitude);
+                resolveAddressFromCoordinates(currentLatitude, currentLongitude);
             }
         }
 
@@ -263,34 +321,81 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         trackingPollHandler.postDelayed(trackingPollRunnable, 2000);
     }
 
+    private final class ArmsMapBridge {
+        @android.webkit.JavascriptInterface
+        public void onPinMoved(double newLat, double newLng) {
+            runOnUiThread(() -> {
+                userManuallyEditedPin = true;
+                currentLatitude = newLat;
+                currentLongitude = newLng;
+                resolveAddressFromCoordinates(newLat, newLng);
+            });
+        }
+    }
+
+    @SuppressLint("JavascriptInterface")
     private void loadSingleMarkerMapHtml(double lat, double lng) {
+        String initialAddr = (etLocation != null && etLocation.getText() != null && !etLocation.getText().toString().trim().isEmpty())
+                ? etLocation.getText().toString().trim()
+                : "Auto-detecting street & barangay...";
+        String safeInitialAddr = initialAddr.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+
         String mapHtml = "<!DOCTYPE html><html><head>" +
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
                 "<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\" />" +
                 "<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>" +
                 "<style>body { margin:0; padding:0; background:#f4f6f9; } #map { width:100%; height:100vh; }</style>" +
                 "</head><body>" +
-                "<div id=\"routeInfoBadge\" style=\"display:none;position:fixed;top:12px;left:12px;z-index:9999;background:#142B4A;color:#fff;padding:8px 14px;border-radius:12px;font-family:sans-serif;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,0.25);\"></div>" +
+                "<div id=\"autoLocOverlay\" style=\"position:fixed;top:10px;left:10px;right:10px;z-index:9999;background:rgba(15,36,66,0.92);color:#fff;padding:8px 12px;border-radius:12px;font-family:sans-serif;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,0.25);\">" +
+                "<div style=\"color:#7DD3FC;font-size:10px;font-weight:bold;letter-spacing:0.5px;\">📍 AUTO-DETECTED ACCIDENT LOCATION</div>" +
+                "<div id=\"autoLocText\" style=\"margin-top:2px;font-weight:bold;\">" + safeInitialAddr + "</div>" +
+                "</div>" +
                 "<div id=\"map\"></div>" +
                 "<script>" +
-                "var valenciaBounds = L.latLngBounds([7.75, 124.95], [8.05, 125.25]);" +
-                "var map = L.map('map', { maxBounds: valenciaBounds, maxBoundsViscosity: 1.0, minZoom: 12 }).setView([" + lat + ", " + lng + "], 17);" +
+                "var map = L.map('map', { minZoom: 12 }).setView([" + lat + ", " + lng + "], 18);" +
                 "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {" +
                 "  maxZoom: 20," +
-                "  attribution: '&copy; OpenStreetMap contributors'" +
+                "  attribution: '&copy; OpenStreetMap'" +
                 "}).addTo(map);" +
-                "var marker = L.marker([" + lat + ", " + lng + "]).addTo(map);" +
-                "var circle = L.circle([" + lat + ", " + lng + "], {color: '#D92D39', fillColor: '#D92D39', fillOpacity: 0.2, radius: 25}).addTo(map);" +
-                "marker.bindPopup('<b>📍 Valencia City Live GPS</b><br>Lat: " + lat + ", Lng: " + lng + "').openPopup();" +
-                "function updateLocation(newLat, newLng) {" +
-                "  map.setView([newLat, newLng], 17);" +
+                "var marker = L.marker([" + lat + ", " + lng + "], {draggable: true}).addTo(map);" +
+                "var circle = L.circle([" + lat + ", " + lng + "], {color: '#DC2626', fillColor: '#DC2626', fillOpacity: 0.2, radius: 22}).addTo(map);" +
+                "var currentAddrLabel = '" + safeInitialAddr + "';" +
+                "function refreshPopup(pLat, pLng, acc) {" +
+                "  var accTxt = acc ? ' (±' + Math.round(acc) + 'm)' : '';" +
+                "  marker.bindPopup('<b>🚨 Accident Here</b><br>' + currentAddrLabel + '<br><span style=\"color:#64748B;font-size:11px;\">GPS: ' + pLat.toFixed(5) + ', ' + pLng.toFixed(5) + accTxt + '</span>').openPopup();" +
+                "  var ov = document.getElementById('autoLocText');" +
+                "  if (ov) { ov.innerHTML = currentAddrLabel + ' <span style=\"color:#93C5FD;font-weight:normal;\">(' + pLat.toFixed(5) + ', ' + pLng.toFixed(5) + ')</span>'; }" +
+                "}" +
+                "refreshPopup(" + lat + ", " + lng + ", " + Math.round(currentAccuracy) + ");" +
+                "marker.on('dragend', function(e) {" +
+                "  var pos = marker.getLatLng();" +
+                "  circle.setLatLng(pos);" +
+                "  if (window.ArmsMapBridge) { window.ArmsMapBridge.onPinMoved(pos.lat, pos.lng); }" +
+                "});" +
+                "map.on('click', function(e) {" +
+                "  marker.setLatLng(e.latlng);" +
+                "  circle.setLatLng(e.latlng);" +
+                "  if (window.ArmsMapBridge) { window.ArmsMapBridge.onPinMoved(e.latlng.lat, e.latlng.lng); }" +
+                "});" +
+                "function updateLocation(newLat, newLng, acc) {" +
+                "  map.setView([newLat, newLng], 18);" +
                 "  marker.setLatLng([newLat, newLng]);" +
                 "  circle.setLatLng([newLat, newLng]);" +
+                "  if (acc) { circle.setRadius(Math.max(12, Math.min(60, acc))); }" +
+                "  refreshPopup(newLat, newLng, acc);" +
+                "}" +
+                "function updateDetectedAddress(addrText, pLat, pLng, acc) {" +
+                "  currentAddrLabel = addrText;" +
+                "  refreshPopup(pLat, pLng, acc);" +
                 "}" +
                 "</script>" +
                 "</body></html>";
 
         if (mapWebView != null) {
+            try {
+                mapWebView.removeJavascriptInterface("ArmsMapBridge");
+            } catch (Exception ignored) {}
+            mapWebView.addJavascriptInterface(new ArmsMapBridge(), "ArmsMapBridge");
             mapWebView.loadDataWithBaseURL("https://example.com", mapHtml, "text/html", "UTF-8", null);
         }
     }
@@ -673,13 +778,18 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         double lat = location.getLatitude();
         double lng = location.getLongitude();
         boolean insideValencia = (lat >= 7.75 && lat <= 8.05 && lng >= 124.95 && lng <= 125.25);
+        boolean inPhilippines = (lat >= 4.5 && lat <= 21.5 && lng >= 116.0 && lng <= 127.0);
 
         // In Responder Mode, never let out-of-bounds emulator GPS snap the responder onto the accident report (7.9064, 125.0942)!
         if (isResponderMode && !insideValencia) {
             return;
         }
 
-        if (insideValencia) {
+        if (!isResponderMode && userManuallyEditedPin) {
+            return;
+        }
+
+        if (inPhilippines) {
             currentLatitude = lat;
             currentLongitude = lng;
         } else {
@@ -707,7 +817,10 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     mapInitialized = true;
                     loadSingleMarkerMapHtml(currentLatitude, currentLongitude);
                 } else {
-                    mapWebView.evaluateJavascript("updateLocation(" + currentLatitude + ", " + currentLongitude + ");", null);
+                    mapWebView.evaluateJavascript(
+                            "if (typeof updateLocation === 'function') { updateLocation(" + currentLatitude + ", " + currentLongitude + ", " + currentAccuracy + "); }",
+                            null
+                    );
                 }
             }
         }
@@ -750,44 +863,259 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     @Override
     public void onProviderDisabled(@NonNull String provider) {}
 
-    private void resolveAddressFromCoordinates(double lat, double lng) {
+    private void resolveAddressFromCoordinates(final double lat, final double lng) {
+        if (isResponderMode) return;
+
+        // Immediately show offline nearest-barangay estimate only if field is still empty
+        if (etLocation != null && (etLocation.getText() == null || etLocation.getText().toString().trim().isEmpty())) {
+            String instantEstimate = inferNearestValenciaBarangay(lat, lng) + ", Valencia City, Bukidnon, Philippines";
+            etLocation.setText(instantEstimate);
+        }
+
+        routeExecutor.execute(() -> {
+            String resolved = resolveViaAndroidGeocoder(lat, lng);
+            if (resolved == null || resolved.isEmpty()) {
+                resolved = resolveViaNominatim(lat, lng);
+            }
+            if (resolved == null || resolved.isEmpty()) {
+                resolved = inferNearestValenciaBarangay(lat, lng) + ", Valencia City, Bukidnon, Philippines";
+            }
+
+            final String finalAddress = resolved;
+            latestAutoAddress = finalAddress;
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (etLocation != null) {
+                    etLocation.setText(finalAddress);
+                }
+                android.widget.TextView tvBadge = findViewById(R.id.tvAutoLocationBadge);
+                if (tvBadge != null) {
+                    String prefix = userManuallyEditedPin
+                            ? "📌 Pin Adjusted: "
+                            : String.format(Locale.US, "✅ Auto-Located (±%dm): ", Math.max(3, Math.round(currentAccuracy)));
+                    String shortLabel = finalAddress.contains(",")
+                            ? finalAddress.substring(0, Math.min(finalAddress.length(), finalAddress.indexOf(",", finalAddress.indexOf(",") + 1) > 0
+                                    ? finalAddress.indexOf(",", finalAddress.indexOf(",") + 1)
+                                    : finalAddress.length()))
+                            : finalAddress;
+                    tvBadge.setText(prefix + shortLabel);
+                }
+                if (mapWebView != null && !isResponderMode) {
+                    String safeJsAddr = finalAddress.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+                    mapWebView.evaluateJavascript(
+                            "if (typeof updateDetectedAddress === 'function') { updateDetectedAddress('"
+                                    + safeJsAddr + "', " + lat + ", " + lng + ", " + currentAccuracy + "); }",
+                            null
+                    );
+                }
+            });
+        });
+    }
+
+    private String resolveViaAndroidGeocoder(double lat, double lng) {
         try {
             Geocoder geocoder = new Geocoder(this, Locale.getDefault());
             List<Address> addresses = geocoder.getFromLocation(lat, lng, 1);
-            String preciseName;
             if (addresses != null && !addresses.isEmpty()) {
                 Address address = addresses.get(0);
-                String subLocality = address.getSubLocality(); // Barangay
-                String thoroughfare = address.getThoroughfare(); // Street
-                String feature = address.getFeatureName(); // Landmark
+                String feature = address.getFeatureName();
+                String street = address.getThoroughfare();
+                String barangay = address.getSubLocality();
+                String city = address.getLocality();
+                String province = address.getSubAdminArea() != null ? address.getSubAdminArea() : address.getAdminArea();
 
-                StringBuilder sb = new StringBuilder();
-                if (subLocality != null && !subLocality.trim().isEmpty() && !subLocality.contains("+")) {
-                    sb.append(subLocality);
-                } else if (feature != null && !feature.trim().isEmpty() && !feature.contains("+") && !feature.matches("^[0-9]+$")) {
-                    sb.append(feature);
-                } else if (thoroughfare != null && !thoroughfare.trim().isEmpty() && !thoroughfare.contains("+")) {
-                    sb.append(thoroughfare);
-                } else {
-                    if (lat > 7.92) sb.append("Barangay Bagontaas");
-                    else if (lng < 125.08) sb.append("Barangay Lumbo");
-                    else if (lat < 7.89) sb.append("Barangay Mailag");
-                    else sb.append("Barangay Poblacion");
+                List<String> parts = new java.util.ArrayList<>();
+                if (feature != null && !feature.trim().isEmpty() && !feature.contains("+") && !feature.matches("^[0-9\\-]+$")) {
+                    parts.add(feature.trim());
                 }
+                if (street != null && !street.trim().isEmpty() && !street.contains("+") && !parts.contains(street.trim())) {
+                    parts.add(street.trim());
+                }
+                if (barangay != null && !barangay.trim().isEmpty() && !barangay.contains("+")) {
+                    parts.add(barangay.trim());
+                } else if (lat >= 7.75 && lat <= 8.05 && lng >= 124.95 && lng <= 125.25) {
+                    parts.add(inferNearestValenciaBarangay(lat, lng));
+                }
+                if (city != null && !city.trim().isEmpty()) {
+                    parts.add(city.trim());
+                } else if (lat >= 7.75 && lat <= 8.05 && lng >= 124.95 && lng <= 125.25) {
+                    parts.add("Valencia City");
+                }
+                if (province != null && !province.trim().isEmpty() && !parts.contains(province.trim())) {
+                    parts.add(province.trim());
+                }
+                if (!parts.isEmpty()) {
+                    return android.text.TextUtils.join(", ", parts);
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
 
-                sb.append(", Valencia City, Bukidnon, Philippines");
-                preciseName = sb.toString();
-            } else {
-                preciseName = "Barangay Poblacion, Valencia City, Bukidnon, Philippines";
-            }
+    private String resolveViaNominatim(double lat, double lng) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            String urlStr = String.format(Locale.US,
+                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%.6f&lon=%.6f&zoom=18&addressdetails=1",
+                    lat, lng);
+            java.net.URL url = new java.net.URL(urlStr);
+            conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "ARMS-ValenciaCity/1.0");
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(4500);
+            if (conn.getResponseCode() == 200) {
+                java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
 
-            if (etLocation != null) {
-                etLocation.setText(preciseName);
+                JSONObject root = new JSONObject(sb.toString());
+                JSONObject addr = root.optJSONObject("address");
+                if (addr != null) {
+                    List<String> parts = new java.util.ArrayList<>();
+                    String amenity = addr.optString("amenity", addr.optString("building", "")).trim();
+                    String road = addr.optString("road", addr.optString("highway", "")).trim();
+                    String brgy = addr.optString("suburb", addr.optString("village", addr.optString("quarter", addr.optString("neighbourhood", "")))).trim();
+                    String city = addr.optString("city", addr.optString("town", addr.optString("municipality", ""))).trim();
+                    String prov = addr.optString("state", addr.optString("province", addr.optString("county", ""))).trim();
+
+                    if (!amenity.isEmpty()) parts.add(amenity);
+                    if (!road.isEmpty() && !parts.contains(road)) parts.add(road);
+                    if (!brgy.isEmpty()) parts.add(brgy);
+                    if (!city.isEmpty()) parts.add(city);
+                    if (!prov.isEmpty() && !parts.contains(prov)) parts.add(prov);
+
+                    if (!parts.isEmpty()) {
+                        return android.text.TextUtils.join(", ", parts);
+                    }
+                }
+                String display = root.optString("display_name", "").trim();
+                if (!display.isEmpty()) return display;
             }
-        } catch (Exception e) {
-            if (etLocation != null) {
-                etLocation.setText("Barangay Poblacion, Valencia City, Bukidnon, Philippines");
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return null;
+    }
+
+    private String inferNearestValenciaBarangay(double lat, double lng) {
+        final Object[][] barangays = new Object[][]{
+                {"Barangay Poblacion", 7.9064, 125.0942},
+                {"Barangay Bagontaas", 7.9438, 125.0967},
+                {"Barangay Lumbo", 7.8825, 125.0853},
+                {"Barangay Hagkol", 7.9032, 125.1095},
+                {"Barangay Guinoyoran", 7.9125, 125.0612},
+                {"Barangay Tongantongan", 7.9261, 125.1210},
+                {"Barangay Batangan", 7.9189, 125.1114},
+                {"Barangay Mailag", 7.9885, 125.0914},
+                {"Barangay Colonia", 7.9650, 125.0975},
+                {"Barangay Kahaponan", 7.8615, 125.1050},
+                {"Barangay Sinayawan", 7.8325, 125.1140},
+                {"Barangay Laligan", 7.9395, 125.1460},
+                {"Barangay San Isidro", 7.8935, 125.1215},
+                {"Barangay Catumbalon", 7.8690, 125.0680},
+                {"Barangay Nabag-o", 7.9210, 125.1345}
+        };
+        String nearest = "Barangay Poblacion";
+        double bestDist = Double.MAX_VALUE;
+        for (Object[] b : barangays) {
+            double d = haversineMeters(lat, lng, (Double) b[1], (Double) b[2]);
+            if (d < bestDist) {
+                bestDist = d;
+                nearest = (String) b[0];
             }
+        }
+        return nearest;
+    }
+
+    private void setupCitizenEasyReportControls() {
+        MaterialButton btnChipCollision = findViewById(R.id.btnChipCollision);
+        MaterialButton btnChipMedical = findViewById(R.id.btnChipMedical);
+        MaterialButton btnChipFire = findViewById(R.id.btnChipFire);
+        MaterialButton btnChipCrime = findViewById(R.id.btnChipCrime);
+        MaterialButton btnChipRescue = findViewById(R.id.btnChipRescue);
+        final MaterialButton[] allChips = new MaterialButton[]{
+                btnChipCollision, btnChipMedical, btnChipFire, btnChipCrime, btnChipRescue
+        };
+        final String[] chipTypeLabels = new String[]{
+                "Road Accident / Collision",
+                "Medical Emergency",
+                "Fire Incident",
+                "Crime / Security Incident",
+                "Disaster / Rescue Operation"
+        };
+
+        for (int i = 0; i < allChips.length; i++) {
+            final int idx = i;
+            if (allChips[i] != null) {
+                allChips[i].setOnClickListener(v -> {
+                    if (actvIncidentType != null) actvIncidentType.setText(chipTypeLabels[idx], false);
+                    for (int j = 0; j < allChips.length; j++) {
+                        if (allChips[j] == null) continue;
+                        boolean active = (j == idx);
+                        allChips[j].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                                Color.parseColor(active ? "#142B4A" : "#FFFFFF")));
+                        allChips[j].setTextColor(Color.parseColor(active ? "#FFFFFF" : "#142B4A"));
+                    }
+                    if (idx == 1 && selectedInjuredCount == 0) {
+                        selectedInjuredCount = 1;
+                        android.widget.TextView tvInj = findViewById(R.id.tvInjuredCount);
+                        if (tvInj != null) tvInj.setText("1");
+                    }
+                });
+            }
+        }
+
+        android.widget.TextView btnVMinus = findViewById(R.id.btnVehiclesMinus);
+        android.widget.TextView btnVPlus = findViewById(R.id.btnVehiclesPlus);
+        android.widget.TextView tvVCount = findViewById(R.id.tvVehiclesCount);
+        if (btnVMinus != null) {
+            btnVMinus.setOnClickListener(v -> {
+                selectedVehiclesCount = Math.max(0, selectedVehiclesCount - 1);
+                if (tvVCount != null) tvVCount.setText(String.valueOf(selectedVehiclesCount));
+            });
+        }
+        if (btnVPlus != null) {
+            btnVPlus.setOnClickListener(v -> {
+                selectedVehiclesCount = Math.min(20, selectedVehiclesCount + 1);
+                if (tvVCount != null) tvVCount.setText(String.valueOf(selectedVehiclesCount));
+            });
+        }
+
+        android.widget.TextView btnIMinus = findViewById(R.id.btnInjuredMinus);
+        android.widget.TextView btnIPlus = findViewById(R.id.btnInjuredPlus);
+        android.widget.TextView tvICount = findViewById(R.id.tvInjuredCount);
+        if (btnIMinus != null) {
+            btnIMinus.setOnClickListener(v -> {
+                selectedInjuredCount = Math.max(0, selectedInjuredCount - 1);
+                if (tvICount != null) tvICount.setText(String.valueOf(selectedInjuredCount));
+            });
+        }
+        if (btnIPlus != null) {
+            btnIPlus.setOnClickListener(v -> {
+                selectedInjuredCount = Math.min(50, selectedInjuredCount + 1);
+                if (tvICount != null) tvICount.setText(String.valueOf(selectedInjuredCount));
+            });
+        }
+
+        MaterialButton btnVoice = findViewById(R.id.btnVoiceInput);
+        if (btnVoice != null) {
+            btnVoice.setOnClickListener(v -> {
+                try {
+                    Intent speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+                    speechIntent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak landmark or what happened...");
+                    voiceInputLauncher.launch(speechIntent);
+                } catch (Exception e) {
+                    Toast.makeText(this, "Voice input is not supported on this device.", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
     }
 
@@ -796,34 +1124,66 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         String location = etLocation != null && etLocation.getText() != null
                 ? etLocation.getText().toString().trim()
                 : "Barangay Poblacion, Valencia City, Bukidnon, Philippines";
-        String mediaSummary = (hasVideo ? "Video attached" : "Photo attached");
+        String extraNotes = etQuickDetails != null && etQuickDetails.getText() != null
+                ? etQuickDetails.getText().toString().trim() : "";
+        boolean hasPhotoEvidence = photoBase64 != null && !photoBase64.isEmpty();
+        String mediaSummary = hasVideo ? "Video attached" : (hasPhotoEvidence ? "Photo attached" : "GPS Location Only");
 
-        new AlertDialog.Builder(this)
+        String icePhone = sessionManager.getEmergencyContactPhone();
+        String iceName = sessionManager.getEmergencyContactName();
+        String bloodType = sessionManager.getBloodType();
+
+        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this)
                 .setTitle("Review Emergency Report")
                 .setMessage("Incident Type: " + typeDisplay
                         + "\nLocation: " + location
+                        + "\nVehicles: " + selectedVehiclesCount + "  •  Injured: " + selectedInjuredCount
+                        + (bloodType.isEmpty() ? "" : "\nReporter Blood Type: " + bloodType)
+                        + (extraNotes.isEmpty() ? "" : "\nNotes: " + extraNotes)
                         + "\nCoordinates: " + String.format(Locale.getDefault(), "%.5f, %.5f", currentLatitude, currentLongitude)
                         + "\nEvidence: " + mediaSummary)
-                .setPositiveButton("Confirm & Send", (dialog, which) -> sendEmergencyReportToResponders())
-                .setNegativeButton("Edit", (dialog, which) -> dialog.dismiss())
-                .show();
+                .setPositiveButton("Confirm & Send", (dialog, which) -> sendEmergencyReportToResponders(false))
+                .setNeutralButton(icePhone.isEmpty() ? "Send + SMS Family" : "Send + SMS " + (iceName.isEmpty() ? "ICE" : iceName),
+                        (dialog, which) -> sendEmergencyReportToResponders(true))
+                .setNegativeButton("Edit", (dialog, which) -> dialog.dismiss());
+        dialogBuilder.show();
     }
 
-    private void sendEmergencyReportToResponders() {
+    private void sendEmergencyReportToResponders(boolean alsoOpenFamilySms) {
         // DO NOT overwrite currentLatitude and currentLongitude with stale getLastKnownLocation!
         // We strictly lock onto the precise live currentLatitude and currentLongitude already established by onLocationChanged().
 
         String typeDisplay = actvIncidentType != null ? actvIncidentType.getText().toString() : "Road Accident / Collision";
         String location = etLocation != null && etLocation.getText() != null ? etLocation.getText().toString().trim() : "Barangay Poblacion, Valencia City";
-        int vehiclesCount = 1;
-        int peopleCount = 1;
-        int injuredCount = 0;
+        int vehiclesCount = selectedVehiclesCount;
+        int injuredCount = selectedInjuredCount;
+        int peopleCount = Math.max(1, Math.max(vehiclesCount, injuredCount + 1));
         String barangay = location.contains(",") ? location.split(",")[0].trim() : location;
+        String extraNotes = etQuickDetails != null && etQuickDetails.getText() != null
+                ? etQuickDetails.getText().toString().trim() : "";
 
-        StringBuilder descBuilder = new StringBuilder("Emergency report dispatched with precise GPS coordinates ("
-                + String.format(Locale.US, "%.5f, %.5f", currentLatitude, currentLongitude) + ").");
-        if (photoBase64 != null && !photoBase64.isEmpty()) descBuilder.append(" [📸 HD Photo Evidence Attached]");
-        if (hasVideo) descBuilder.append(" [🎥 Video Evidence Attached]");
+        String bloodType = sessionManager.getBloodType();
+        String medNotes = sessionManager.getMedicalNotes();
+        String iceName = sessionManager.getEmergencyContactName();
+        String icePhone = sessionManager.getEmergencyContactPhone();
+
+        StringBuilder descBuilder = new StringBuilder();
+        if (!extraNotes.isEmpty()) {
+            descBuilder.append(extraNotes).append(" • ");
+        }
+        if (!bloodType.isEmpty() || !medNotes.isEmpty()) {
+            descBuilder.append("[🏥 Medical: ")
+                    .append(bloodType.isEmpty() ? "" : "Blood " + bloodType + " ")
+                    .append(medNotes)
+                    .append("] • ");
+        }
+        if (!icePhone.isEmpty()) {
+            descBuilder.append("[ICE: ").append(iceName.isEmpty() ? icePhone : iceName + " " + icePhone).append("] • ");
+        }
+        descBuilder.append("GPS (")
+                .append(String.format(Locale.US, "%.5f, %.5f", currentLatitude, currentLongitude)).append(").");
+        if (photoBase64 != null && !photoBase64.isEmpty()) descBuilder.append(" [📸 Photo Attached]");
+        if (hasVideo) descBuilder.append(" [🎥 Video Attached]");
         String description = descBuilder.toString();
 
         final String incidentType;
@@ -837,7 +1197,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         String incidentRef = "RPT-" + (10000 + (System.currentTimeMillis() % 89999));
 
         // INSTANT LOCAL SAVE & GLOBAL STORE BRIDGE WITH MEDIA & EXACT LIVE GPS
-        sessionManager.saveLocalReportWithMedia(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri);
+        sessionManager.saveLocalReportWithFullDetails(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri, vehiclesCount, peopleCount, injuredCount);
         
         try {
             JSONObject globalObj = new JSONObject();
@@ -852,6 +1212,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             globalObj.put("number_of_vehicles", vehiclesCount);
             globalObj.put("number_of_people", peopleCount);
             globalObj.put("number_of_injured", injuredCount);
+            globalObj.put("reporter_name", sessionManager.getUserName());
+            globalObj.put("reporter_phone", sessionManager.getUserPhone());
             globalObj.put("photo_base64", photoBase64);
             globalObj.put("has_video", hasVideo);
             globalObj.put("video_uri", videoUri);
@@ -885,6 +1247,19 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         intent.putExtra("photo_base64", photoBase64);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
+
+        if (alsoOpenFamilySms) {
+            try {
+                String smsTarget = !icePhone.isEmpty() ? icePhone : "";
+                String mapsUrl = String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", currentLatitude, currentLongitude);
+                String smsBody = "🚨 EMERGENCY SOS (" + incidentRef + "): I reported a "
+                        + typeDisplay + " at " + location + ". Live GPS: " + mapsUrl;
+                Intent smsIntent = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + smsTarget));
+                smsIntent.putExtra("sms_body", smsBody);
+                startActivity(smsIntent);
+            } catch (Exception ignored) {}
+        }
+
         finish();
 
         // Upload to Node.js Backend via Multer multipart/form-data (`/api/reports` or `/api/reports/guest`)
@@ -990,6 +1365,52 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         if (btnSimulateNav != null) {
             btnSimulateNav.setOnClickListener(v -> toggleSimulatedDrive());
+        }
+
+        if (btnOpenExternalMaps != null) {
+            btnOpenExternalMaps.setOnClickListener(v -> {
+                try {
+                    android.net.Uri gmmIntentUri = android.net.Uri.parse(
+                            String.format(Locale.US, "google.navigation:q=%.6f,%.6f", targetIncidentLat, targetIncidentLng));
+                    Intent mapIntent = new Intent(Intent.ACTION_VIEW, gmmIntentUri);
+                    mapIntent.setPackage("com.google.android.apps.maps");
+                    if (mapIntent.resolveActivity(getPackageManager()) != null) {
+                        startActivity(mapIntent);
+                    } else {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                                String.format(Locale.US, "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f",
+                                        targetIncidentLat, targetIncidentLng))));
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(this, "Could not launch external maps.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        if (btnNavMarkOnScene != null) {
+            if (isCitizenTrackingMode) {
+                btnNavMarkOnScene.setVisibility(View.GONE);
+            } else {
+                btnNavMarkOnScene.setOnClickListener(v -> {
+                    String ref = getIntent().getStringExtra("incident_ref");
+                    if (ref != null && !ref.isEmpty()) {
+                        sessionManager.updateLocalReportStatus(ref, "ON_SCENE");
+                        ValenciaGlobalIncidentStore.updateStatus(ref, "ON_SCENE");
+                        String token = sessionManager.getAuthToken();
+                        if (token != null && !token.startsWith("arms_offline_")) {
+                            new com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository()
+                                    .updateResponderStatus(ref, "ON_SCENE", null, token, new ApiClient.ApiCallback() {
+                                        @Override
+                                        public void onSuccess(JSONObject response) {}
+                                        @Override
+                                        public void onError(int statusCode, String errorMessage) {}
+                                    });
+                        }
+                    }
+                    Toast.makeText(this, "✓ Marked ON SCENE! Opening case workbench...", Toast.LENGTH_SHORT).show();
+                    finish();
+                });
+            }
         }
 
         if (btnToggleNavVoice != null) {

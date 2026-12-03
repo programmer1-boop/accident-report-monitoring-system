@@ -134,15 +134,53 @@ public class AdminHomeFragment extends Fragment {
     private void showSendBroadcastDialog() {
         LinearLayout box = new LinearLayout(requireContext());
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * density);
         box.setPadding(pad, pad / 2, pad, 0);
 
-        EditText etTitle = new EditText(requireContext());
-        etTitle.setHint("Broadcast Title (e.g. Heavy Rain Road Advisory)");
-        box.addView(etTitle);
+        TextView tvPresetHint = new TextView(requireContext());
+        tvPresetHint.setText("1-Tap Quick Broadcast Templates:");
+        tvPresetHint.setTextSize(11f);
+        tvPresetHint.setTextColor(Color.parseColor("#475569"));
+        box.addView(tvPresetHint);
 
-        EditText etMessage = new EditText(requireContext());
+        LinearLayout chipRow = new LinearLayout(requireContext());
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setPadding(0, (int) (6 * density), 0, (int) (10 * density));
+
+        final EditText etTitle = new EditText(requireContext());
+        etTitle.setHint("Broadcast Title (e.g. Heavy Rain Road Advisory)");
+
+        final EditText etMessage = new EditText(requireContext());
         etMessage.setHint("Message for Citizens & Emergency Agencies");
+
+        String[][] presets = new String[][]{
+                {"🌧️ Rain", "Heavy Rain Road Advisory", "Slippery roads along Sayre Highway, Valencia City. Drive slowly and keep safe distance."},
+                {"🚧 Reroute", "Traffic Reroute Advisory", "Active accident response underway. Temporary lane closure in effect; follow PNP traffic guidance."},
+                {"🚨 Emergency", "City Emergency Alert", "Emergency units are responding to an active incident in Valencia City. Keep emergency lanes clear."}
+        };
+        for (String[] preset : presets) {
+            TextView chip = new TextView(requireContext());
+            chip.setText(preset[0]);
+            chip.setTextSize(11f);
+            chip.setTextColor(Color.parseColor("#1D4ED8"));
+            chip.setBackgroundColor(Color.parseColor("#EFF6FF"));
+            chip.setPadding((int) (10 * density), (int) (6 * density), (int) (10 * density), (int) (6 * density));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            lp.setMarginEnd((int) (6 * density));
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(v -> {
+                etTitle.setText(preset[1]);
+                etMessage.setText(preset[2]);
+            });
+            chipRow.addView(chip);
+        }
+
+        box.addView(chipRow);
+        box.addView(etTitle);
         box.addView(etMessage);
 
         new AlertDialog.Builder(requireContext())
@@ -350,9 +388,16 @@ public class AdminHomeFragment extends Fragment {
                 if (tvRef != null) tvRef.setText(ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
                 ResponderAgencyConfig.styleStatusPill(tvStatus, status);
                 if (tvLoc != null) tvLoc.setText(addr);
-                if (tvTime != null) tvTime.setText(created + " • Tap to Verify / Dispatch");
+                String dupRef = findNearbyDuplicateRef(rep, arr);
+                if (tvTime != null) {
+                    tvTime.setText(created + (dupRef != null
+                            ? " • ⚠️ Near #" + dupRef + " (Possible Duplicate)"
+                            : " • Tap to Verify / Dispatch"));
+                }
 
-                card.setOnClickListener(v -> showQuickDispatchDialog(ref));
+                final JSONObject clickedRep = rep;
+                final String finalDupRef = dupRef;
+                card.setOnClickListener(v -> showQuickDispatchDialog(ref, clickedRep, finalDupRef));
                 containerAdminRecentReports.addView(card);
             }
         }
@@ -367,7 +412,56 @@ public class AdminHomeFragment extends Fragment {
         }
     }
 
-    private void showQuickDispatchDialog(String reportRef) {
+    private String findNearbyDuplicateRef(JSONObject target, JSONArray pool) {
+        if (target == null || pool == null) return null;
+        String myRef = target.optString("incident_reference", target.optString("report_id", ""));
+        double lat1 = target.optDouble("latitude", Double.NaN);
+        double lng1 = target.optDouble("longitude", Double.NaN);
+        if (Double.isNaN(lat1) || Double.isNaN(lng1)) return null;
+
+        for (int i = 0; i < pool.length(); i++) {
+            JSONObject other = pool.optJSONObject(i);
+            if (other == null || other == target) continue;
+            String oRef = other.optString("incident_reference", other.optString("report_id", ""));
+            if (oRef.isEmpty() || oRef.equals(myRef)) continue;
+            String st = other.optString("current_status", "PENDING").toUpperCase(Locale.ROOT);
+            if ("RESOLVED".equals(st) || "COMPLETED".equals(st) || "REJECTED".equals(st)) continue;
+            double lat2 = other.optDouble("latitude", Double.NaN);
+            double lng2 = other.optDouble("longitude", Double.NaN);
+            if (Double.isNaN(lat2) || Double.isNaN(lng2)) continue;
+            if (distanceMeters(lat1, lng1, lat2, lng2) <= 150.0) {
+                return oRef;
+            }
+        }
+        return null;
+    }
+
+    private double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private boolean[] suggestAgenciesForReport(JSONObject rep) {
+        String type = rep != null ? rep.optString("incident_type", "ROAD_ACCIDENT").toUpperCase(Locale.ROOT) : "ROAD_ACCIDENT";
+        int injured = ResponderAgencyConfig.extractInjuredCount(rep);
+        if (type.contains("FIRE") || type.contains("RESCUE") || type.contains("DISASTER")) {
+            return new boolean[]{true, true, true, injured > 1};
+        }
+        if (type.contains("MED")) {
+            return new boolean[]{false, true, false, true};
+        }
+        if (type.contains("CRIME") || type.contains("SECURITY")) {
+            return new boolean[]{true, injured > 0, false, false};
+        }
+        return new boolean[]{true, injured > 0, false, injured > 2};
+    }
+
+    private void showQuickDispatchDialog(String reportRef, JSONObject rep, String duplicateRef) {
         final String[] agencyLabels = {
                 "Philippine National Police (PNP)",
                 "Philippine Red Cross – Emergency Medical",
@@ -375,10 +469,13 @@ public class AdminHomeFragment extends Fragment {
                 "Valencia Medical Center"
         };
         final String[] agencyCodes = {"PNP", "RED_CROSS", "BFP", "MEDICAL_EMS"};
-        final boolean[] checked = {true, false, false, false};
+        final boolean[] checked = suggestAgenciesForReport(rep);
+        String dialogTitle = duplicateRef != null
+                ? "Dispatch #" + reportRef + " (⚠️ Near #" + duplicateRef + ")"
+                : "Smart Dispatch #" + reportRef + " (Recommended Pre-Selected)";
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Manage & Dispatch #" + reportRef)
+                .setTitle(dialogTitle)
                 .setMultiChoiceItems(agencyLabels, checked, (d, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("Dispatch Agencies", (d, w) -> {
                     List<String> selected = new ArrayList<>();

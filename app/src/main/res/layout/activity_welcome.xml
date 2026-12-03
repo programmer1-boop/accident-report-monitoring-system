@@ -166,10 +166,24 @@
             app:strokeColor="@color/arms_navy"
             app:strokeWidth="1.5dp" />
 
+        <!-- Instant Emergency Assistance (No Login Barrier in Panic) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnWelcomeEmergencyHelp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="#FEF2F2"
+            android:text="🚨 Urgent Emergency? Call Hotlines or Quick SOS"
+            android:textColor="#B91C1C"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="12dp" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="24/7 Emergency Response • Valencia City, Bukidnon"
             android:textColor="@color/arms_secondary_text"

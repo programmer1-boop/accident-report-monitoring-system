@@ -52,6 +52,11 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
         ImageButton ibBack = findViewById(R.id.ibBack);
         if (ibBack != null) ibBack.setOnClickListener(v -> finish());
 
+        com.google.android.material.button.MaterialButton btnExportCsv = findViewById(R.id.btnExportIncidentCsv);
+        if (btnExportCsv != null) {
+            btnExportCsv.setOnClickListener(v -> exportIncidentSummaryReport());
+        }
+
         if (etSearchIncidentRecords != null) {
             etSearchIncidentRecords.addTextChangedListener(new TextWatcher() {
                 @Override
@@ -67,6 +72,83 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
         }
 
         loadRecords();
+    }
+
+    private void exportIncidentSummaryReport() {
+        StringBuilder csv = new StringBuilder();
+        csv.append("Reference,Incident_Type,Status,Barangay_Address,Latitude,Longitude,Vehicles,Injured,Created_At\n");
+
+        Map<String, Integer> brgyCounts = new HashMap<>();
+        for (JSONObject r : cachedIncidents) {
+            String ref = r.optString("incident_reference", "RPT").replace(",", " ");
+            String type = r.optString("incident_type", "ROAD_ACCIDENT").replace(",", " ");
+            String status = r.optString("current_status", "PENDING").replace(",", " ");
+            String addr = r.optString("landmark_address", "Valencia City").replace("\"", "'");
+            String brgy = addr.contains(",") ? addr.substring(0, addr.indexOf(",")).trim() : addr;
+            brgyCounts.put(brgy, brgyCounts.getOrDefault(brgy, 0) + 1);
+
+            double lat = r.optDouble("latitude", 7.9064);
+            double lng = r.optDouble("longitude", 125.0942);
+            int veh = com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.extractVehiclesCount(r);
+            int inj = com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.extractInjuredCount(r);
+            String created = r.optString("created_at", "Today").replace(",", " ");
+
+            csv.append(ref).append(",")
+                    .append(type).append(",")
+                    .append(status).append(",")
+                    .append("\"").append(addr).append("\",")
+                    .append(String.format(Locale.US, "%.5f,%.5f", lat, lng)).append(",")
+                    .append(veh).append(",")
+                    .append(inj).append(",")
+                    .append(created).append("\n");
+        }
+
+        String savedPathMsg = "";
+        java.io.File csvFile = null;
+        try {
+            java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            csvFile = new java.io.File(dir != null ? dir : getFilesDir(), "ARMS_Valencia_Incidents.csv");
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(csvFile);
+            fos.write(csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            fos.close();
+            savedPathMsg = "\nSaved CSV: " + csvFile.getName();
+        } catch (Exception ignored) {}
+
+        StringBuilder summary = new StringBuilder();
+        summary.append("ARMS VALENCIA CITY — INCIDENT ANALYTICS REPORT\n");
+        summary.append("Total Recorded Incidents: ").append(cachedIncidents.size()).append("\n\n");
+        summary.append("Top Barangay Hotspots:\n");
+        if (brgyCounts.isEmpty()) {
+            summary.append("• No incidents recorded yet.\n");
+        } else {
+            for (Map.Entry<String, Integer> e : brgyCounts.entrySet()) {
+                summary.append("• ").append(e.getKey()).append(": ").append(e.getValue()).append(" report(s)\n");
+            }
+        }
+        summary.append(savedPathMsg);
+
+        final String shareCsvBody = summary.toString() + "\n\n--- CSV DATA ---\n" + csv.toString();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("📄 Incident Summary Ready")
+                .setMessage(summary.toString())
+                .setPositiveButton("Share / Export CSV", (d, w) -> {
+                    android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    share.setType("text/plain");
+                    share.putExtra(android.content.Intent.EXTRA_SUBJECT, "ARMS Valencia City Incident Report (CSV)");
+                    share.putExtra(android.content.Intent.EXTRA_TEXT, shareCsvBody);
+                    startActivity(android.content.Intent.createChooser(share, "Export ARMS Incident Report"));
+                })
+                .setNeutralButton("Copy CSV", (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("ARMS CSV", csv.toString()));
+                        android.widget.Toast.makeText(this, "CSV copied to clipboard!", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void loadRecords() {
@@ -218,10 +300,17 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
                 tvRef.setText(com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
             }
             com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.styleStatusPill(tvStatus, status);
+            String dupRef = findNearbyDuplicateRef(rep);
             if (tvLocation != null) tvLocation.setText(addr);
-            if (tvTime != null) tvTime.setText(rep.optString("created_at", "Today") + " • Tap to Verify or Dispatch");
+            if (tvTime != null) {
+                tvTime.setText(rep.optString("created_at", "Today") + (dupRef != null
+                        ? " • ⚠️ Near #" + dupRef + " (Possible Duplicate)"
+                        : " • Tap to Verify or Dispatch"));
+            }
 
-            card.setOnClickListener(v -> showAdminDispatchDialog(ref, type, addr, status));
+            final JSONObject clickedRep = rep;
+            final String finalDupRef = dupRef;
+            card.setOnClickListener(v -> showAdminDispatchDialog(ref, clickedRep, finalDupRef));
 
             containerRecords.addView(card);
         }
@@ -236,7 +325,51 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
         }
     }
 
-    private void showAdminDispatchDialog(String reportRef, String type, String address, String currentStatus) {
+    private String findNearbyDuplicateRef(JSONObject target) {
+        if (target == null) return null;
+        String myRef = target.optString("incident_reference", "");
+        double lat1 = target.optDouble("latitude", Double.NaN);
+        double lng1 = target.optDouble("longitude", Double.NaN);
+        if (Double.isNaN(lat1) || Double.isNaN(lng1)) return null;
+
+        for (JSONObject other : cachedIncidents) {
+            if (other == null || other == target) continue;
+            String oRef = other.optString("incident_reference", "");
+            if (oRef.isEmpty() || oRef.equals(myRef)) continue;
+            String st = other.optString("current_status", "PENDING").toUpperCase(Locale.ROOT);
+            if ("RESOLVED".equals(st) || "COMPLETED".equals(st) || "REJECTED".equals(st)) continue;
+            double lat2 = other.optDouble("latitude", Double.NaN);
+            double lng2 = other.optDouble("longitude", Double.NaN);
+            if (Double.isNaN(lat2) || Double.isNaN(lng2)) continue;
+
+            double R = 6371000.0;
+            double dLat = Math.toRadians(lat2 - lat1);
+            double dLon = Math.toRadians(lng2 - lng1);
+            double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                    + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            double meters = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            if (meters <= 150.0) return oRef;
+        }
+        return null;
+    }
+
+    private boolean[] suggestAgencies(JSONObject rep) {
+        String type = rep != null ? rep.optString("incident_type", "ROAD_ACCIDENT").toUpperCase(Locale.ROOT) : "ROAD_ACCIDENT";
+        int injured = com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig.extractInjuredCount(rep);
+        if (type.contains("FIRE") || type.contains("RESCUE") || type.contains("DISASTER")) {
+            return new boolean[]{true, true, true, injured > 1};
+        }
+        if (type.contains("MED")) {
+            return new boolean[]{false, true, false, true};
+        }
+        if (type.contains("CRIME") || type.contains("SECURITY")) {
+            return new boolean[]{true, injured > 0, false, false};
+        }
+        return new boolean[]{true, injured > 0, false, injured > 2};
+    }
+
+    private void showAdminDispatchDialog(String reportRef, JSONObject rep, String dupRef) {
         final String[] agencyLabels = {
                 "Philippine National Police (PNP)",
                 "Philippine Red Cross – Emergency Medical",
@@ -244,10 +377,13 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
                 "Valencia Medical Center"
         };
         final String[] agencyCodes = {"PNP", "RED_CROSS", "BFP", "MEDICAL_EMS"};
-        final boolean[] checked = {true, false, false, false};
+        final boolean[] checked = suggestAgencies(rep);
+        String title = dupRef != null
+                ? "Dispatch #" + reportRef + " (⚠️ Near #" + dupRef + ")"
+                : "Smart Dispatch #" + reportRef + " (Recommended Pre-Selected)";
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Manage & Dispatch #" + reportRef)
+                .setTitle(title)
                 .setMultiChoiceItems(agencyLabels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("Dispatch Selected", (dialog, which) -> {
                     List<String> selected = new ArrayList<>();

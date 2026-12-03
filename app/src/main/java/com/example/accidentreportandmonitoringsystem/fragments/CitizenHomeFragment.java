@@ -21,12 +21,14 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.CitizenDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
+import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ReportAccidentActivity;
 import com.example.accidentreportandmonitoringsystem.maps.AccidentMapActivity;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.OfflineReportSyncManager;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
+import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import com.google.android.material.button.MaterialButton;
 import org.json.JSONArray;
@@ -232,6 +234,8 @@ public class CitizenHomeFragment extends Fragment {
         if (tvKpiVerified != null) tvKpiVerified.setText(String.valueOf(verified));
         if (tvKpiResolved != null) tvKpiResolved.setText(String.valueOf(resolved));
 
+        bindActiveTrackerBanner(reports);
+
         if (containerHomeRecentReports == null) return;
         containerHomeRecentReports.removeAllViews();
 
@@ -298,6 +302,82 @@ public class CitizenHomeFragment extends Fragment {
             if (tvTitle != null) tvTitle.setText("No Accident Reports Yet");
             if (tvSub != null) tvSub.setText("Tap Report Accident above to submit an incident with GPS and photo evidence.");
             containerHomeRecentReports.addView(emptyView);
+        }
+    }
+
+    private void bindActiveTrackerBanner(List<JSONObject> reports) {
+        View root = getView();
+        if (root == null || !isAdded()) return;
+        View cardTracker = root.findViewById(R.id.cardActiveReportTracker);
+        if (cardTracker == null) return;
+
+        JSONObject latestActive = null;
+        for (JSONObject r : reports) {
+            String st = r.optString("current_status", r.optString("status", "PENDING")).toUpperCase(Locale.ROOT);
+            if (!"RESOLVED".equals(st) && !"COMPLETED".equals(st) && !"ARCHIVED".equals(st)
+                    && !"REJECTED".equals(st) && !"CANCELLED".equals(st)) {
+                latestActive = r;
+                break;
+            }
+        }
+
+        if (latestActive == null) {
+            cardTracker.setVisibility(View.GONE);
+            return;
+        }
+
+        cardTracker.setVisibility(View.VISIBLE);
+        final String ref = latestActive.optString("incident_reference", latestActive.optString("report_id", "RPT"));
+        final String type = latestActive.optString("incident_type", "ROAD_ACCIDENT");
+        final String status = latestActive.optString("current_status", latestActive.optString("status", "PENDING"));
+        final String address = latestActive.optString("landmark_address", "Valencia City, Bukidnon");
+        final String desc = latestActive.optString("description", "");
+        final double lat = latestActive.optDouble("latitude", 7.9064);
+        final double lng = latestActive.optDouble("longitude", 125.0942);
+
+        TextView tvTitle = root.findViewById(R.id.tvActiveTrackerTitle);
+        TextView tvSub = root.findViewById(R.id.tvActiveTrackerSubtitle);
+        TextView tvStatus = root.findViewById(R.id.tvActiveTrackerStatus);
+        MaterialButton btnTrack = root.findViewById(R.id.btnHomeTrackResponderLive);
+        MaterialButton btnDetails = root.findViewById(R.id.btnHomeOpenActiveDetails);
+
+        if (tvTitle != null) tvTitle.setText(ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
+        if (tvSub != null) tvSub.setText(address);
+        ResponderAgencyConfig.styleStatusPill(tvStatus, status);
+
+        if (btnTrack != null) {
+            btnTrack.setOnClickListener(v -> {
+                double rLat = 7.9064;
+                double rLng = 125.0942;
+                JSONObject liveLoc = ValenciaGlobalIncidentStore.getResponderLocation(ref);
+                if (liveLoc != null) {
+                    rLat = liveLoc.optDouble("latitude", 7.9064);
+                    rLng = liveLoc.optDouble("longitude", 125.0942);
+                }
+                Intent mapIntent = new Intent(requireContext(), IncidentLocationActivity.class);
+                mapIntent.putExtra("is_dispatcher_map", true);
+                mapIntent.putExtra("is_citizen_tracking", true);
+                mapIntent.putExtra("incident_lat", lat);
+                mapIntent.putExtra("incident_lng", lng);
+                mapIntent.putExtra("station_lat", rLat);
+                mapIntent.putExtra("station_lng", rLng);
+                mapIntent.putExtra("incident_ref", ref);
+                mapIntent.putExtra("incident_type", type);
+                mapIntent.putExtra("address", address);
+                startActivity(mapIntent);
+            });
+        }
+
+        if (btnDetails != null) {
+            btnDetails.setOnClickListener(v -> {
+                Intent intent = new Intent(requireContext(), CitizenReportDetailsActivity.class);
+                intent.putExtra("incident_type", type);
+                intent.putExtra("incident_ref", ref);
+                intent.putExtra("status", status);
+                intent.putExtra("location", address);
+                intent.putExtra("description", desc);
+                startActivity(intent);
+            });
         }
     }
 }

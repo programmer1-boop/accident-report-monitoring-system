@@ -203,6 +203,7 @@ public class ResponderDashboardActivity extends AppCompatActivity {
         intent.putExtra("description", rep.optString("description", ""));
         intent.putExtra("created_at", rep.optString("created_at", "Just now"));
         intent.putExtra("reporter_name", rep.optString("reporter_name", "Valencia Citizen"));
+        intent.putExtra("reporter_phone", rep.optString("reporter_phone", ""));
         intent.putExtra("number_of_vehicles", ResponderAgencyConfig.extractVehiclesCount(rep));
         intent.putExtra("number_of_people", ResponderAgencyConfig.extractPeopleCount(rep));
         intent.putExtra("number_of_injured", ResponderAgencyConfig.extractInjuredCount(rep));
@@ -323,10 +324,10 @@ public class ResponderDashboardActivity extends AppCompatActivity {
                 JSONArray dispatches = response.optJSONArray("dispatches");
                 int count = dispatches != null ? dispatches.length() : 0;
                 if (lastKnownDispatchCount >= 0 && count > lastKnownDispatchCount) {
-                    ArmsNotificationHelper.showEmergencyNotification(
+                    ArmsNotificationHelper.triggerUrgentResponderAlarm(
                             ResponderDashboardActivity.this,
-                            getAgencyConfig().dashboardTitle + " Dispatch",
-                            "You have " + count + " active assigned incident(s)."
+                            "🚨 " + getAgencyConfig().dashboardTitle + " Urgent Dispatch",
+                            "New emergency incident assigned! You have " + count + " active case(s)."
                     );
                 }
                 lastKnownDispatchCount = count;
