@@ -49,10 +49,12 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
     private TextView tvCurrentStatus;
     private TextView stepDot1, stepDot2, stepDot3, stepDot4, stepDot5;
     private View stepLine1, stepLine2, stepLine3, stepLine4;
-    private MaterialButton btnAccept, btnEnRoute, btnOnScene, btnResolve;
+    private MaterialButton btnSmartNextStep, btnAccept, btnEnRoute, btnOnScene, btnResolve;
     private MaterialCheckBox cb1, cb2, cb3, cb4;
     private TextInputEditText etResponderNotes;
     private LinearLayout containerSavedNotes;
+    private androidx.activity.result.ActivityResultLauncher<Intent> resolutionPhotoLauncher;
+    private java.io.File resolutionPhotoFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,6 +77,8 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
         double lat = getIntent().getDoubleExtra("incident_lat", 7.9064);
         double lng = getIntent().getDoubleExtra("incident_lng", 125.0942);
+
+        setupResolutionPhotoCapture(lat, lng, address);
         int vehicles = getIntent().getIntExtra("number_of_vehicles", 1);
         int people = getIntent().getIntExtra("number_of_people", 1);
         int injured = getIntent().getIntExtra("number_of_injured", 0);
@@ -174,7 +178,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
             tvReferralBanner.setText("Hospital Referral: " + (referredFrom != null && !referredFrom.isEmpty() ? referredFrom : "Red Cross") + " → Valencia Medical Center");
         }
 
-        // Map Navigation Button
+        // Map Navigation & Call Reporter Buttons
         MaterialButton btnOpenMap = findViewById(R.id.btnOpenIncidentMap);
         if (btnOpenMap != null) {
             btnOpenMap.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.accentColor));
@@ -190,6 +194,20 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                 intent.putExtra("incident_type", type);
                 intent.putExtra("address", address);
                 startActivity(intent);
+            });
+        }
+
+        MaterialButton btnCallReporter = findViewById(R.id.btnCallCitizenReporter);
+        if (btnCallReporter != null) {
+            String rawPhone = getIntent().getStringExtra("reporter_phone");
+            if ((rawPhone == null || rawPhone.trim().isEmpty()) && stored != null) {
+                rawPhone = stored.optString("reporter_phone", "");
+            }
+            final String dialPhone = (rawPhone != null && !rawPhone.trim().isEmpty()) ? rawPhone.trim() : "09123456789";
+            btnCallReporter.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + dialPhone)));
+                } catch (Exception ignored) {}
             });
         }
 
@@ -361,11 +379,31 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (incidentRef != null) {
+            JSONObject refreshed = findStoredIncident(incidentRef);
+            if (refreshed != null) {
+                String latest = refreshed.optString("current_status", "");
+                if (!latest.isEmpty()) {
+                    currentStatus = latest.toUpperCase(Locale.ROOT);
+                    updateLifecycleVisuals();
+                }
+            }
+        }
+    }
+
     private void setupStatusProgressionButtons() {
+        btnSmartNextStep = findViewById(R.id.btnSmartNextStep);
         btnAccept = findViewById(R.id.btnStatusAccept);
         btnEnRoute = findViewById(R.id.btnStatusEnRoute);
         btnOnScene = findViewById(R.id.btnStatusOnScene);
         btnResolve = findViewById(R.id.btnStatusResolve);
+
+        if (btnSmartNextStep != null) {
+            btnSmartNextStep.setOnClickListener(v -> triggerNextSmartLifecycleStep());
+        }
 
         if (btnAccept != null) {
             btnAccept.setText(agencyConfig.step1Label);
@@ -381,20 +419,39 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
         if (btnResolve != null) {
             btnResolve.setText(agencyConfig.step4Label);
-            btnResolve.setOnClickListener(v -> {
-                String pendingNote = etResponderNotes != null && etResponderNotes.getText() != null
-                        ? etResponderNotes.getText().toString().trim() : "";
-                if (!pendingNote.isEmpty() && incidentRef != null) {
-                    sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(), pendingNote);
-                    etResponderNotes.setText("");
-                }
-                if (incidentRef != null) {
-                    sessionManager.markIncidentResolved(incidentRef);
-                }
-                applyStatus("COMPLETED", true);
-                finish();
-            });
+            btnResolve.setOnClickListener(v -> completeAndResolveCase());
         }
+    }
+
+    private void triggerNextSmartLifecycleStep() {
+        String s = ResponderAgencyConfig.normalizeStatus(currentStatus);
+        if ("RESOLVED".equals(s) || "COMPLETED".equals(s) || "REFERRED".equals(s)) {
+            Toast.makeText(this, "This case is already completed.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if ("ON_SCENE".equals(s)) {
+            completeAndResolveCase();
+        } else if ("RESPONDING".equals(s) || "EN_ROUTE".equals(s) || "IN_PROGRESS".equals(s)) {
+            applyStatus("ON_SCENE", true);
+        } else if ("ACCEPTED".equals(s)) {
+            applyStatus("RESPONDING", true);
+        } else {
+            applyStatus("ACCEPTED", true);
+        }
+    }
+
+    private void completeAndResolveCase() {
+        String pendingNote = etResponderNotes != null && etResponderNotes.getText() != null
+                ? etResponderNotes.getText().toString().trim() : "";
+        if (!pendingNote.isEmpty() && incidentRef != null) {
+            sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(), pendingNote);
+            etResponderNotes.setText("");
+        }
+        if (incidentRef != null) {
+            sessionManager.markIncidentResolved(incidentRef);
+        }
+        applyStatus("COMPLETED", true);
+        finish();
     }
 
     private void setupChecklistAndNotes() {
@@ -404,6 +461,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         etResponderNotes = findViewById(R.id.etResponderNotes);
         MaterialButton btnSaveNote = findViewById(R.id.btnSaveResponderNote);
         containerSavedNotes = findViewById(R.id.containerSavedNotes);
+        LinearLayout containerQuickChips = findViewById(R.id.containerQuickNoteChips);
 
         cb1 = findViewById(R.id.cbAgencyTask1);
         cb2 = findViewById(R.id.cbAgencyTask2);
@@ -414,6 +472,37 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         if (tvNotesTitle != null) tvNotesTitle.setText(agencyConfig.notesSectionTitle);
         if (tilFieldNotes != null) tilFieldNotes.setHint(agencyConfig.notesHint);
         if (btnSaveNote != null) btnSaveNote.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
+
+        if (containerQuickChips != null) {
+            containerQuickChips.removeAllViews();
+            String[] quickTemplates = resolveAgencyQuickNotes();
+            float density = getResources().getDisplayMetrics().density;
+            for (String tpl : quickTemplates) {
+                TextView chip = new TextView(this);
+                chip.setText("+ " + tpl);
+                chip.setTextSize(11f);
+                chip.setTextColor(agencyConfig.primaryColor);
+                chip.setPadding((int) (12 * density), (int) (6 * density), (int) (12 * density), (int) (6 * density));
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(999f);
+                bg.setColor(agencyConfig.softSurfaceColor);
+                bg.setStroke((int) density, agencyConfig.softBorderColor);
+                chip.setBackground(bg);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                lp.setMarginEnd((int) (6 * density));
+                chip.setLayoutParams(lp);
+                chip.setOnClickListener(v -> {
+                    sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(), tpl);
+                    renderSavedNotes();
+                    syncResponseOrNoteToBackend(null, tpl, null);
+                    Toast.makeText(this, "✓ Quick note logged: " + tpl, Toast.LENGTH_SHORT).show();
+                });
+                containerQuickChips.addView(chip);
+            }
+        }
 
         MaterialCheckBox[] boxes = new MaterialCheckBox[]{cb1, cb2, cb3, cb4};
         JSONObject savedChecks = sessionManager.getResponderChecklist(incidentRef, agencyConfig.agencyCode);
@@ -443,6 +532,38 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
 
         renderSavedNotes();
+    }
+
+    private String[] resolveAgencyQuickNotes() {
+        String code = agencyConfig != null && agencyConfig.agencyCode != null ? agencyConfig.agencyCode : "";
+        if ("PNP".equalsIgnoreCase(code)) {
+            return new String[]{
+                    "Perimeter & traffic secured",
+                    "Witness & driver details logged",
+                    "Roadway cleared for traffic",
+                    "Blotter report filed"
+            };
+        } else if ("BFP".equalsIgnoreCase(code)) {
+            return new String[]{
+                    "Fuel / fire hazard contained",
+                    "Vehicle extraction completed",
+                    "Debris cleared from highway",
+                    "Turned over to PNP traffic"
+            };
+        } else if (code.toUpperCase(Locale.ROOT).contains("MED")) {
+            return new String[]{
+                    "ER trauma bay prepared",
+                    "Patient admitted & triaged",
+                    "Vitals stabilized by ER team",
+                    "Treatment completed"
+            };
+        }
+        return new String[]{
+                "First aid & bleeding control done",
+                "Patient vitals stabilized",
+                "En route to Valencia Medical Center",
+                "Minor injury treated on scene"
+        };
     }
 
     private void persistChecklist() {
@@ -579,6 +700,30 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         for (int i = 0; i < lines.length; i++) {
             if (lines[i] != null) {
                 lines[i].setBackgroundColor((i + 1) < stage ? doneColor : idleBg);
+            }
+        }
+
+        if (btnSmartNextStep != null) {
+            if (stage == 1) {
+                btnSmartNextStep.setEnabled(true);
+                btnSmartNextStep.setText("⚡ Next Action: " + agencyConfig.step1Label);
+                btnSmartNextStep.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
+            } else if (stage == 2) {
+                btnSmartNextStep.setEnabled(true);
+                btnSmartNextStep.setText("⚡ Next Action: " + agencyConfig.step2Label);
+                btnSmartNextStep.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#1D4ED8")));
+            } else if (stage == 3) {
+                btnSmartNextStep.setEnabled(true);
+                btnSmartNextStep.setText("⚡ Next Action: " + agencyConfig.step3Label);
+                btnSmartNextStep.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#DC2626")));
+            } else if (stage == 4) {
+                btnSmartNextStep.setEnabled(true);
+                btnSmartNextStep.setText("✓ Final Step: " + agencyConfig.step4Label);
+                btnSmartNextStep.setBackgroundTintList(ColorStateList.valueOf(doneColor));
+            } else {
+                btnSmartNextStep.setEnabled(false);
+                btnSmartNextStep.setText("✓ Response Completed");
+                btnSmartNextStep.setBackgroundTintList(ColorStateList.valueOf(doneColor));
             }
         }
 
@@ -783,5 +928,110 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
             ValenciaGlobalIncidentStore.addNotification(notif);
             ArmsNotificationHelper.showEmergencyNotification(this, title, message);
         } catch (Exception ignored) {}
+    }
+
+    private void setupResolutionPhotoCapture(final double lat, final double lng, final String address) {
+        final MaterialButton btnAttachRes = findViewById(R.id.btnAttachResolutionPhoto);
+        final ImageView ivResPreview = findViewById(R.id.ivResponderResolutionPreview);
+
+        if (incidentRef != null && ivResPreview != null) {
+            String existingB64 = sessionManager.getResolutionPhoto(incidentRef);
+            if (!existingB64.isEmpty()) {
+                try {
+                    byte[] bytes = Base64.decode(existingB64, Base64.DEFAULT | Base64.NO_WRAP);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bmp != null) {
+                        ivResPreview.setImageBitmap(bmp);
+                        ivResPreview.setVisibility(View.VISIBLE);
+                        if (btnAttachRes != null) btnAttachRes.setText("✓ Retake Proof-of-Resolution Photo");
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        resolutionPhotoLauncher = registerForActivityResult(
+                new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        Bitmap bmp = null;
+                        if (resolutionPhotoFile != null && resolutionPhotoFile.exists()) {
+                            Bitmap full = BitmapFactory.decodeFile(resolutionPhotoFile.getAbsolutePath());
+                            if (full != null) {
+                                int maxDim = 1024;
+                                int w = full.getWidth();
+                                int h = full.getHeight();
+                                bmp = (w > maxDim || h > maxDim)
+                                        ? Bitmap.createScaledBitmap(full,
+                                                Math.round(w * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                Math.round(h * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                true)
+                                        : full;
+                            }
+                        }
+                        if (bmp == null && result.getData() != null && result.getData().getExtras() != null) {
+                            Object d = result.getData().getExtras().get("data");
+                            if (d instanceof Bitmap) bmp = (Bitmap) d;
+                        }
+                        if (bmp != null && incidentRef != null) {
+                            Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
+                                    .stampLiveEvidence(bmp, agencyConfig.agencyCode + " RESOLUTION PROOF", lat, lng, address);
+                            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                            stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+                            String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                            sessionManager.saveResolutionPhoto(incidentRef, b64);
+                            sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(),
+                                    "📸 Attached live watermarked Proof-of-Resolution scene photo.");
+                            renderSavedNotes();
+                            if (ivResPreview != null) {
+                                ivResPreview.setImageBitmap(stamped);
+                                ivResPreview.setVisibility(View.VISIBLE);
+                            }
+                            if (btnAttachRes != null) {
+                                btnAttachRes.setText("✓ Proof-of-Resolution Photo Attached");
+                            }
+                            Toast.makeText(this, "✓ Proof-of-Resolution photo stamped & saved!", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }
+        );
+
+        if (btnAttachRes != null) {
+            btnAttachRes.setOnClickListener(v -> {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    androidx.core.app.ActivityCompat.requestPermissions(this,
+                            new String[]{android.Manifest.permission.CAMERA}, 3011);
+                    return;
+                }
+                launchResolutionCamera();
+            });
+        }
+    }
+
+    private void launchResolutionCamera() {
+        try {
+            Intent camIntent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            java.io.File storageDir = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+            resolutionPhotoFile = java.io.File.createTempFile("ARMS_RESOLVED_", ".jpg", storageDir);
+            Uri photoUri = androidx.core.content.FileProvider.getUriForFile(
+                    this, getPackageName() + ".fileprovider", resolutionPhotoFile);
+            camIntent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, photoUri);
+            camIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            resolutionPhotoLauncher.launch(camIntent);
+        } catch (Exception e) {
+            try {
+                resolutionPhotoLauncher.launch(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE));
+            } catch (Exception ex) {
+                Toast.makeText(this, "Camera unavailable: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @androidx.annotation.NonNull String[] permissions, @androidx.annotation.NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 3011 && grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            launchResolutionCamera();
+        }
     }
 }

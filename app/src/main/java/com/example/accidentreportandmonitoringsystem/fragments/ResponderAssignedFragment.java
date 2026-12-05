@@ -252,6 +252,17 @@ public class ResponderAssignedFragment extends Fragment {
             filtered.add(rep);
         }
 
+        // Pin incidents assigned directly to the signed-in field responder at the very top
+        final String myName = sessionManager.getUserName();
+        filtered.sort((a, b) -> {
+            String mA = ResponderMemberAssignmentHelper.extractAssignedMemberName(a, sessionManager, agencyConfig.agencyCode);
+            String mB = ResponderMemberAssignmentHelper.extractAssignedMemberName(b, sessionManager, agencyConfig.agencyCode);
+            boolean aMine = !mA.isEmpty() && mA.equalsIgnoreCase(myName);
+            boolean bMine = !mB.isEmpty() && mB.equalsIgnoreCase(myName);
+            if (aMine == bMine) return 0;
+            return aMine ? -1 : 1;
+        });
+
         if (tvAssignedCountPill != null) {
             tvAssignedCountPill.setText(filtered.size() + (filtered.size() == 1 ? " case" : " cases"));
         }
@@ -429,6 +440,7 @@ public class ResponderAssignedFragment extends Fragment {
         intent.putExtra("description", rep.optString("description", ""));
         intent.putExtra("created_at", rep.optString("created_at", "Just now"));
         intent.putExtra("reporter_name", rep.optString("reporter_name", "Valencia Citizen"));
+        intent.putExtra("reporter_phone", rep.optString("reporter_phone", ""));
         intent.putExtra("number_of_vehicles", ResponderAgencyConfig.extractVehiclesCount(rep));
         intent.putExtra("number_of_people", ResponderAgencyConfig.extractPeopleCount(rep));
         intent.putExtra("number_of_injured", ResponderAgencyConfig.extractInjuredCount(rep));

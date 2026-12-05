@@ -71,10 +71,26 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Take a fresh photo or record a video of the emergency to guide responders instantly."
+                android:text="Take a live photo or video of the accident. Your exact GPS location is automatically detected."
                 android:textAlignment="center"
                 android:textColor="@color/arms_secondary_text"
                 android:textSize="13sp" />
+
+            <!-- Live Auto-Detected Accident Location Pill -->
+            <TextView
+                android:id="@+id/tvLiveCaptureLocationStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_status_pill"
+                android:backgroundTint="#EFF6FF"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp"
+                android:text="🛰️ Auto-detecting live accident location..."
+                android:textColor="#1E3A8A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <!-- Capture Photo Button -->
             <com.google.android.material.button.MaterialButton
@@ -82,8 +98,8 @@
                 style="@style/Widget.ARMS.Button.Emergency"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginTop="24dp"
-                android:text="📸 Capture Photo Evidence"
+                android:layout_marginTop="18dp"
+                android:text="📸 Capture Live Photo Evidence"
                 app:cornerRadius="12dp" />
 
             <!-- Record Video Button -->
@@ -93,11 +109,25 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="12dp"
-                android:text="🎥 Record Video Evidence"
+                android:text="🎥 Record Live Video Evidence"
                 android:textColor="@color/arms_navy"
                 android:textSize="14sp"
                 app:cornerRadius="12dp"
                 app:strokeColor="@color/arms_navy" />
+
+            <!-- Instant Report Without Media (Dark / Unsafe / Camera Unavailable) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSkipMediaReport"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#FEF2F2"
+                android:text="⚡ Skip Camera — Auto-Locate &amp; Report Now"
+                android:textColor="#B91C1C"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
 
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

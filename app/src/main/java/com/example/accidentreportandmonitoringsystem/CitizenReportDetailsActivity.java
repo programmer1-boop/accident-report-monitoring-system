@@ -6,21 +6,14 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
 
 public class CitizenReportDetailsActivity extends AppCompatActivity {
 
@@ -28,7 +21,6 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
     private ImageView ivStepAccept, ivStepEnRoute, ivStepOnScene, ivStepResolved;
     private TextView tvStepAccept, tvStepEnRoute, tvStepOnScene, tvStepResolved;
     private View lineAcceptToEnRoute, lineEnRouteToOnScene, lineOnSceneToResolved;
-    private String currentIncidentRef, currentIncidentType, currentStatusVal, currentIncidentLocation;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,21 +32,17 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
             ibBack.setOnClickListener(v -> finish());
         }
 
-        currentIncidentRef = getIntent().getStringExtra("incident_ref");
-        currentIncidentType = getIntent().getStringExtra("incident_type");
-        currentStatusVal = getIntent().getStringExtra("status");
-        currentIncidentLocation = getIntent().getStringExtra("location");
+        String reference = getIntent().getStringExtra("incident_ref");
+        String incidentType = getIntent().getStringExtra("incident_type");
+        String status = getIntent().getStringExtra("status");
+        String location = getIntent().getStringExtra("location");
+        String description = getIntent().getStringExtra("description");
 
-        if (currentIncidentType == null || currentIncidentType.isEmpty()) currentIncidentType = "EMERGENCY";
-        if (currentIncidentRef == null || currentIncidentRef.isEmpty()) currentIncidentRef = "ARMS-VAL";
-        if (currentStatusVal == null || currentStatusVal.isEmpty()) currentStatusVal = "DISPATCHED";
-        if (currentIncidentLocation == null || currentIncidentLocation.isEmpty()) currentIncidentLocation = "Valencia City";
+        if (incidentType == null || incidentType.isEmpty()) incidentType = "EMERGENCY";
+        if (reference == null || reference.isEmpty()) reference = "ARMS-VAL";
+        if (status == null || status.isEmpty()) status = "DISPATCHED";
+        if (location == null || location.isEmpty()) location = "Valencia City";
 
-<<<<<<< HEAD
-        bindTextDetails(currentIncidentRef, currentIncidentType, currentStatusVal, currentIncidentLocation);
-        loadEvidencePhotoAsync(currentIncidentRef);
-        setupDispatcherActions();
-=======
         // Bind text details immediately on main thread for instant zero-lag response
         bindTextDetails(reference, incidentType, status, location, description);
 
@@ -107,68 +95,77 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
 
         // Load photo evidence asynchronously on background thread
         loadEvidencePhotoAsync(reference);
->>>>>>> origin/main
+        setupCitizenActionsAndResolutionProof(reference, status);
     }
 
-    private void setupDispatcherActions() {
-        SessionManager sm = new SessionManager(this);
-        String role = sm.getUserRole();
-        if ("DISPATCHER".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role) || "SUPER_ADMIN".equalsIgnoreCase(role)) {
-            View cardActions = findViewById(R.id.cardDispatcherActions);
-            if (cardActions != null) {
-                cardActions.setVisibility(View.VISIBLE);
+    private void setupCitizenActionsAndResolutionProof(final String reference, final String status) {
+        final SessionManager sm = new SessionManager(this);
 
-                View btnVerify = findViewById(R.id.btnVerifyReport);
-                if (btnVerify != null) {
-                    btnVerify.setOnClickListener(v -> {
-                        Toast.makeText(this, "✅ Report successfully verified by dispatcher!", Toast.LENGTH_SHORT).show();
-                        currentStatusVal = "VERIFIED";
-                        updateSequentialTimeline(currentStatusVal);
-                        bindTimelineTimes(currentStatusVal, System.currentTimeMillis() - 10 * 60 * 1000L);
-                        ValenciaGlobalIncidentStore.updateStatus(currentIncidentRef, "VERIFIED");
-                    });
-                }
+        com.google.android.material.button.MaterialButton btnFirstAid = findViewById(R.id.btnCitizenWaitingFirstAid);
+        if (btnFirstAid != null) {
+            btnFirstAid.setOnClickListener(v ->
+                    startActivity(new android.content.Intent(this, HelpSupportActivity.class)));
+        }
 
-                View btnAssign = findViewById(R.id.btnAssignTeam);
-                if (btnAssign != null) {
-                    btnAssign.setOnClickListener(v -> {
-                        String[] teams = {"🏢 CDRRMO (Disaster Response)", "🔥 BFP (Fire Protection)", "🛡️ PNP (Police Station)", "🏥 HEMS (Medical Health Office)"};
-                        new AlertDialog.Builder(this)
-                            .setTitle("Assign Responder Team")
-                            .setItems(teams, (dialog, which) -> {
-                                String teamName = teams[which];
-                                Toast.makeText(this, "🚨 Dispatched to " + teamName, Toast.LENGTH_LONG).show();
-                                currentStatusVal = "ASSIGNED (" + teamName.split(" ")[1] + ")";
-                                updateSequentialTimeline(currentStatusVal);
-                                bindTimelineTimes(currentStatusVal, System.currentTimeMillis() - 10 * 60 * 1000L);
-                                ValenciaGlobalIncidentStore.updateStatus(currentIncidentRef, "ASSIGNED");
-                            })
-                            .setNegativeButton("Cancel", null)
-                            .show();
-                    });
-                }
+        com.google.android.material.button.MaterialButton btnSceneUpdate = findViewById(R.id.btnCitizenSendSceneUpdate);
+        if (btnSceneUpdate != null) {
+            btnSceneUpdate.setOnClickListener(v -> {
+                android.widget.EditText input = new android.widget.EditText(this);
+                input.setHint("e.g. Northbound lane blocked, 1 more injured passenger");
+                int pad = (int) (20 * getResources().getDisplayMetrics().density);
+                android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+                wrap.setPadding(pad, pad / 2, pad, 0);
+                wrap.addView(input);
 
-                View btnReject = findViewById(R.id.btnRejectReport);
-                if (btnReject != null) {
-                    btnReject.setOnClickListener(v -> {
-                        new AlertDialog.Builder(this)
-                            .setTitle("Reject Report")
-                            .setMessage("Are you sure you want to reject this emergency incident report?")
-                            .setPositiveButton("Reject", (dialog, which) -> {
-                                Toast.makeText(this, "❌ Report rejected.", Toast.LENGTH_SHORT).show();
-                                currentStatusVal = "REJECTED";
-                                updateSequentialTimeline(currentStatusVal);
-                                ValenciaGlobalIncidentStore.updateStatus(currentIncidentRef, "REJECTED");
-                            })
-                            .setNegativeButton("Cancel", null)
-                            .show();
-                    });
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Send Live Scene Update")
+                        .setMessage("Responders and dispatchers will immediately see this update on #" + reference + ".")
+                        .setView(wrap)
+                        .setPositiveButton("Send Update", (d, w) -> {
+                            String msg = input.getText() != null ? input.getText().toString().trim() : "";
+                            if (msg.isEmpty()) return;
+                            sm.appendResponderNote(reference, "CITIZEN UPDATE", sm.getUserName(), msg);
+                            android.widget.Toast.makeText(this, "✅ Scene update sent to responders!", android.widget.Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+            });
+        }
+
+        com.google.android.material.button.MaterialButton btnCancel = findViewById(R.id.btnCancelMistakenReport);
+        if (btnCancel != null) {
+            String upper = status != null ? status.trim().toUpperCase() : "PENDING";
+            boolean canCancel = "PENDING".equals(upper) || "SUBMITTED".equals(upper) || "UNDER_REVIEW".equals(upper);
+            btnCancel.setVisibility(canCancel ? View.VISIBLE : View.GONE);
+            btnCancel.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Cancel Mistaken Report?")
+                    .setMessage("Are you sure #" + reference + " was sent by mistake? This will mark the report as CANCELLED.")
+                    .setPositiveButton("Yes, Cancel Report", (d, w) -> {
+                        sm.updateLocalReportStatus(reference, "CANCELLED");
+                        ValenciaGlobalIncidentStore.updateStatus(reference, "CANCELLED");
+                        android.widget.Toast.makeText(this, "Report #" + reference + " cancelled.", android.widget.Toast.LENGTH_SHORT).show();
+                        finish();
+                    })
+                    .setNegativeButton("Keep Active", null)
+                    .show());
+        }
+
+        final View cardResProof = findViewById(R.id.cardResolutionProof);
+        final ImageView ivResProof = findViewById(R.id.ivResolutionProofPhoto);
+        String resPhotoB64 = sm.getResolutionPhoto(reference);
+        if (cardResProof != null && ivResProof != null && !resPhotoB64.isEmpty()) {
+            try {
+                byte[] bytes = Base64.decode(resPhotoB64, Base64.DEFAULT | Base64.NO_WRAP);
+                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp != null) {
+                    ivResProof.setImageBitmap(bmp);
+                    cardResProof.setVisibility(View.VISIBLE);
                 }
-            }
+            } catch (Exception ignored) {}
         }
     }
 
-    private void bindTextDetails(String reference, String incidentType, String status, String location) {
+    private void bindTextDetails(String reference, String incidentType, String status, String location, String description) {
         TextView tvDetailTitle = findViewById(R.id.tvDetailTitle);
         TextView tvDetailTimestamp = findViewById(R.id.tvDetailTimestamp);
         tvDetailStatus = findViewById(R.id.tvDetailStatus);
@@ -211,75 +208,26 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
         }
 
         updateSequentialTimeline(status);
-        bindTimelineTimes(status, System.currentTimeMillis() - 15 * 60 * 1000L);
-    }
-
-    private void bindTimelineTimes(String status, long baseTimestamp) {
-        TextView tvTimeSubmit = findViewById(R.id.tvTimeSubmit);
-        TextView tvTimeAccept = findViewById(R.id.tvTimeAccept);
-        TextView tvTimeEnRoute = findViewById(R.id.tvTimeEnRoute);
-        TextView tvTimeOnScene = findViewById(R.id.tvTimeOnScene);
-        TextView tvTimeResolved = findViewById(R.id.tvTimeResolved);
-
-        SimpleDateFormat timeFormat = new SimpleDateFormat("hh:mm a", Locale.getDefault());
-
-        long t1 = baseTimestamp > 0 ? baseTimestamp : System.currentTimeMillis();
-        String submitTimeStr = timeFormat.format(new Date(t1));
-        String clickTimeStr = timeFormat.format(new Date(System.currentTimeMillis()));
-
-        if (tvTimeSubmit != null) tvTimeSubmit.setText(submitTimeStr);
-
-        if (tvTimeAccept != null) tvTimeAccept.setText("");
-        if (tvTimeEnRoute != null) tvTimeEnRoute.setText("");
-        if (tvTimeOnScene != null) tvTimeOnScene.setText("");
-        if (tvTimeResolved != null) tvTimeResolved.setText("");
-
-        String upper = status != null ? status.toUpperCase() : "";
-
-        if (upper.contains("ASSIGNED") || upper.contains("ACCEPTED") || upper.contains("VERIFIED") || upper.contains("DISPATCHED")) {
-            if (tvTimeAccept != null) tvTimeAccept.setText(clickTimeStr);
-        }
-        if (upper.contains("EN ROUTE")) {
-            if (tvTimeAccept != null) tvTimeAccept.setText(clickTimeStr);
-            if (tvTimeEnRoute != null) tvTimeEnRoute.setText(clickTimeStr);
-        }
-        if (upper.contains("ON SCENE")) {
-            if (tvTimeAccept != null) tvTimeAccept.setText(clickTimeStr);
-            if (tvTimeEnRoute != null) tvTimeEnRoute.setText(clickTimeStr);
-            if (tvTimeOnScene != null) tvTimeOnScene.setText(clickTimeStr);
-        }
-        if (upper.contains("RESOLVED") || upper.contains("CLOSED")) {
-            if (tvTimeAccept != null) tvTimeAccept.setText(clickTimeStr);
-            if (tvTimeEnRoute != null) tvTimeEnRoute.setText(clickTimeStr);
-            if (tvTimeOnScene != null) tvTimeOnScene.setText(clickTimeStr);
-            if (tvTimeResolved != null) tvTimeResolved.setText(clickTimeStr);
-        }
     }
 
     private void loadEvidencePhotoAsync(String reference) {
         final ImageView ivEvidencePhoto = findViewById(R.id.ivEvidencePhoto);
         final View cardEvidenceCard = findViewById(R.id.cardEvidenceCard);
-        final TextView tvDetailTimestamp = findViewById(R.id.tvDetailTimestamp);
 
-        if (reference == null || reference.trim().isEmpty()) {
-            if (cardEvidenceCard != null) cardEvidenceCard.setVisibility(View.GONE);
-            return;
-        }
+        if (ivEvidencePhoto != null) ivEvidencePhoto.setVisibility(View.GONE);
+        if (cardEvidenceCard != null) cardEvidenceCard.setVisibility(View.GONE);
+
+        if (reference == null || reference.trim().isEmpty()) return;
 
         new Thread(() -> {
             try {
                 String photoBase64 = "";
-                String createdAt = "";
-                long timestamp = 0;
-
                 SessionManager sm = new SessionManager(this);
                 JSONArray reports = sm.getLocalReports();
                 for (int i = 0; i < reports.length(); i++) {
                     JSONObject rep = reports.getJSONObject(i);
                     if (rep.optString("incident_reference", "").equals(reference)) {
                         photoBase64 = rep.optString("photo_base64", "");
-                        createdAt = rep.optString("created_at", "");
-                        timestamp = rep.optLong("timestamp_millis", 0);
                         break;
                     }
                 }
@@ -290,84 +238,28 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
                         JSONObject rep = globalReports.getJSONObject(i);
                         if (rep.optString("incident_reference", "").equals(reference)) {
                             photoBase64 = rep.optString("photo_base64", "");
-                            createdAt = rep.optString("created_at", "");
-                            timestamp = rep.optLong("timestamp_millis", 0);
                             break;
                         }
                     }
                 }
 
-                final String finalPhoto = photoBase64;
-                final long finalTimestamp = timestamp;
-                final String finalTime;
-                if (!createdAt.isEmpty()) {
-                    finalTime = createdAt;
-                } else if (timestamp > 0) {
-                    finalTime = new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date(timestamp));
-                } else {
-                    finalTime = new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date());
+                if (!photoBase64.isEmpty()) {
+                    byte[] decodedBytes = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
+                    if (bitmap != null) {
+                        runOnUiThread(() -> {
+                            if (ivEvidencePhoto != null) {
+                                ivEvidencePhoto.setImageBitmap(bitmap);
+                                ivEvidencePhoto.setVisibility(View.VISIBLE);
+                            }
+                            if (cardEvidenceCard != null) {
+                                cardEvidenceCard.setVisibility(View.VISIBLE);
+                            }
+                        });
+                    }
                 }
-
-                runOnUiThread(() -> {
-                    if (tvDetailTimestamp != null) {
-                        tvDetailTimestamp.setText("Ref: #" + reference + " • " + finalTime);
-                    }
-                    if (finalTimestamp > 0) {
-                        bindTimelineTimes(currentStatusVal, finalTimestamp);
-                    }
-
-                    if (finalPhoto != null && !finalPhoto.trim().isEmpty()) {
-                        new Thread(() -> {
-                            try {
-                                byte[] decodedBytes = Base64.decode(finalPhoto, Base64.DEFAULT | Base64.NO_WRAP);
-                                Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
-                                if (bitmap != null) {
-                                    int bmpWidth = bitmap.getWidth();
-                                    int bmpHeight = bitmap.getHeight();
-
-                                    runOnUiThread(() -> {
-                                        if (ivEvidencePhoto != null) {
-                                            int screenWidth = getResources().getDisplayMetrics().widthPixels - dpToPx(40);
-                                            int calculatedHeight = (int) (screenWidth * ((float) bmpHeight / bmpWidth));
-
-                                            int minH = dpToPx(180);
-                                            int maxH = dpToPx(600);
-                                            if (calculatedHeight < minH) calculatedHeight = minH;
-                                            if (calculatedHeight > maxH) calculatedHeight = maxH;
-
-                                            Bitmap smoothBmp = Bitmap.createScaledBitmap(bitmap, screenWidth, calculatedHeight, true);
-                                            android.graphics.drawable.BitmapDrawable smoothDrawable = new android.graphics.drawable.BitmapDrawable(getResources(), smoothBmp);
-                                            smoothDrawable.setFilterBitmap(true);
-
-                                            ivEvidencePhoto.setImageDrawable(smoothDrawable);
-
-                                            ViewGroup.LayoutParams lp = ivEvidencePhoto.getLayoutParams();
-                                            lp.height = calculatedHeight;
-                                            ivEvidencePhoto.setLayoutParams(lp);
-
-                                            if (cardEvidenceCard != null) {
-                                                ViewGroup.LayoutParams cardLp = cardEvidenceCard.getLayoutParams();
-                                                cardLp.height = calculatedHeight;
-                                                cardEvidenceCard.setLayoutParams(cardLp);
-                                                cardEvidenceCard.setVisibility(View.VISIBLE);
-                                            }
-
-                                            ivEvidencePhoto.setVisibility(View.VISIBLE);
-                                        }
-                                    });
-                                }
-                            } catch (Exception ignored) {}
-                        }).start();
-                    } else {
-                        if (cardEvidenceCard != null) cardEvidenceCard.setVisibility(View.GONE);
-                    }
-                });
             } catch (Exception ignored) {}
         }).start();
-    }
-
-    private int dpToPx(int dp) {
-        return (int) (dp * getResources().getDisplayMetrics().density);
     }
 
     private void updateSequentialTimeline(String status) {
@@ -381,7 +273,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
         int red = Color.parseColor("#DC2626");
         int gray = Color.parseColor("#64748B");
 
-        if (upper.contains("RESOLVED") || upper.contains("CLOSED")) {
+        if (upper.contains("RESOLVED")) {
             if (tvDetailStatus != null) {
                 tvDetailStatus.setBackgroundColor(Color.parseColor("#E8F5E9"));
                 tvDetailStatus.setTextColor(green);
@@ -409,7 +301,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
             deactivateStep(ivStepOnScene, tvStepOnScene, gray);
             deactivateStep(ivStepResolved, tvStepResolved, gray);
             if (lineOnSceneToResolved != null) lineOnSceneToResolved.setBackgroundColor(Color.parseColor("#E2E8F0"));
-        } else if (upper.contains("ACCEPTED") || upper.contains("DISPATCHED") || upper.contains("VERIFIED") || upper.contains("ASSIGNED")) {
+        } else if (upper.contains("ACCEPTED") || upper.contains("DISPATCHED")) {
             if (tvDetailStatus != null) {
                 tvDetailStatus.setBackgroundColor(Color.parseColor("#E3F2FD"));
                 tvDetailStatus.setTextColor(blue);

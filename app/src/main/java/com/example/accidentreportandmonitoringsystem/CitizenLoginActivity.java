@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.AuthRepository;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsFirebaseMessagingService;
@@ -12,6 +13,7 @@ import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalUserStore;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -22,18 +24,14 @@ import java.util.Locale;
  */
 public class CitizenLoginActivity extends AppCompatActivity {
 
-    private SessionManager sessionManager;
     private TextInputEditText etUsername, etPassword;
     private MaterialButton btnLoginSubmit;
-<<<<<<< HEAD
-    private TextView tvRegisterLink, tvForgotPassword;
-=======
     private SessionManager sessionManager;
->>>>>>> origin/main
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().getDecorView().setBackgroundColor(android.graphics.Color.parseColor("#F5F7FA"));
         setContentView(R.layout.activity_citizen_login);
 
         sessionManager = new SessionManager(this);
@@ -50,10 +48,13 @@ public class CitizenLoginActivity extends AppCompatActivity {
         MaterialButton btnChooseCitizen = findViewById(R.id.btnChooseCitizenPortal);
         MaterialButton btnChooseResponder = findViewById(R.id.btnChooseResponderPortal);
 
+        String prefill = getIntent().getStringExtra("prefill_identifier");
+        if (prefill != null && !prefill.isEmpty() && etUsername != null) {
+            etUsername.setText(prefill);
+            if (etPassword != null) etPassword.requestFocus();
+        }
+
         if (btnLoginSubmit != null) {
-<<<<<<< HEAD
-            btnLoginSubmit.setOnClickListener(v -> attemptLogin());
-=======
             btnLoginSubmit.setOnClickListener(v -> performCitizenLogin());
         }
 
@@ -63,7 +64,6 @@ public class CitizenLoginActivity extends AppCompatActivity {
                 if (etPassword != null) etPassword.setText("password123");
                 performCitizenLogin();
             });
->>>>>>> origin/main
         }
 
         if (tvRegisterLink != null) {
@@ -71,10 +71,6 @@ public class CitizenLoginActivity extends AppCompatActivity {
         }
 
         if (tvForgotPassword != null) {
-<<<<<<< HEAD
-            tvForgotPassword.setOnClickListener(v -> {
-                Toast.makeText(this, "Please contact ARMS system administrator to reset your password.", Toast.LENGTH_LONG).show();
-=======
             tvForgotPassword.setOnClickListener(v -> startActivity(new Intent(this, ForgotPasswordActivity.class)));
         }
 
@@ -88,124 +84,10 @@ public class CitizenLoginActivity extends AppCompatActivity {
             btnChooseResponder.setOnClickListener(v -> {
                 startActivity(new Intent(this, ResponderLoginActivity.class));
                 finish();
->>>>>>> origin/main
             });
         }
     }
 
-<<<<<<< HEAD
-    private void attemptLogin() {
-        if (etUsername == null || etPassword == null) return;
-        String username = etUsername.getText() != null ? etUsername.getText().toString().trim() : "";
-        String password = etPassword.getText() != null ? etPassword.getText().toString().trim() : "";
-
-        if (username.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "Please enter both username and password", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        String lower = username.toLowerCase();
-        boolean found = false;
-        String role = "CITIZEN";
-        String name = "ARMS User";
-        String agencyType = "General";
-
-        org.json.JSONArray registeredUsers = sessionManager.getRegisteredUsers();
-        for (int i = 0; i < registeredUsers.length(); i++) {
-            JSONObject u = registeredUsers.optJSONObject(i);
-            if (u != null) {
-                String uEmail = u.optString("email", "").toLowerCase();
-                String uName = u.optString("name", "ARMS User");
-                String uRole = u.optString("role", "CITIZEN");
-                String uAgency = u.optString("agency", "General");
-                if (uEmail.contains(lower) || uName.toLowerCase().contains(lower)) {
-                    found = true;
-                    role = uRole;
-                    name = uName;
-                    agencyType = uAgency;
-                    break;
-                }
-            }
-        }
-
-        org.json.JSONArray memoryUsers = ValenciaGlobalUserStore.getUsers();
-        if (!found && memoryUsers != null) {
-            for (int i = 0; i < memoryUsers.length(); i++) {
-                JSONObject u = memoryUsers.optJSONObject(i);
-                if (u != null) {
-                    String uEmail = u.optString("email", "").toLowerCase();
-                    String uName = u.optString("name", "ARMS User");
-                    String uRole = u.optString("role", "CITIZEN");
-                    String uAgency = u.optString("agency", "General");
-                    if (uEmail.contains(lower) || uName.toLowerCase().contains(lower)) {
-                        found = true;
-                        role = uRole;
-                        name = uName;
-                        agencyType = uAgency;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (lower.contains("admin")) {
-            role = "ADMIN";
-            name = "System Administrator";
-        } else if (lower.contains("dispatch") || lower.contains("disp")) {
-            role = "DISPATCHER";
-            name = "Emergency Dispatcher";
-        } else if (lower.contains("responder")) {
-            role = "RESPONDER";
-            name = "Emergency Responder";
-        } else if (!found) {
-            role = "CITIZEN";
-            name = username.contains("@") ? username.split("@")[0] : username;
-            name = name.substring(0, 1).toUpperCase() + name.substring(1);
-        }
-
-        try {
-            sessionManager.saveAuthToken("arms_token_" + System.currentTimeMillis());
-            sessionManager.saveUserRole(role);
-            sessionManager.saveUserName(name);
-            sessionManager.saveUserEmail(username.contains("@") ? username : username + "@arms.gov.ph");
-            sessionManager.saveUserAgency(agencyType);
-
-            JSONObject loginUser = new JSONObject();
-            loginUser.put("name", name);
-            loginUser.put("username", username);
-            loginUser.put("email", username.contains("@") ? username : username + "@arms.gov.ph");
-            loginUser.put("role", role);
-            loginUser.put("status", "Active");
-            loginUser.put("type", "CITIZEN".equalsIgnoreCase(role) ? "CITIZEN" : "STAFF");
-            sessionManager.saveRegisteredUser(loginUser);
-
-            Toast.makeText(CitizenLoginActivity.this, "⚡ Instant Sign In Successful!", Toast.LENGTH_SHORT).show();
-
-            Intent intent;
-            if ("ADMIN".equalsIgnoreCase(role) || lower.contains("admin")) {
-                intent = new Intent(CitizenLoginActivity.this, AdminDashboardActivity.class);
-            } else if ("DISPATCHER".equalsIgnoreCase(role) || lower.contains("dispatch") || lower.contains("disp")) {
-                intent = new Intent(CitizenLoginActivity.this, DispatcherDashboardActivity.class);
-            } else {
-                intent = new Intent(CitizenLoginActivity.this, CitizenDashboardActivity.class);
-            }
-
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
-
-            JSONObject payload = new JSONObject();
-            payload.put("username", username);
-            payload.put("password", password);
-            ApiClient.post("/auth/login", payload, null, new ApiClient.ApiCallback() {
-                @Override
-                public void onSuccess(JSONObject response) {}
-                @Override
-                public void onError(int statusCode, String errorMessage) {}
-            });
-        } catch (Exception e) {
-            Toast.makeText(this, "Login error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-=======
     private boolean isStaffUsername(String input) {
         String lower = input.toLowerCase(Locale.ROOT);
         String prefix = lower.contains("@") ? lower.substring(0, lower.indexOf("@")) : lower;
@@ -229,11 +111,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
         }
 
         if (isStaffUsername(rawInput)) {
-            Toast.makeText(
-                    this,
-                    "Responder and Admin accounts must sign in through the Emergency Responder Portal.",
-                    Toast.LENGTH_LONG
-            ).show();
+            promptSwitchToResponderPortal(rawInput);
             return;
         }
 
@@ -259,11 +137,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
                             String role = userObj != null ? userObj.optString("role", "CITIZEN") : "CITIZEN";
 
                             if (!"CITIZEN".equalsIgnoreCase(role)) {
-                                Toast.makeText(
-                                        CitizenLoginActivity.this,
-                                        "Responder/Admin accounts must use the Emergency Responder Portal.",
-                                        Toast.LENGTH_LONG
-                                ).show();
+                                promptSwitchToResponderPortal(rawInput);
                                 return;
                             }
 
@@ -295,8 +169,21 @@ public class CitizenLoginActivity extends AppCompatActivity {
         if (btnLoginSubmit != null) {
             btnLoginSubmit.setEnabled(true);
             btnLoginSubmit.setText("Sign In as Citizen");
->>>>>>> origin/main
         }
+    }
+
+    private void promptSwitchToResponderPortal(String identifier) {
+        new AlertDialog.Builder(this)
+                .setTitle("Responder / Admin Account Detected")
+                .setMessage("This account belongs to an Emergency Responder or Super Admin. Switch to the Responder Portal with your ID pre-filled?")
+                .setPositiveButton("Open Responder Portal", (d, w) -> {
+                    Intent intent = new Intent(this, ResponderLoginActivity.class);
+                    intent.putExtra("prefill_identifier", identifier);
+                    startActivity(intent);
+                    finish();
+                })
+                .setNegativeButton("Stay Here", null)
+                .show();
     }
 
     private void completeCitizenSession(String token, String email, String fullName, String phone, String address) {

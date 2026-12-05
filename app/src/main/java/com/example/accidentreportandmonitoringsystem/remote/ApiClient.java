@@ -25,12 +25,7 @@ import okhttp3.ResponseBody;
  */
 public class ApiClient {
 
-<<<<<<< HEAD
-    // Use 10.0.2.2 for Android Emulator to connect to PC backend server instantly!
-    // (If testing on a physical phone, replace 10.0.2.2 with your PC's local Wi-Fi IPv4 address e.g. 192.168.1.50).
-=======
     // 10.0.2.2 connects Android Emulator to host PC Node.js server on port 5000
->>>>>>> origin/main
     public static final String BASE_URL = "http://10.0.2.2:5000/api";
     public static final String SERVER_ORIGIN = "http://10.0.2.2:5000";
 
@@ -53,18 +48,9 @@ public class ApiClient {
         executor.execute(() -> executeJsonRequest("POST", endpoint, jsonBody, authToken, callback));
     }
 
-<<<<<<< HEAD
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod(method);
-            conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-            conn.setRequestProperty("Accept", "application/json");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(10000);
-=======
     public static void patch(String endpoint, JSONObject jsonBody, String authToken, ApiCallback callback) {
         executor.execute(() -> executeJsonRequest("PATCH", endpoint, jsonBody, authToken, callback));
     }
->>>>>>> origin/main
 
     /**
      * Uploads an accident report with photo bytes or File via `multipart/form-data` (Multer).

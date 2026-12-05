@@ -10,19 +10,15 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
-import android.widget.ImageButton;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-<<<<<<< HEAD
-import com.google.android.material.button.MaterialButton;
-=======
 import androidx.core.content.FileProvider;
->>>>>>> origin/main
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -36,27 +32,13 @@ public class CameraCaptureActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_camera_capture);
-
-        ImageButton ibBack = findViewById(R.id.ibBack);
-        MaterialButton btnCapturePhotoEvidence = findViewById(R.id.btnCapturePhotoEvidence);
-
-        if (ibBack != null) {
-            ibBack.setOnClickListener(v -> finish());
-        }
+        getWindow().getDecorView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
 
         cameraLauncher = registerForActivityResult(
-<<<<<<< HEAD
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    Toast.makeText(this, "📸 Photo captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
-=======
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == RESULT_OK) {
                         Toast.makeText(this, "📸 Media captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
->>>>>>> origin/main
 
                         String photoBase64 = "";
                         try {
@@ -82,31 +64,88 @@ public class CameraCaptureActivity extends AppCompatActivity {
                                 }
                             }
                             if (bmp != null) {
+                                double sLat = 7.9064;
+                                double sLng = 125.0942;
+                                try {
+                                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                                            == PackageManager.PERMISSION_GRANTED) {
+                                        android.location.LocationManager lm =
+                                                (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                                        if (lm != null) {
+                                            android.location.Location g = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
+                                            android.location.Location n = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
+                                            android.location.Location best = g != null ? g : n;
+                                            if (best != null && best.getLatitude() >= 4.5 && best.getLatitude() <= 21.5) {
+                                                sLat = best.getLatitude();
+                                                sLng = best.getLongitude();
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ignored) {}
+                                Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
+                                        .stampLiveEvidence(bmp, "ARMS LIVE CAPTURE", sLat, sLng, "Valencia City, Bukidnon");
                                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                bmp.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+                                stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
                                 photoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
                             }
                         } catch (Exception ignored) {}
 
                         Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
                         intent.putExtra("photo_base64", photoBase64);
+                        attachLastKnownGps(intent);
                         startActivity(intent);
                         finish();
                     } else {
-                        Toast.makeText(this, "Capture cancelled.", Toast.LENGTH_SHORT).show();
-                        finish();
+                        promptContinueWithoutPhoto();
                     }
                 }
         );
 
-        if (btnCapturePhotoEvidence != null) {
-            btnCapturePhotoEvidence.setOnClickListener(v -> checkAndLaunchCamera());
-        }
-
-        checkAndLaunchCamera();
+        checkAndLaunchNativeCamera();
     }
 
-    private void checkAndLaunchCamera() {
+    private void promptContinueWithoutPhoto() {
+        new AlertDialog.Builder(this)
+                .setTitle("Report Without Photo?")
+                .setMessage("No photo was captured. Do you still want to auto-locate and send an emergency GPS report right away?")
+                .setPositiveButton("Auto-Locate & Send Now", (d, w) -> {
+                    Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
+                    intent.putExtra("photo_base64", "");
+                    attachLastKnownGps(intent);
+                    startActivity(intent);
+                    finish();
+                })
+                .setNegativeButton("Cancel", (d, w) -> finish())
+                .setOnCancelListener(d -> finish())
+                .show();
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private void attachLastKnownGps(Intent intent) {
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                    == PackageManager.PERMISSION_GRANTED) {
+                android.location.LocationManager lm =
+                        (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                if (lm != null) {
+                    android.location.Location gps = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
+                    android.location.Location net = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
+                    android.location.Location best = gps != null ? gps : net;
+                    if (best != null) {
+                        double lat = best.getLatitude();
+                        double lng = best.getLongitude();
+                        if (lat >= 4.5 && lat <= 21.5 && lng >= 116.0 && lng <= 127.0) {
+                            intent.putExtra("captured_lat", lat);
+                            intent.putExtra("captured_lng", lng);
+                            intent.putExtra("captured_accuracy", best.hasAccuracy() ? best.getAccuracy() : 5.0f);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void checkAndLaunchNativeCamera() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             launchNativeCameraApp();
         } else {
@@ -140,12 +179,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 launchNativeCameraApp();
             } else {
-<<<<<<< HEAD
-                Toast.makeText(this, "Camera permission is required.", Toast.LENGTH_SHORT).show();
-=======
-                Toast.makeText(this, "Camera permission is required to capture evidence.", Toast.LENGTH_LONG).show();
->>>>>>> origin/main
-                finish();
+                promptContinueWithoutPhoto();
             }
         }
     }

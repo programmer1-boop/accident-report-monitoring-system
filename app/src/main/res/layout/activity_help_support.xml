@@ -90,11 +90,101 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="1. Open Report Accident from your Citizen Dashboard.\n2. Attach a clear photo of the accident scene.\n3. Confirm live GPS coordinates, barangay, and casualty counts.\n4. Submit your report to alert PNP, Red Cross, Fire Station, and Valencia Medical Center."
+                    android:text="1. Open Report Accident from your Citizen Dashboard.\n2. Capture a live photo of the accident scene (auto-watermarked with GPS).\n3. Confirm auto-detected barangay, street, and casualty counts.\n4. Submit your report to alert PNP, Red Cross, Fire Station, and Valencia Medical Center."
                     android:textColor="@color/arms_secondary_text"
                     android:textSize="13sp"
                     android:lineSpacingExtra="4dp" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCallCommandCenter"
+                    style="@style/Widget.ARMS.Button.Emergency"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="16dp"
+                    android:text="📞 Call Valencia Emergency Hotline"
+                    app:cornerRadius="12dp" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Offline Emergency First-Aid & Safety Guide Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:cardBackgroundColor="@color/arms_card_bg"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🩹 Offline First-Aid &amp; Crash Safety Guide"
+                    android:textColor="@color/arms_navy"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Tap any topic below for instant safety steps while waiting for responders:"
+                    android:textColor="@color/arms_secondary_text"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideSpineSafety"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="12dp"
+                    android:gravity="start|center_vertical"
+                    android:text="🦴 Neck, Head &amp; Spine Injury (DO NOT MOVE)"
+                    android:textColor="@color/arms_navy"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideBleeding"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="start|center_vertical"
+                    android:text="🩸 Severe Bleeding &amp; Wound Pressure"
+                    android:textColor="#B91C1C"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideFireHazard"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="start|center_vertical"
+                    android:text="🔥 Vehicle Smoke, Fuel Spill &amp; Fire Safety"
+                    android:textColor="#C2410C"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideCpr"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="start|center_vertical"
+                    android:text="💓 Unconscious Victim &amp; Hands-Only CPR"
+                    android:textColor="#15803D"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

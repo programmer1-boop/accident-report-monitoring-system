@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.AuthRepository;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsFirebaseMessagingService;
@@ -41,6 +42,12 @@ public class ResponderLoginActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.etResponderEmail);
         etPassword = findViewById(R.id.etResponderPassword);
         btnSubmit = findViewById(R.id.btnResponderLoginSubmit);
+
+        String prefill = getIntent().getStringExtra("prefill_identifier");
+        if (prefill != null && !prefill.isEmpty() && etEmail != null) {
+            etEmail.setText(prefill);
+            if (etPassword != null) etPassword.requestFocus();
+        }
 
         if (btnSubmit != null) {
             btnSubmit.setOnClickListener(v -> performResponderLogin(null, null, null));
@@ -99,7 +106,7 @@ public class ResponderLoginActivity extends AppCompatActivity {
 
         String lowerRaw = rawUser.toLowerCase(Locale.ROOT);
         if ("citizen".equals(lowerRaw) || lowerRaw.startsWith("citizen@")) {
-            Toast.makeText(this, "Citizen accounts are not authorized here. Please use Citizen Login.", Toast.LENGTH_LONG).show();
+            promptSwitchToCitizenLogin(rawUser);
             return;
         }
 
@@ -122,9 +129,7 @@ public class ResponderLoginActivity extends AppCompatActivity {
                             JSONObject userObj = response.optJSONObject("user");
                             String role = userObj != null ? userObj.optString("role", "RESPONDER") : "RESPONDER";
                             if ("CITIZEN".equalsIgnoreCase(role)) {
-                                Toast.makeText(ResponderLoginActivity.this,
-                                        "Citizen accounts must sign in through Citizen Login.",
-                                        Toast.LENGTH_LONG).show();
+                                promptSwitchToCitizenLogin(rawUser);
                                 return;
                             }
                             String fullName = userObj != null ? userObj.optString("full_name", loginEmail) : loginEmail;
@@ -214,6 +219,20 @@ public class ResponderLoginActivity extends AppCompatActivity {
             btnSubmit.setEnabled(true);
             btnSubmit.setText("Sign In to Agency Dashboard");
         }
+    }
+
+    private void promptSwitchToCitizenLogin(String identifier) {
+        new AlertDialog.Builder(this)
+                .setTitle("Citizen Account Detected")
+                .setMessage("This account is registered as a Citizen. Switch to Citizen Sign-In with your email/phone pre-filled?")
+                .setPositiveButton("Open Citizen Login", (d, w) -> {
+                    Intent intent = new Intent(this, CitizenLoginActivity.class);
+                    intent.putExtra("prefill_identifier", identifier);
+                    startActivity(intent);
+                    finish();
+                })
+                .setNegativeButton("Stay Here", null)
+                .show();
     }
 
     private void routeToAgencyDashboard(String token, String email, String fullName, String role, String agencyType, String responderRank) {

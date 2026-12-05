@@ -1,11 +1,21 @@
 package com.example.accidentreportandmonitoringsystem;
 
+import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.example.accidentreportandmonitoringsystem.data.repository.AuthRepository;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsFirebaseMessagingService;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
@@ -54,7 +64,12 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         etConfirmPassword = findViewById(R.id.etConfirmPassword);
 
         btnRegisterSubmit = findViewById(R.id.btnRegisterSubmit);
+        MaterialButton btnDetectGpsAddress = findViewById(R.id.btnDetectGpsAddress);
         TextView tvLoginLink = findViewById(R.id.tvLoginLink);
+
+        if (btnDetectGpsAddress != null) {
+            btnDetectGpsAddress.setOnClickListener(v -> detectAndFillGpsAddress());
+        }
 
         if (btnRegisterSubmit != null) {
             btnRegisterSubmit.setOnClickListener(v -> validateAndRegister());
@@ -82,7 +97,10 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         String lastName = textOf(etLastName);
         String rawEmail = textOf(etUsername);
         String phone = textOf(etPhone);
-        String address = textOf(etAddress);
+        String rawAddress = textOf(etAddress);
+        final String address = TextUtils.isEmpty(rawAddress)
+                ? "Valencia City, Bukidnon, Philippines"
+                : rawAddress;
         String password = textOf(etPassword);
         String confirmPassword = textOf(etConfirmPassword);
 
@@ -95,22 +113,12 @@ public class CitizenRegisterActivity extends AppCompatActivity {
             if (tilLastName != null) tilLastName.setError("Last name is required");
             isValid = false;
         }
-<<<<<<< HEAD
-
-        if (TextUtils.isEmpty(username)) {
-            if (tilUsername != null) tilUsername.setError("Username or email is required");
-=======
         if (TextUtils.isEmpty(rawEmail)) {
             if (tilUsername != null) tilUsername.setError("Email is required");
             isValid = false;
         }
         if (TextUtils.isEmpty(phone)) {
             if (tilPhone != null) tilPhone.setError("Phone number is required");
->>>>>>> origin/main
-            isValid = false;
-        }
-        if (TextUtils.isEmpty(address)) {
-            if (tilAddress != null) tilAddress.setError("Address is required");
             isValid = false;
         }
         if (TextUtils.isEmpty(password) || password.length() < 6) {
@@ -123,18 +131,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         }
         if (!isValid) return;
 
-<<<<<<< HEAD
-        if (isValid) {
-            try {
-                String fullName = firstName + (middleName.isEmpty() ? "" : " " + middleName) + " " + lastName;
-                String email = username.contains("@") ? username : username.toLowerCase() + "@arms.gov.ph";
-
-                JSONObject payload = new JSONObject();
-                payload.put("full_name", fullName);
-                payload.put("email", email);
-                payload.put("password", password);
-                payload.put("phone_number", address);
-=======
         String fullName = firstName + (middleName.isEmpty() ? "" : " " + middleName) + " " + lastName;
         String emailValue = rawEmail.contains("@") ? rawEmail : rawEmail + "@arms.gov.ph";
 
@@ -142,7 +138,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
             btnRegisterSubmit.setEnabled(false);
             btnRegisterSubmit.setText("Creating Citizen Account...");
         }
->>>>>>> origin/main
 
         new AuthRepository().registerCitizen(
                 fullName,
@@ -161,19 +156,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                             sessionManager.saveAuthToken(token);
                             sessionManager.saveUserRole("CITIZEN");
                             sessionManager.saveUserName(fullName);
-<<<<<<< HEAD
-                            sessionManager.saveUserEmail(email);
-
-                            JSONObject regUser = new JSONObject();
-                            regUser.put("name", fullName);
-                            regUser.put("username", username);
-                            regUser.put("email", email);
-                            regUser.put("password", password);
-                            regUser.put("role", "CITIZEN");
-                            regUser.put("status", "Active");
-                            regUser.put("type", "CITIZEN");
-                            sessionManager.saveRegisteredUser(regUser);
-=======
                             sessionManager.saveUserEmail(emailValue);
                             sessionManager.saveUserPhone(phone);
                             sessionManager.saveUserAddress(address);
@@ -190,7 +172,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                             localUser.put("status", "Active");
                             localUser.put("type", "CITIZEN");
                             sessionManager.saveRegisteredUser(localUser);
->>>>>>> origin/main
 
                             ArmsFirebaseMessagingService.syncCurrentTokenIfAvailable(CitizenRegisterActivity.this);
 
@@ -206,24 +187,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(int statusCode, String errorMessage) {
-<<<<<<< HEAD
-                        try {
-                            sessionManager.clearSession();
-                            sessionManager.saveAuthToken("arms_fallback_token_" + System.currentTimeMillis());
-                            sessionManager.saveUserRole("CITIZEN");
-                            sessionManager.saveUserName(fullName);
-                            sessionManager.saveUserEmail(email);
-
-                            JSONObject regUser = new JSONObject();
-                            regUser.put("name", fullName);
-                            regUser.put("username", username);
-                            regUser.put("email", email);
-                            regUser.put("password", password);
-                            regUser.put("role", "CITIZEN");
-                            regUser.put("status", "Active");
-                            regUser.put("type", "CITIZEN");
-                            sessionManager.saveRegisteredUser(regUser);
-=======
                         resetRegisterButton();
                         if (statusCode == 503 || statusCode >= 500) {
                             try {
@@ -247,7 +210,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                                 localUser.put("status", "Active");
                                 localUser.put("type", "CITIZEN");
                                 sessionManager.saveRegisteredUser(localUser);
->>>>>>> origin/main
 
                                 Toast.makeText(CitizenRegisterActivity.this, "Account created (offline mode)!", Toast.LENGTH_SHORT).show();
                                 Intent intent = new Intent(CitizenRegisterActivity.this, CitizenDashboardActivity.class);
@@ -274,5 +236,53 @@ public class CitizenRegisterActivity extends AppCompatActivity {
 
     private String textOf(TextInputEditText et) {
         return et != null && et.getText() != null ? et.getText().toString().trim() : "";
+    }
+
+    private void detectAndFillGpsAddress() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 2004);
+            return;
+        }
+        try {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            Location loc = null;
+            if (lm != null) {
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                }
+                if (loc == null && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                }
+            }
+            double lat = loc != null ? loc.getLatitude() : 7.9064;
+            double lng = loc != null ? loc.getLongitude() : 125.0942;
+            String detected = "Barangay Poblacion, Valencia City, Bukidnon";
+            Geocoder geocoder = new Geocoder(this, java.util.Locale.getDefault());
+            java.util.List<Address> list = geocoder.getFromLocation(lat, lng, 1);
+            if (list != null && !list.isEmpty()) {
+                Address a = list.get(0);
+                String brgy = a.getSubLocality();
+                if (brgy != null && !brgy.trim().isEmpty()) {
+                    detected = brgy + ", Valencia City, Bukidnon";
+                } else if (a.getThoroughfare() != null && !a.getThoroughfare().trim().isEmpty()) {
+                    detected = a.getThoroughfare() + ", Valencia City, Bukidnon";
+                }
+            }
+            if (etAddress != null) etAddress.setText(detected);
+            Toast.makeText(this, "📍 Address auto-filled: " + detected, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            if (etAddress != null) etAddress.setText("Barangay Poblacion, Valencia City, Bukidnon");
+            Toast.makeText(this, "📍 Defaulted to Valencia City, Bukidnon", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2004 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            detectAndFillGpsAddress();
+        }
     }
 }

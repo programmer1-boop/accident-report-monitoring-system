@@ -1,17 +1,8 @@
 package com.example.accidentreportandmonitoringsystem.fragments;
 
 import android.content.Intent;
-<<<<<<< HEAD
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.drawable.GradientDrawable;
-=======
-import android.graphics.Color;
->>>>>>> origin/main
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,12 +26,8 @@ import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalUserStore;
-<<<<<<< HEAD
-import com.google.android.material.card.MaterialCardView;
-=======
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
->>>>>>> origin/main
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -58,19 +45,11 @@ import java.util.Locale;
 public class AdminHomeFragment extends Fragment {
 
     private SessionManager sessionManager;
-<<<<<<< HEAD
-    private TextView tvAdminName;
-    private TextView tvStatTotalUsers, tvStatStaffAccounts, tvStatTotalIncidents, tvStatResolvedIncidents;
-    private MaterialCardView cardCreateResponder, cardManageUsers, cardIncidentRecords, cardAnalytics, cardCategoryAnalytics;
-    private FrameLayout ibAdminNotification;
-    private TextView tvViewAllActivities;
-=======
     private TextView tvAdminGreeting, tvAdminName;
     private TextView tvStatTotalUsers, tvStatTotalIncidents, tvStatPendingIncidents, tvStatActiveIncidents, tvStatResolvedIncidents;
     private TextView tvPeriodSummary, tvHotspotSummary;
     private TextView tvHealthApiStatus, tvHealthDbStatus;
     private LinearLayout containerAdminRecentReports;
->>>>>>> origin/main
 
     @Nullable
     @Override
@@ -91,17 +70,7 @@ public class AdminHomeFragment extends Fragment {
         tvHealthDbStatus = view.findViewById(R.id.tvHealthDbStatus);
         containerAdminRecentReports = view.findViewById(R.id.containerAdminRecentReports);
 
-<<<<<<< HEAD
-        cardCreateResponder = view.findViewById(R.id.cardQuickCreateResponder);
-        cardManageUsers = view.findViewById(R.id.cardQuickManageUsers);
-        cardIncidentRecords = view.findViewById(R.id.cardQuickIncidentRecords);
-        cardAnalytics = view.findViewById(R.id.cardQuickAnalytics);
-        cardCategoryAnalytics = view.findViewById(R.id.cardCategoryAnalytics);
-        ibAdminNotification = view.findViewById(R.id.ibAdminNotification);
-        tvViewAllActivities = view.findViewById(R.id.tvViewAllActivities);
-=======
         updateGreeting();
->>>>>>> origin/main
 
         bindClick(view, R.id.cardQuickCreateResponder, v ->
                 startActivity(new Intent(requireContext(), AdminCreateResponderActivity.class)));
@@ -110,46 +79,6 @@ public class AdminHomeFragment extends Fragment {
         bindClick(view, R.id.cardQuickRespondentMonitoring, v -> selectAdminTab(R.id.nav_admin_teams));
         bindClick(view, R.id.cardQuickAuditLogs, v -> selectAdminTab(R.id.nav_admin_activity));
 
-<<<<<<< HEAD
-        View lineChartContainer = view.findViewById(R.id.containerLineChart);
-        if (lineChartContainer != null) {
-            lineChartContainer.post(() -> buildLineChart(view));
-        }
-
-        View barChartContainer = view.findViewById(R.id.containerGroupedBarChart);
-        if (barChartContainer != null) {
-            barChartContainer.post(() -> buildGroupedBarChart(view));
-        }
-
-        if (cardCreateResponder != null) {
-            cardCreateResponder.setOnClickListener(v -> {
-                Intent intent = new Intent(requireContext(), AdminCreateResponderActivity.class);
-                startActivity(intent);
-            });
-        }
-
-        if (cardManageUsers != null) {
-            cardManageUsers.setOnClickListener(v -> {
-                if (getActivity() instanceof AdminDashboardActivity) {
-                    ((AdminDashboardActivity) getActivity()).switchToTab(1);
-                }
-            });
-        }
-
-        if (cardCategoryAnalytics != null) {
-            cardCategoryAnalytics.setOnClickListener(v -> showCategoryAnalyticsDialog());
-        }
-
-        if (cardIncidentRecords != null) {
-            cardIncidentRecords.setOnClickListener(v -> {
-                Toast.makeText(requireContext(), "📋 Opening All Incident Records...", Toast.LENGTH_SHORT).show();
-            });
-        }
-
-        if (cardAnalytics != null) {
-            cardAnalytics.setOnClickListener(v -> showCategoryAnalyticsDialog());
-        }
-=======
         View.OnClickListener openIncidentRecords = v ->
                 startActivity(new Intent(requireContext(), AdminIncidentRecordsActivity.class));
         bindClick(view, R.id.cardQuickIncidentRecords, openIncidentRecords);
@@ -162,215 +91,16 @@ public class AdminHomeFragment extends Fragment {
                 startActivity(new Intent(requireContext(), SettingsActivity.class)));
 
         bindClick(view, R.id.cardQuickBroadcastAlert, v -> showSendBroadcastDialog());
->>>>>>> origin/main
 
         FrameLayout ibAdminNotification = view.findViewById(R.id.ibAdminNotification);
         if (ibAdminNotification != null) {
-<<<<<<< HEAD
-            ibAdminNotification.setOnClickListener(v -> {
-                Toast.makeText(requireContext(), "🔔 No new system notifications.", Toast.LENGTH_SHORT).show();
-            });
-        }
-
-        if (tvViewAllActivities != null) {
-            tvViewAllActivities.setOnClickListener(v -> {
-                if (getActivity() instanceof AdminDashboardActivity) {
-                    ((AdminDashboardActivity) getActivity()).switchToTab(3);
-                }
-            });
-=======
             ibAdminNotification.setOnClickListener(v -> showSendBroadcastDialog());
->>>>>>> origin/main
         }
 
         refreshAllStats();
         return view;
     }
 
-<<<<<<< HEAD
-    private void showCategoryAnalyticsDialog() {
-        new Thread(() -> {
-            try {
-                JSONArray globalReports = ValenciaGlobalIncidentStore.getReports();
-                JSONArray localReports = sessionManager.getLocalReports();
-
-                int accident = 0, fire = 0, medical = 0, crime = 0, disaster = 0, other = 0;
-
-                JSONArray all = new JSONArray();
-                if (globalReports != null) {
-                    for (int i = 0; i < globalReports.length(); i++) all.put(globalReports.getJSONObject(i));
-                }
-                if (localReports != null) {
-                    for (int i = 0; i < localReports.length(); i++) all.put(localReports.getJSONObject(i));
-                }
-
-                for (int i = 0; i < all.length(); i++) {
-                    String type = all.getJSONObject(i).optString("incident_type", "").toUpperCase();
-                    if (type.contains("ACCIDENT") || type.contains("ROAD")) accident++;
-                    else if (type.contains("FIRE")) fire++;
-                    else if (type.contains("MEDICAL") || type.contains("HEALTH")) medical++;
-                    else if (type.contains("CRIME") || type.contains("POLICE")) crime++;
-                    else if (type.contains("DISASTER") || type.contains("NATURAL")) disaster++;
-                    else other++;
-                }
-
-                String summary = "📊 Incident Category Breakdown:\n\n" +
-                        "🚗 Road Accidents: " + accident + "\n" +
-                        "🔥 Fire Incidents: " + fire + "\n" +
-                        "🏥 Medical Emergencies: " + medical + "\n" +
-                        "🛡️ Crime Incidents: " + crime + "\n" +
-                        "🌪️ Natural Disasters: " + disaster + "\n" +
-                        "📌 Other Incidents: " + other + "\n\n" +
-                        "Total Recorded: " + all.length();
-
-                if (isAdded() && getActivity() != null) {
-                    getActivity().runOnUiThread(() -> {
-                        new AlertDialog.Builder(requireContext())
-                            .setTitle("Incidents by Category")
-                            .setMessage(summary)
-                            .setPositiveButton("Close", null)
-                            .show();
-                    });
-                }
-            } catch (Exception e) {
-                if (isAdded() && getActivity() != null) {
-                    getActivity().runOnUiThread(() -> 
-                        Toast.makeText(requireContext(), "Error loading category analytics", Toast.LENGTH_SHORT).show()
-                    );
-                }
-            }
-        }).start();
-    }
-
-    private void buildLineChart(View view) {
-        FrameLayout container = view.findViewById(R.id.containerLineChart);
-        if (container == null) return;
-        container.removeAllViews();
-
-        View curveView = new View(requireContext()) {
-            @Override
-            protected void onDraw(Canvas canvas) {
-                super.onDraw(canvas);
-                int w = getWidth();
-                int h = getHeight();
-
-                Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                linePaint.setColor(Color.parseColor("#2563EB"));
-                linePaint.setStrokeWidth(6f);
-                linePaint.setStyle(Paint.Style.STROKE);
-
-                Paint pointPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pointPaint.setColor(Color.parseColor("#FFFFFF"));
-                pointPaint.setStyle(Paint.Style.FILL);
-
-                Paint pointStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pointStroke.setColor(Color.parseColor("#2563EB"));
-                pointStroke.setStrokeWidth(4f);
-                pointStroke.setStyle(Paint.Style.STROKE);
-
-                Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                textPaint.setColor(Color.parseColor("#142B4A"));
-                textPaint.setTextSize(24f);
-                textPaint.setTextAlign(Paint.Align.CENTER);
-
-                float[] values = {120f, 189f, 78f, 160f, 210f, 208f, 137f, 175f, 290f, 350f, 240f, 342f};
-                float maxVal = 400f;
-
-                Path path = new Path();
-                float stepX = (float) w / 11f;
-
-                for (int i = 0; i < values.length; i++) {
-                    float cx = i * stepX;
-                    float cy = h - (values[i] / maxVal) * (h - 40f) - 20f;
-
-                    if (i == 0) {
-                        path.moveTo(cx, cy);
-                    } else {
-                        float prevCx = (i - 1) * stepX;
-                        float prevCy = h - (values[i - 1] / maxVal) * (h - 40f) - 20f;
-                        float controlX = (prevCx + cx) / 2f;
-                        path.cubicTo(controlX, prevCy, controlX, cy, cx, cy);
-                    }
-                }
-
-                canvas.drawPath(path, linePaint);
-
-                for (int i = 0; i < values.length; i++) {
-                    float cx = i * stepX;
-                    float cy = h - (values[i] / maxVal) * (h - 40f) - 20f;
-
-                    if (i == 1 || i == 2 || i == 5 || i == 6 || i == 9 || i == 11) {
-                        canvas.drawCircle(cx, cy, 8f, pointPaint);
-                        canvas.drawCircle(cx, cy, 8f, pointStroke);
-                        canvas.drawText(String.valueOf((int) values[i]), cx, cy - 14f, textPaint);
-                    }
-                }
-            }
-        };
-
-        curveView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        container.addView(curveView);
-    }
-
-    private void buildGroupedBarChart(View view) {
-        LinearLayout container = view.findViewById(R.id.containerGroupedBarChart);
-        if (container == null) return;
-        container.removeAllViews();
-
-        int[] activeValues = {33, 19, 13, 10, 16};
-        int[] resolvedValues = {32, 28, 10, 18, 18};
-        int maxVal = 65;
-
-        for (int i = 0; i < 5; i++) {
-            LinearLayout col = new LinearLayout(requireContext());
-            LinearLayout.LayoutParams colParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            colParams.setMargins(8, 0, 8, 0);
-            col.setLayoutParams(colParams);
-            col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            col.setOrientation(LinearLayout.VERTICAL);
-
-            LinearLayout barStack = new LinearLayout(requireContext());
-            barStack.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            barStack.setOrientation(LinearLayout.VERTICAL);
-            barStack.setGravity(Gravity.BOTTOM);
-
-            View resolvedBar = new View(requireContext());
-            int resH = (int) (110f * resolvedValues[i] / maxVal * getResources().getDisplayMetrics().density);
-            LinearLayout.LayoutParams resParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(12, resH));
-            resolvedBar.setLayoutParams(resParams);
-            GradientDrawable resGd = new GradientDrawable();
-            resGd.setShape(GradientDrawable.RECTANGLE);
-            resGd.setCornerRadii(new float[]{6f, 6f, 6f, 6f, 0f, 0f, 0f, 0f});
-            resGd.setColor(Color.parseColor("#2563EB"));
-            resolvedBar.setBackground(resGd);
-
-            View activeBar = new View(requireContext());
-            int actH = (int) (110f * activeValues[i] / maxVal * getResources().getDisplayMetrics().density);
-            LinearLayout.LayoutParams actParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(12, actH));
-            actParams.setMargins(0, 4, 0, 0);
-            activeBar.setLayoutParams(actParams);
-            GradientDrawable actGd = new GradientDrawable();
-            actGd.setShape(GradientDrawable.RECTANGLE);
-            actGd.setCornerRadii(new float[]{0f, 0f, 0f, 0f, 6f, 6f, 6f, 6f});
-            actGd.setColor(Color.parseColor("#16865C"));
-            activeBar.setBackground(actGd);
-
-            barStack.addView(resolvedBar);
-            barStack.addView(activeBar);
-
-            col.addView(barStack);
-            container.addView(col);
-        }
-    }
-
-    private void updateDynamicStats() {
-        new Thread(() -> {
-            try {
-                JSONArray globalReports = ValenciaGlobalIncidentStore.getReports();
-                JSONArray localReports = sessionManager.getLocalReports();
-                JSONArray resolvedHistory = ValenciaGlobalIncidentStore.getResolvedHistory();
-                JSONArray users = ValenciaGlobalUserStore.getUsers();
-=======
     private void updateGreeting() {
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String timeOfDay = hour < 12 ? "GOOD MORNING" : (hour < 18 ? "GOOD AFTERNOON" : "GOOD EVENING");
@@ -381,7 +111,6 @@ public class AdminHomeFragment extends Fragment {
             tvAdminName.setText(sessionManager.getUserName());
         }
     }
->>>>>>> origin/main
 
     private void bindClick(View root, int id, View.OnClickListener listener) {
         View v = root.findViewById(id);
@@ -405,15 +134,53 @@ public class AdminHomeFragment extends Fragment {
     private void showSendBroadcastDialog() {
         LinearLayout box = new LinearLayout(requireContext());
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * density);
         box.setPadding(pad, pad / 2, pad, 0);
 
-        EditText etTitle = new EditText(requireContext());
-        etTitle.setHint("Broadcast Title (e.g. Heavy Rain Road Advisory)");
-        box.addView(etTitle);
+        TextView tvPresetHint = new TextView(requireContext());
+        tvPresetHint.setText("1-Tap Quick Broadcast Templates:");
+        tvPresetHint.setTextSize(11f);
+        tvPresetHint.setTextColor(Color.parseColor("#475569"));
+        box.addView(tvPresetHint);
 
-        EditText etMessage = new EditText(requireContext());
+        LinearLayout chipRow = new LinearLayout(requireContext());
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setPadding(0, (int) (6 * density), 0, (int) (10 * density));
+
+        final EditText etTitle = new EditText(requireContext());
+        etTitle.setHint("Broadcast Title (e.g. Heavy Rain Road Advisory)");
+
+        final EditText etMessage = new EditText(requireContext());
         etMessage.setHint("Message for Citizens & Emergency Agencies");
+
+        String[][] presets = new String[][]{
+                {"🌧️ Rain", "Heavy Rain Road Advisory", "Slippery roads along Sayre Highway, Valencia City. Drive slowly and keep safe distance."},
+                {"🚧 Reroute", "Traffic Reroute Advisory", "Active accident response underway. Temporary lane closure in effect; follow PNP traffic guidance."},
+                {"🚨 Emergency", "City Emergency Alert", "Emergency units are responding to an active incident in Valencia City. Keep emergency lanes clear."}
+        };
+        for (String[] preset : presets) {
+            TextView chip = new TextView(requireContext());
+            chip.setText(preset[0]);
+            chip.setTextSize(11f);
+            chip.setTextColor(Color.parseColor("#1D4ED8"));
+            chip.setBackgroundColor(Color.parseColor("#EFF6FF"));
+            chip.setPadding((int) (10 * density), (int) (6 * density), (int) (10 * density), (int) (6 * density));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            lp.setMarginEnd((int) (6 * density));
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(v -> {
+                etTitle.setText(preset[1]);
+                etMessage.setText(preset[2]);
+            });
+            chipRow.addView(chip);
+        }
+
+        box.addView(chipRow);
+        box.addView(etTitle);
         box.addView(etMessage);
 
         new AlertDialog.Builder(requireContext())
@@ -621,9 +388,16 @@ public class AdminHomeFragment extends Fragment {
                 if (tvRef != null) tvRef.setText(ResponderAgencyConfig.formatIncidentType(type) + " • #" + ref);
                 ResponderAgencyConfig.styleStatusPill(tvStatus, status);
                 if (tvLoc != null) tvLoc.setText(addr);
-                if (tvTime != null) tvTime.setText(created + " • Tap to Verify / Dispatch");
+                String dupRef = findNearbyDuplicateRef(rep, arr);
+                if (tvTime != null) {
+                    tvTime.setText(created + (dupRef != null
+                            ? " • ⚠️ Near #" + dupRef + " (Possible Duplicate)"
+                            : " • Tap to Verify / Dispatch"));
+                }
 
-                card.setOnClickListener(v -> showQuickDispatchDialog(ref));
+                final JSONObject clickedRep = rep;
+                final String finalDupRef = dupRef;
+                card.setOnClickListener(v -> showQuickDispatchDialog(ref, clickedRep, finalDupRef));
                 containerAdminRecentReports.addView(card);
             }
         }
@@ -638,7 +412,56 @@ public class AdminHomeFragment extends Fragment {
         }
     }
 
-    private void showQuickDispatchDialog(String reportRef) {
+    private String findNearbyDuplicateRef(JSONObject target, JSONArray pool) {
+        if (target == null || pool == null) return null;
+        String myRef = target.optString("incident_reference", target.optString("report_id", ""));
+        double lat1 = target.optDouble("latitude", Double.NaN);
+        double lng1 = target.optDouble("longitude", Double.NaN);
+        if (Double.isNaN(lat1) || Double.isNaN(lng1)) return null;
+
+        for (int i = 0; i < pool.length(); i++) {
+            JSONObject other = pool.optJSONObject(i);
+            if (other == null || other == target) continue;
+            String oRef = other.optString("incident_reference", other.optString("report_id", ""));
+            if (oRef.isEmpty() || oRef.equals(myRef)) continue;
+            String st = other.optString("current_status", "PENDING").toUpperCase(Locale.ROOT);
+            if ("RESOLVED".equals(st) || "COMPLETED".equals(st) || "REJECTED".equals(st)) continue;
+            double lat2 = other.optDouble("latitude", Double.NaN);
+            double lng2 = other.optDouble("longitude", Double.NaN);
+            if (Double.isNaN(lat2) || Double.isNaN(lng2)) continue;
+            if (distanceMeters(lat1, lng1, lat2, lng2) <= 150.0) {
+                return oRef;
+            }
+        }
+        return null;
+    }
+
+    private double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private boolean[] suggestAgenciesForReport(JSONObject rep) {
+        String type = rep != null ? rep.optString("incident_type", "ROAD_ACCIDENT").toUpperCase(Locale.ROOT) : "ROAD_ACCIDENT";
+        int injured = ResponderAgencyConfig.extractInjuredCount(rep);
+        if (type.contains("FIRE") || type.contains("RESCUE") || type.contains("DISASTER")) {
+            return new boolean[]{true, true, true, injured > 1};
+        }
+        if (type.contains("MED")) {
+            return new boolean[]{false, true, false, true};
+        }
+        if (type.contains("CRIME") || type.contains("SECURITY")) {
+            return new boolean[]{true, injured > 0, false, false};
+        }
+        return new boolean[]{true, injured > 0, false, injured > 2};
+    }
+
+    private void showQuickDispatchDialog(String reportRef, JSONObject rep, String duplicateRef) {
         final String[] agencyLabels = {
                 "Philippine National Police (PNP)",
                 "Philippine Red Cross – Emergency Medical",
@@ -646,10 +469,13 @@ public class AdminHomeFragment extends Fragment {
                 "Valencia Medical Center"
         };
         final String[] agencyCodes = {"PNP", "RED_CROSS", "BFP", "MEDICAL_EMS"};
-        final boolean[] checked = {true, false, false, false};
+        final boolean[] checked = suggestAgenciesForReport(rep);
+        String dialogTitle = duplicateRef != null
+                ? "Dispatch #" + reportRef + " (⚠️ Near #" + duplicateRef + ")"
+                : "Smart Dispatch #" + reportRef + " (Recommended Pre-Selected)";
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Manage & Dispatch #" + reportRef)
+                .setTitle(dialogTitle)
                 .setMultiChoiceItems(agencyLabels, checked, (d, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("Dispatch Agencies", (d, w) -> {
                     List<String> selected = new ArrayList<>();

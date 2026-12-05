@@ -14,7 +14,7 @@
         android:layout_above="@id/bottomNavContainer"
         android:background="#F8FAFC" />
 
-    <!-- Bottom Navigation Bar Container (Side-to-Side 5-Tab Rectangular Gradient Bar) -->
+    <!-- Bottom Navigation Bar Container (Side-to-Side Rectangular Gradient Bar) -->
     <RelativeLayout
         android:id="@+id/bottomNavContainer"
         android:layout_width="match_parent"
@@ -23,222 +23,16 @@
         android:background="@android:color/transparent"
         android:elevation="16dp">
 
-        <com.google.android.material.card.MaterialCardView
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/adminBottomNavigation"
             android:layout_width="match_parent"
             android:layout_height="80dp"
             android:layout_alignParentBottom="true"
-            app:cardBackgroundColor="@android:color/transparent"
-            app:cardCornerRadius="0dp"
-            app:cardElevation="12dp"
-            app:strokeWidth="0dp">
+            android:background="@drawable/bg_citizen_nav_gradient"
+            app:itemIconTint="@color/arms_white"
+            app:itemTextColor="@color/arms_white"
+            app:menu="@menu/menu_admin_bottom"
+            app:elevation="12dp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_citizen_nav_gradient"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="4dp"
-                android:weightSum="5">
-
-                <!-- 1. Home Tab -->
-                <LinearLayout
-                    android:id="@+id/navAdminHome"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:id="@+id/bgAdminHome"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:background="@drawable/bg_nav_active_circle"
-                        android:gravity="center">
-
-                        <ImageView
-                            android:id="@+id/ivAdminHome"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_home"
-                            app:tint="@color/arms_navy" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/tvAdminHome"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Home"
-                        android:textColor="@color/arms_white"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- 2. Users Tab -->
-                <LinearLayout
-                    android:id="@+id/navAdminUsers"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:id="@+id/bgAdminUsers"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:background="@android:color/transparent"
-                        android:gravity="center">
-
-                        <ImageView
-                            android:id="@+id/ivAdminUsers"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_user"
-                            app:tint="@color/arms_white" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/tvAdminUsers"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Users"
-                        android:textColor="@color/arms_white"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- 3. Teams Tab -->
-                <LinearLayout
-                    android:id="@+id/navAdminTeams"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:id="@+id/bgAdminTeams"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:background="@android:color/transparent"
-                        android:gravity="center">
-
-                        <ImageView
-                            android:id="@+id/ivAdminTeams"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_shield"
-                            app:tint="@color/arms_white" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/tvAdminTeams"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Teams"
-                        android:textColor="@color/arms_white"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- 4. Activity Tab -->
-                <LinearLayout
-                    android:id="@+id/navAdminActivity"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:id="@+id/bgAdminActivity"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:background="@android:color/transparent"
-                        android:gravity="center">
-
-                        <ImageView
-                            android:id="@+id/ivAdminActivity"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_reports"
-                            app:tint="@color/arms_white" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/tvAdminActivity"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Activity"
-                        android:textColor="@color/arms_white"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- 5. Profile Tab -->
-                <LinearLayout
-                    android:id="@+id/navAdminProfile"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:id="@+id/bgAdminProfile"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
-                        android:background="@android:color/transparent"
-                        android:gravity="center">
-
-                        <ImageView
-                            android:id="@+id/ivAdminProfile"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@string/app_name"
-                            android:src="@drawable/ic_user"
-                            app:tint="@color/arms_white" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/tvAdminProfile"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Profile"
-                        android:textColor="@color/arms_white"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
     </RelativeLayout>
-
 </RelativeLayout>

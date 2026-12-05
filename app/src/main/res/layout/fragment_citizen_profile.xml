@@ -75,7 +75,8 @@
                                 android:layout_height="match_parent"
                                 android:contentDescription="@string/app_name"
                                 android:scaleType="centerCrop"
-                                android:src="@drawable/ic_user" />
+                                android:src="@drawable/ic_user"
+                                app:tint="@color/arms_white" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <!-- Change Profile Camera Icon Badge -->
@@ -254,20 +255,6 @@
                         android:text="Medical Information"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp" />
-
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F1F5F9" />
-
-                    <TextView
-                        android:id="@+id/menuReportHistory"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:padding="16dp"
-                        android:text="My Incident History"
-                        android:textColor="@color/arms_navy"
-                        android:textSize="14sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -391,14 +378,13 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Sign Out Button (Emergency Red) -->
+            <!-- Sign Out Button (Using Primary Gradient) -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSignOut"
+                style="@style/Widget.ARMS.Button.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:backgroundTint="@color/arms_red"
                 android:text="Sign Out"
-                android:textColor="@color/arms_white"
                 android:textSize="15sp"
                 app:cornerRadius="16dp"
                 app:elevation="3dp" />

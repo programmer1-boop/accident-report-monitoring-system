@@ -82,18 +82,12 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         }
     }
 
-<<<<<<< HEAD
-    public void switchToProfileTab() {
-        switchFragment(profileFragment);
-        updateActiveTab(3);
-=======
     public void openTab(int tabIndex) {
         if (tabIndex == 0) switchFragment(homeFragment);
         else if (tabIndex == 1) switchFragment(reportsFragment);
         else if (tabIndex == 2) switchFragment(alertsFragment);
         else if (tabIndex == 3) switchFragment(profileFragment);
         updateActiveTab(tabIndex);
->>>>>>> origin/main
     }
 
     private void setupBottomNavigation() {
