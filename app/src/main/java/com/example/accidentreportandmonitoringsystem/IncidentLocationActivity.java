@@ -5,25 +5,32 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
+import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.text.TextUtils;
 import android.util.Base64;
+import android.view.LayoutInflater;
 import android.view.View;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.ImageButton;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -35,39 +42,88 @@ import androidx.core.content.ContextCompat;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
+import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.osmdroid.config.Configuration;
+import org.osmdroid.events.MapEventsReceiver;
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.BoundingBox;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.util.MapTileIndex;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.MapEventsOverlay;
+import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Polygon;
+import org.osmdroid.views.overlay.Polyline;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+/**
+ * 100% Free Native Live GPS Incident & Turn-by-Turn Navigation Activity.
+ * Powered completely by Open-Source OSMDroid (OpenStreetMap), Free OSRM Routing, and Nominatim Reverse Geocoding —
+ * zero API keys, zero Google Maps dependencies, and automatic offline disk tile caching.
+ */
 public class IncidentLocationActivity extends AppCompatActivity implements LocationListener {
 
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1002;
 
+    private static final OnlineTileSourceBase FREE_SATELLITE_TILES = new OnlineTileSourceBase(
+            "EsriWorldImagery",
+            0,
+            18,
+            256,
+            "",
+            new String[]{"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"}
+    ) {
+        @Override
+        public String getTileURLString(long pMapTileIndex) {
+            return getBaseUrl()
+                    + MapTileIndex.getZoom(pMapTileIndex) + "/"
+                    + MapTileIndex.getY(pMapTileIndex) + "/"
+                    + MapTileIndex.getX(pMapTileIndex);
+        }
+    };
+
     private AutoCompleteTextView actvIncidentType;
     private TextInputEditText etLocation;
-    private WebView mapWebView;
+    private MapView osmMapView;
     private SessionManager sessionManager;
     private LocationManager locationManager;
+
+    private View cardAutoLocHud;
+    private TextView tvHudGpsCoords, tvHudAutoLocText, tvRouteInfoBadge;
+    private boolean isSatelliteLayer = false;
+
+    // Native OSMDroid Overlays
+    private Marker citizenPinMarker;
+    private Polygon citizenAccuracyCircle;
+    private Marker responderUnitMarker;
+    private Polyline activeRouteCasing;
+    private Polyline activeRouteLine;
+    private Polyline trackerTrailLine;
+    private final List<GeoPoint> trackerTrailPoints = new ArrayList<>();
 
     private double currentLatitude = 7.9064; // Default Valencia City center fallback
     private double currentLongitude = 125.0942;
     private float currentAccuracy = 10.0f;
     private boolean hasReceivedLiveGps = false;
     private boolean userManuallyEditedPin = false;
-    private String latestAutoAddress = "";
 
     private boolean isResponderMode = false;
     private boolean isCitizenTrackingMode = false;
-    private boolean mapInitialized = false;
     private long lastTelemetryPushMs = 0L;
     private long lastRouteFetchMs = 0L;
     private double targetIncidentLat = 7.9064;
@@ -79,7 +135,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private Runnable trackingPollRunnable;
     private String photoBase64 = "";
 
-    // Google Maps-Like Turn-by-Turn Navigation State
+    // Free OSRM Turn-by-Turn Navigation State
     private static class NavStep {
         String instruction;
         String turnIcon;
@@ -89,8 +145,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         double lng;
     }
 
-    private final java.util.List<NavStep> navSteps = new java.util.ArrayList<>();
-    private final java.util.List<double[]> routePolylinePoints = new java.util.ArrayList<>();
+    private final List<NavStep> navSteps = new ArrayList<>();
+    private final List<double[]> routePolylinePoints = new ArrayList<>();
     private double totalRouteDistanceMeters = 0.0;
     private double totalRouteDurationSeconds = 0.0;
     private boolean isNavigating = false;
@@ -103,9 +159,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private android.speech.tts.TextToSpeech navTts;
 
     private View rlMapTopBar, cardNavBanner, cardNavPanel, layoutMapNavControls;
-    private android.widget.TextView tvNavTurnIcon, tvNavStepDistance, tvNavInstruction, tvNavNextStep, btnToggleNavVoice;
-    private android.widget.TextView tvNavEta, tvNavDistanceArrival, tvNavDestination;
-    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnOpenExternalMaps, btnNavMarkOnScene;
+    private TextView tvNavTurnIcon, tvNavStepDistance, tvNavInstruction, tvNavNextStep, btnToggleNavVoice;
+    private TextView tvNavEta, tvNavDistanceArrival, tvNavDestination;
+    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnToggleSatelliteNav, btnNavMarkOnScene;
     private TextInputEditText etQuickDetails;
     private int selectedVehiclesCount = 1;
     private int selectedInjuredCount = 0;
@@ -113,10 +169,21 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private boolean hasVideo = false;
     private String videoUri = "";
 
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        Configuration.getInstance().load(getApplicationContext(), PreferenceManager.getDefaultSharedPreferences(getApplicationContext()));
+        Configuration.getInstance().setUserAgentValue(getPackageName() + "/ARMS-ValenciaCity-1.0");
+        File osmBase = new File(getCacheDir(), "osmdroid");
+        File osmTiles = new File(osmBase, "tiles");
+        if (!osmTiles.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            osmTiles.mkdirs();
+        }
+        Configuration.getInstance().setOsmdroidBasePath(osmBase);
+        Configuration.getInstance().setOsmdroidTileCache(osmTiles);
+
         setContentView(R.layout.activity_incident_location);
 
         sessionManager = new SessionManager(this);
@@ -145,7 +212,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         videoUri = getIntent().getStringExtra("video_uri");
         if (videoUri == null) videoUri = "";
 
-        // Check if intent is in Responder/Dispatcher/Citizen-Tracking Map Mode
         isResponderMode = getIntent().hasExtra("incident_lat") && getIntent().hasExtra("station_lat");
         isCitizenTrackingMode = getIntent().getBooleanExtra("is_citizen_tracking", false);
         boolean isDispatcherMap = getIntent().getBooleanExtra("is_dispatcher_map", false) || isResponderMode;
@@ -155,6 +221,11 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         cardNavBanner = findViewById(R.id.cardNavBanner);
         cardNavPanel = findViewById(R.id.cardNavPanel);
         layoutMapNavControls = findViewById(R.id.layoutMapNavControls);
+        cardAutoLocHud = findViewById(R.id.cardAutoLocHud);
+        tvHudGpsCoords = findViewById(R.id.tvHudGpsCoords);
+        tvHudAutoLocText = findViewById(R.id.tvHudAutoLocText);
+        tvRouteInfoBadge = findViewById(R.id.tvRouteInfoBadge);
+
         tvNavTurnIcon = findViewById(R.id.tvNavTurnIcon);
         tvNavStepDistance = findViewById(R.id.tvNavStepDistance);
         tvNavInstruction = findViewById(R.id.tvNavInstruction);
@@ -167,15 +238,16 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         btnViewAllSteps = findViewById(R.id.btnViewAllSteps);
         btnRecenterNav = findViewById(R.id.btnRecenterNav);
         btnSimulateNav = findViewById(R.id.btnSimulateNav);
-        btnOpenExternalMaps = findViewById(R.id.btnOpenExternalMaps);
+        btnToggleSatelliteNav = findViewById(R.id.btnOpenExternalMaps);
         btnNavMarkOnScene = findViewById(R.id.btnNavMarkOnScene);
         etQuickDetails = findViewById(R.id.etQuickDetails);
+        TextView tvMapTopSubtitle = findViewById(R.id.tvMapTopSubtitle);
 
         voiceInputLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        java.util.ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                        ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                         if (matches != null && !matches.isEmpty() && etQuickDetails != null) {
                             String existing = etQuickDetails.getText() != null ? etQuickDetails.getText().toString().trim() : "";
                             etQuickDetails.setText(existing.isEmpty() ? matches.get(0) : existing + " " + matches.get(0));
@@ -184,8 +256,12 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 }
         );
 
-        if (isDispatcherMap && cardBottomPanel != null) {
-            cardBottomPanel.setVisibility(View.GONE);
+        if (isDispatcherMap) {
+            if (cardBottomPanel != null) cardBottomPanel.setVisibility(View.GONE);
+            if (cardAutoLocHud != null) cardAutoLocHud.setVisibility(View.GONE);
+            if (tvMapTopSubtitle != null) {
+                tvMapTopSubtitle.setText("Free OpenStreetMap • Live road routing & incident pins");
+            }
         }
         if (isResponderMode && cardNavPanel != null) {
             cardNavPanel.setVisibility(View.VISIBLE);
@@ -194,30 +270,30 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 tvNavDestination.setText("Destination: " + (destAddr != null && !destAddr.isEmpty()
                         ? destAddr : "Valencia City, Bukidnon, Philippines"));
             }
-            initGoogleMapsNavigationUi();
+            initFreeNavigationUi();
         }
 
         ImageButton ibBack = findViewById(R.id.ibBack);
         actvIncidentType = findViewById(R.id.actvIncidentType);
         etLocation = findViewById(R.id.etLocation);
-        mapWebView = findViewById(R.id.mapWebView);
+        osmMapView = findViewById(R.id.osmIncidentMapView);
         MaterialButton btnSendEmergencyReport = findViewById(R.id.btnSendEmergencyReport);
-        android.widget.TextView tvAutoLocationBadge = findViewById(R.id.tvAutoLocationBadge);
-        android.widget.TextView btnRefreshGpsLocation = findViewById(R.id.btnRefreshGpsLocation);
+        TextView tvAutoLocationBadge = findViewById(R.id.tvAutoLocationBadge);
+        TextView btnRefreshGpsLocation = findViewById(R.id.btnRefreshGpsLocation);
 
-        // Apply pre-locked GPS coordinates captured during live camera capture immediately
         if (!isDispatcherMap && getIntent().hasExtra("captured_lat") && getIntent().hasExtra("captured_lng")) {
             currentLatitude = getIntent().getDoubleExtra("captured_lat", 7.9064);
             currentLongitude = getIntent().getDoubleExtra("captured_lng", 125.0942);
             currentAccuracy = getIntent().getFloatExtra("captured_accuracy", 5.0f);
             hasReceivedLiveGps = true;
             String preAddr = getIntent().getStringExtra("captured_address");
-            if (preAddr != null && !preAddr.trim().isEmpty() && etLocation != null) {
-                etLocation.setText(preAddr);
+            if (preAddr != null && !preAddr.trim().isEmpty()) {
+                if (etLocation != null) etLocation.setText(preAddr);
+                if (tvHudAutoLocText != null) tvHudAutoLocText.setText(preAddr);
             }
             if (tvAutoLocationBadge != null) {
                 tvAutoLocationBadge.setText(String.format(Locale.US,
-                        "✅ Accident Location Auto-Detected (±%dm)", Math.max(3, Math.round(currentAccuracy))));
+                        "✓ GPS Locked (±%dm) • Drag pin to adjust", Math.max(3, Math.round(currentAccuracy))));
             }
         }
 
@@ -228,6 +304,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     tvAutoLocationBadge.setText("🛰️ Re-locking live accident GPS...");
                 }
                 checkGpsEnabledAndRequestLocation();
+                updateCitizenPinOnMap(currentLatitude, currentLongitude, currentAccuracy, true);
                 resolveAddressFromCoordinates(currentLatitude, currentLongitude);
             });
         }
@@ -251,23 +328,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             actvIncidentType.setAdapter(adapter);
         }
 
-        if (mapWebView != null) {
-            mapWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            WebSettings webSettings = mapWebView.getSettings();
-            webSettings.setJavaScriptEnabled(true);
-            webSettings.setDomStorageEnabled(true);
-            webSettings.setLoadWithOverviewMode(true);
-            webSettings.setUseWideViewPort(true);
-            webSettings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
-
-            if (isDispatcherMap) {
-                loadMultiMarkerMapHtml();
-            } else {
-                mapInitialized = true;
-                loadSingleMarkerMapHtml(currentLatitude, currentLongitude);
-                resolveAddressFromCoordinates(currentLatitude, currentLongitude);
-            }
-        }
+        setupFreeNativeMap(isDispatcherMap);
 
         if (btnSendEmergencyReport != null) {
             if (isDispatcherMap) {
@@ -284,131 +345,119 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         }
     }
 
-    private void startCitizenResponderLocationPolling() {
-        String ref = getIntent().getStringExtra("incident_ref");
-        if (ref == null || ref.trim().isEmpty()) return;
-        trackingPollRunnable = new Runnable() {
-            @Override
-            public void run() {
-                JSONObject cachedLoc = ValenciaGlobalIncidentStore.getResponderLocation(ref);
-                if (cachedLoc != null && mapWebView != null) {
-                    double rLat = cachedLoc.optDouble("latitude", 7.9064);
-                    double rLng = cachedLoc.optDouble("longitude", 125.0942);
-                    mapWebView.evaluateJavascript(
-                            "if (typeof updateResponderTracker === 'function') { updateResponderTracker(" + rLat + ", " + rLng + "); }",
-                            null
-                    );
-                    fetchRoadRouteNative(rLat, rLng, targetIncidentLat, targetIncidentLng, false);
-                }
-                ApiClient.get("/incidents/" + ref + "/responder-location", sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
-                    @Override
-                    public void onSuccess(JSONObject response) {
-                        if (response.optBoolean("live", false) && mapWebView != null) {
-                            double rLat = response.optDouble("latitude", 7.9064);
-                            double rLng = response.optDouble("longitude", 125.0942);
-                            mapWebView.evaluateJavascript(
-                                    "if (typeof updateResponderTracker === 'function') { updateResponderTracker(" + rLat + ", " + rLng + "); }",
-                                    null
-                            );
-                        }
-                    }
-                    @Override
-                    public void onError(int statusCode, String errorMessage) {}
-                });
-                trackingPollHandler.postDelayed(this, 8000);
-            }
-        };
-        trackingPollHandler.postDelayed(trackingPollRunnable, 2000);
-    }
+    private void setupFreeNativeMap(boolean isDispatcherMap) {
+        if (osmMapView == null) return;
+        osmMapView.setTileSource(TileSourceFactory.MAPNIK);
+        osmMapView.setMultiTouchControls(true);
 
-    private final class ArmsMapBridge {
-        @android.webkit.JavascriptInterface
-        public void onPinMoved(double newLat, double newLng) {
-            runOnUiThread(() -> {
-                userManuallyEditedPin = true;
-                currentLatitude = newLat;
-                currentLongitude = newLng;
-                resolveAddressFromCoordinates(newLat, newLng);
-            });
+        if (isDispatcherMap) {
+            setupDispatcherAndRoutingMap();
+        } else {
+            setupCitizenPinpointMap(currentLatitude, currentLongitude);
+            resolveAddressFromCoordinates(currentLatitude, currentLongitude);
         }
     }
 
-    @SuppressLint("JavascriptInterface")
-    private void loadSingleMarkerMapHtml(double lat, double lng) {
-        String initialAddr = (etLocation != null && etLocation.getText() != null && !etLocation.getText().toString().trim().isEmpty())
-                ? etLocation.getText().toString().trim()
-                : "Auto-detecting street & barangay...";
-        String safeInitialAddr = initialAddr.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+    private void setupCitizenPinpointMap(double lat, double lng) {
+        if (osmMapView == null) return;
+        GeoPoint startPt = new GeoPoint(lat, lng);
+        osmMapView.getController().setZoom(18.0);
+        osmMapView.getController().setCenter(startPt);
 
-        String mapHtml = "<!DOCTYPE html><html><head>" +
-                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
-                "<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\" />" +
-                "<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>" +
-                "<style>body { margin:0; padding:0; background:#f4f6f9; } #map { width:100%; height:100vh; }</style>" +
-                "</head><body>" +
-                "<div id=\"autoLocOverlay\" style=\"position:fixed;top:10px;left:10px;right:10px;z-index:9999;background:rgba(15,36,66,0.92);color:#fff;padding:8px 12px;border-radius:12px;font-family:sans-serif;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,0.25);\">" +
-                "<div style=\"color:#7DD3FC;font-size:10px;font-weight:bold;letter-spacing:0.5px;\">📍 AUTO-DETECTED ACCIDENT LOCATION</div>" +
-                "<div id=\"autoLocText\" style=\"margin-top:2px;font-weight:bold;\">" + safeInitialAddr + "</div>" +
-                "</div>" +
-                "<div id=\"map\"></div>" +
-                "<script>" +
-                "var map = L.map('map', { minZoom: 12 }).setView([" + lat + ", " + lng + "], 18);" +
-                "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {" +
-                "  maxZoom: 20," +
-                "  attribution: '&copy; OpenStreetMap'" +
-                "}).addTo(map);" +
-                "var marker = L.marker([" + lat + ", " + lng + "], {draggable: true}).addTo(map);" +
-                "var circle = L.circle([" + lat + ", " + lng + "], {color: '#DC2626', fillColor: '#DC2626', fillOpacity: 0.2, radius: 22}).addTo(map);" +
-                "var currentAddrLabel = '" + safeInitialAddr + "';" +
-                "function refreshPopup(pLat, pLng, acc) {" +
-                "  var accTxt = acc ? ' (±' + Math.round(acc) + 'm)' : '';" +
-                "  marker.bindPopup('<b>🚨 Accident Here</b><br>' + currentAddrLabel + '<br><span style=\"color:#64748B;font-size:11px;\">GPS: ' + pLat.toFixed(5) + ', ' + pLng.toFixed(5) + accTxt + '</span>').openPopup();" +
-                "  var ov = document.getElementById('autoLocText');" +
-                "  if (ov) { ov.innerHTML = currentAddrLabel + ' <span style=\"color:#93C5FD;font-weight:normal;\">(' + pLat.toFixed(5) + ', ' + pLng.toFixed(5) + ')</span>'; }" +
-                "}" +
-                "refreshPopup(" + lat + ", " + lng + ", " + Math.round(currentAccuracy) + ");" +
-                "marker.on('dragend', function(e) {" +
-                "  var pos = marker.getLatLng();" +
-                "  circle.setLatLng(pos);" +
-                "  if (window.ArmsMapBridge) { window.ArmsMapBridge.onPinMoved(pos.lat, pos.lng); }" +
-                "});" +
-                "map.on('click', function(e) {" +
-                "  marker.setLatLng(e.latlng);" +
-                "  circle.setLatLng(e.latlng);" +
-                "  if (window.ArmsMapBridge) { window.ArmsMapBridge.onPinMoved(e.latlng.lat, e.latlng.lng); }" +
-                "});" +
-                "function updateLocation(newLat, newLng, acc) {" +
-                "  map.setView([newLat, newLng], 18);" +
-                "  marker.setLatLng([newLat, newLng]);" +
-                "  circle.setLatLng([newLat, newLng]);" +
-                "  if (acc) { circle.setRadius(Math.max(12, Math.min(60, acc))); }" +
-                "  refreshPopup(newLat, newLng, acc);" +
-                "}" +
-                "function updateDetectedAddress(addrText, pLat, pLng, acc) {" +
-                "  currentAddrLabel = addrText;" +
-                "  refreshPopup(pLat, pLng, acc);" +
-                "}" +
-                "</script>" +
-                "</body></html>";
+        // Tap anywhere on the free OpenStreetMap to relocate the incident pin
+        MapEventsOverlay tapOverlay = new MapEventsOverlay(new MapEventsReceiver() {
+            @Override
+            public boolean singleTapConfirmedHelper(GeoPoint p) {
+                if (p == null) return false;
+                userManuallyEditedPin = true;
+                currentLatitude = p.getLatitude();
+                currentLongitude = p.getLongitude();
+                updateCitizenPinOnMap(currentLatitude, currentLongitude, currentAccuracy, false);
+                resolveAddressFromCoordinates(currentLatitude, currentLongitude);
+                return true;
+            }
 
-        if (mapWebView != null) {
-            try {
-                mapWebView.removeJavascriptInterface("ArmsMapBridge");
-            } catch (Exception ignored) {}
-            mapWebView.addJavascriptInterface(new ArmsMapBridge(), "ArmsMapBridge");
-            mapWebView.loadDataWithBaseURL("https://example.com", mapHtml, "text/html", "UTF-8", null);
+            @Override
+            public boolean longPressHelper(GeoPoint p) {
+                return singleTapConfirmedHelper(p);
+            }
+        });
+        osmMapView.getOverlays().add(tapOverlay);
+
+        citizenAccuracyCircle = new Polygon(osmMapView);
+        citizenAccuracyCircle.getFillPaint().setColor(Color.argb(42, 220, 38, 38));
+        citizenAccuracyCircle.getOutlinePaint().setColor(Color.parseColor("#DC2626"));
+        citizenAccuracyCircle.getOutlinePaint().setStrokeWidth(3f);
+        citizenAccuracyCircle.setPoints(Polygon.pointsAsCircle(startPt, Math.max(14.0, Math.min(55.0, currentAccuracy))));
+        osmMapView.getOverlays().add(citizenAccuracyCircle);
+
+        citizenPinMarker = new Marker(osmMapView);
+        citizenPinMarker.setPosition(startPt);
+        citizenPinMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+        citizenPinMarker.setDraggable(true);
+        citizenPinMarker.setIcon(buildMarkerCircleDrawable(Color.parseColor("#DC2626"), 30));
+        citizenPinMarker.setTitle("Accident Scene Pin");
+        citizenPinMarker.setOnMarkerClickListener((marker, mapView) -> true); // Keep HUD clean without overlapping popup
+        citizenPinMarker.setOnMarkerDragListener(new Marker.OnMarkerDragListener() {
+            @Override
+            public void onMarkerDrag(Marker marker) {
+                if (citizenAccuracyCircle != null) {
+                    citizenAccuracyCircle.setPoints(Polygon.pointsAsCircle(
+                            marker.getPosition(), Math.max(14.0, Math.min(55.0, currentAccuracy))));
+                    osmMapView.invalidate();
+                }
+            }
+
+            @Override
+            public void onMarkerDragEnd(Marker marker) {
+                GeoPoint pos = marker.getPosition();
+                userManuallyEditedPin = true;
+                currentLatitude = pos.getLatitude();
+                currentLongitude = pos.getLongitude();
+                updateCitizenPinOnMap(currentLatitude, currentLongitude, currentAccuracy, false);
+                resolveAddressFromCoordinates(currentLatitude, currentLongitude);
+            }
+
+            @Override
+            public void onMarkerDragStart(Marker marker) {}
+        });
+        osmMapView.getOverlays().add(citizenPinMarker);
+        updateHudCoordinatesText(lat, lng, currentAccuracy);
+        osmMapView.invalidate();
+    }
+
+    private void updateCitizenPinOnMap(double lat, double lng, float accuracy, boolean animateCamera) {
+        if (osmMapView == null) return;
+        GeoPoint pt = new GeoPoint(lat, lng);
+        if (citizenPinMarker != null) {
+            citizenPinMarker.setPosition(pt);
+        }
+        if (citizenAccuracyCircle != null) {
+            citizenAccuracyCircle.setPoints(Polygon.pointsAsCircle(pt, Math.max(14.0, Math.min(55.0, accuracy))));
+        }
+        if (animateCamera) {
+            osmMapView.getController().animateTo(pt, 18.0, 450L);
+        }
+        updateHudCoordinatesText(lat, lng, accuracy);
+        osmMapView.invalidate();
+    }
+
+    private void updateHudCoordinatesText(double lat, double lng, float acc) {
+        if (tvHudGpsCoords != null) {
+            tvHudGpsCoords.setText(String.format(Locale.US, "%.5f, %.5f (±%dm)", lat, lng, Math.max(3, Math.round(acc))));
         }
     }
 
     private static double[] getAgencyStationCoords(String agency) {
-        String ag = agency != null ? agency.toUpperCase() : "RED_CROSS";
-        if (ag.contains("BFP") || ag.contains("FIRE")) return new double[]{7.9118, 125.0926}; // Valencia City Fire Station
-        if (ag.contains("PNP") || ag.contains("POLICE")) return new double[]{7.9048, 125.0978}; // PNP Police Station
-        if (ag.contains("MED") || ag.contains("HOSPITAL")) return new double[]{7.9162, 125.0904}; // Valencia Medical Center
-        return new double[]{7.9018, 125.0912}; // Philippine Red Cross - Bukidnon Chapter
+        String ag = agency != null ? agency.toUpperCase(Locale.ROOT) : "RED_CROSS";
+        if (ag.contains("BFP") || ag.contains("FIRE")) return new double[]{7.9118, 125.0926};
+        if (ag.contains("PNP") || ag.contains("POLICE")) return new double[]{7.9048, 125.0978};
+        if (ag.contains("MED") || ag.contains("HOSPITAL")) return new double[]{7.9162, 125.0904};
+        return new double[]{7.9018, 125.0912};
     }
 
-    private void loadMultiMarkerMapHtml() {
+    private void setupDispatcherAndRoutingMap() {
+        if (osmMapView == null) return;
         double centerLat = getIntent().getDoubleExtra("incident_lat", 7.9064);
         double centerLng = getIntent().getDoubleExtra("incident_lng", 125.0942);
         if (centerLat < 7.75 || centerLat > 8.05 || centerLng < 124.95 || centerLng > 125.25) {
@@ -421,8 +470,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         double[] defaultStation = getAgencyStationCoords(sessionManager.getUserAgency());
         double initialViewLat = centerLat;
         double initialViewLng = centerLng;
-        int zoomLevel = getIntent().hasExtra("incident_lat") ? 16 : 14;
+        double zoomLevel = getIntent().hasExtra("incident_lat") ? 16.0 : 14.2;
 
+        boolean shouldFetchRoadRoute = false;
         if (getIntent().hasExtra("station_lat") && getIntent().hasExtra("station_lng")) {
             double sLat = getIntent().getDoubleExtra("station_lat", defaultStation[0]);
             double sLng = getIntent().getDoubleExtra("station_lng", defaultStation[1]);
@@ -437,21 +487,16 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             }
             activeStartLat = sLat;
             activeStartLng = sLng;
-            // Center initial camera on the RESPONDER'S location (not the accident report)
             initialViewLat = sLat;
             initialViewLng = sLng;
-            zoomLevel = 17;
+            zoomLevel = 17.0;
+            shouldFetchRoadRoute = true;
         }
 
-        StringBuilder markersJs = new StringBuilder();
-        markersJs.append("var valenciaBounds = L.latLngBounds([7.75, 124.95], [8.05, 125.25]);");
-        markersJs.append("var map = L.map('map', { maxBounds: valenciaBounds, maxBoundsViscosity: 1.0, minZoom: 12 }).setView([").append(initialViewLat).append(", ").append(initialViewLng).append("], ").append(zoomLevel).append(");");
-        markersJs.append("L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20 }).addTo(map);");
+        osmMapView.getController().setZoom(zoomLevel);
+        osmMapView.getController().setCenter(new GeoPoint(initialViewLat, initialViewLng));
 
         Set<String> seenRefs = new HashSet<>();
-        boolean shouldFetchRoadRoute = false;
-
-        // Always plot the selected incident passed via Intent extras (works for both API & local reports)
         if (getIntent().hasExtra("incident_lat") && getIntent().hasExtra("incident_lng")) {
             String intentRef = getIntent().getStringExtra("incident_ref");
             String intentType = getIntent().getStringExtra("incident_type");
@@ -461,131 +506,185 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             if (intentAddr == null) intentAddr = "Valencia City, Bukidnon, Philippines";
 
             seenRefs.add(intentRef);
-            String safeType = intentType.replace("_", " ").replace("'", "\\'");
-            String safeAddr = intentAddr.replace("'", "\\'");
-            String safeRef = intentRef.replace("'", "\\'");
+            Marker targetMarker = new Marker(osmMapView);
+            targetMarker.setPosition(new GeoPoint(centerLat, centerLng));
+            targetMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            targetMarker.setTitle("#" + intentRef + " • " + ResponderAgencyConfig.formatIncidentType(intentType));
+            targetMarker.setSnippet(intentAddr);
+            targetMarker.setIcon(buildMarkerCircleDrawable(Color.parseColor("#DC2626"), 30));
+            osmMapView.getOverlays().add(targetMarker);
 
-            // Do not call .openPopup() on the accident marker when in responder mode so the camera stays on the responder!
-            markersJs.append("var incidentMarker = L.marker([").append(centerLat).append(", ").append(centerLng).append("]).addTo(map)")
-                     .append(".bindPopup('<b>").append(safeType).append("</b><br>")
-                     .append(safeAddr).append("<br>Ref: #").append(safeRef).append("');");
+            if (shouldFetchRoadRoute) {
+                GeoPoint unitPt = new GeoPoint(activeStartLat, activeStartLng);
+                trackerTrailPoints.clear();
+                trackerTrailPoints.add(unitPt);
 
-            if (getIntent().hasExtra("station_lat") && getIntent().hasExtra("station_lng")) {
-                double stationLat = activeStartLat;
-                double stationLng = activeStartLng;
-                shouldFetchRoadRoute = true;
-                String agencyLabel = (sessionManager.getUserAgency() != null ? sessionManager.getUserAgency() : "Responder").replace("'", "\\'");
+                trackerTrailLine = new Polyline();
+                trackerTrailLine.setPoints(trackerTrailPoints);
+                trackerTrailLine.getOutlinePaint().setColor(Color.parseColor("#38BDF8"));
+                trackerTrailLine.getOutlinePaint().setStrokeWidth(8f);
+                trackerTrailLine.getOutlinePaint().setPathEffect(new DashPathEffect(new float[]{14f, 12f}, 0f));
+                osmMapView.getOverlays().add(trackerTrailLine);
 
-                markersJs.append("var stationMarker = L.circleMarker([").append(stationLat).append(", ").append(stationLng)
-                         .append("], {radius: 11, color: '#FFFFFF', weight: 3, fillColor: '#2563EB', fillOpacity: 1.0}).addTo(map)")
-                         .append(".bindPopup('<b>").append(agencyLabel).append(" Unit (Your Location)</b><br>Valencia City, Bukidnon').openPopup();");
-                markersJs.append("var activeRouteCasing = null;");
-                markersJs.append("var activeRouteLine = null;");
-                markersJs.append("var trackerTrailCoords = [[").append(stationLat).append(", ").append(stationLng).append("]];");
-                markersJs.append("var trackerTrailLine = L.polyline(trackerTrailCoords, {color: '#38BDF8', weight: 4, opacity: 0.75, dashArray: '6, 6'}).addTo(map);");
-
-                // Google Maps style layered blue road navigation renderer called natively from Java
-                markersJs.append("function renderNativeRoadRoute(coords, infoHtml, focusResponder) {")
-                         .append("  if (activeRouteCasing) { map.removeLayer(activeRouteCasing); }")
-                         .append("  if (activeRouteLine) { map.removeLayer(activeRouteLine); }")
-                         .append("  var badge = document.getElementById('routeInfoBadge');")
-                         .append("  if (badge && infoHtml) { badge.innerHTML = infoHtml; badge.style.display = 'block'; }")
-                         .append("  if (coords && coords.length >= 2) {")
-                         .append("    activeRouteCasing = L.polyline(coords, {color: '#1E3A8A', weight: 10, opacity: 0.9, lineCap: 'round', lineJoin: 'round'}).addTo(map);")
-                         .append("    activeRouteLine = L.polyline(coords, {color: '#2563EB', weight: 6, opacity: 1.0, lineCap: 'round', lineJoin: 'round'}).addTo(map);")
-                         .append("    if (focusResponder) {")
-                         .append("      map.setView(stationMarker.getLatLng(), 18, {animate: true});")
-                         .append("    } else {")
-                         .append("      map.setView(stationMarker.getLatLng(), 17, {animate: true});")
-                         .append("    }")
-                         .append("  }")
-                         .append("}");
-
-                markersJs.append("function updateResponderTracker(newLat, newLng) {")
-                         .append("  stationMarker.setLatLng([newLat, newLng]);")
-                         .append("  trackerTrailCoords.push([newLat, newLng]);")
-                         .append("  trackerTrailLine.setLatLngs(trackerTrailCoords);")
-                         .append("}");
-                markersJs.append("function focusNavigationCamera(lat, lng, zoom) {")
-                         .append("  map.setView([lat, lng], zoom || 18, {animate: true});")
-                         .append("}");
-                markersJs.append("function fitFullRouteOverview() {")
-                         .append("  if (activeRouteLine) { map.fitBounds(activeRouteLine.getBounds(), {padding: [48, 48]}); }")
-                         .append("}");
+                String agencyLabel = sessionManager.getUserAgency() != null ? sessionManager.getUserAgency() : "Responder";
+                responderUnitMarker = new Marker(osmMapView);
+                responderUnitMarker.setPosition(unitPt);
+                responderUnitMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+                responderUnitMarker.setTitle(agencyLabel + " Unit (Live GPS)");
+                responderUnitMarker.setSnippet("Valencia City, Bukidnon");
+                responderUnitMarker.setIcon(buildMarkerCircleDrawable(Color.parseColor("#2563EB"), 26));
+                osmMapView.getOverlays().add(responderUnitMarker);
             }
         }
 
-        try {
-            JSONArray globalReports = ValenciaGlobalIncidentStore.getReports();
-            JSONArray localReports = sessionManager.getLocalReports();
+        List<JSONObject> cityReports = ResponderAgencyConfig.collectAllCityAccidents(sessionManager, null, null);
+        for (JSONObject rep : cityReports) {
+            String ref = rep.optString("incident_reference", "");
+            if (ref.isEmpty() || seenRefs.contains(ref)) continue;
+            seenRefs.add(ref);
+            double lat = rep.optDouble("latitude", Double.NaN);
+            double lng = rep.optDouble("longitude", Double.NaN);
+            if (Double.isNaN(lat) || Double.isNaN(lng)) continue;
 
-            long now = System.currentTimeMillis();
-            long oneMonthMillis = 30L * 24 * 60 * 60 * 1000L;
+            String status = ResponderAgencyConfig.normalizeStatus(rep.optString("current_status", "PENDING"));
+            if ("REJECTED".equals(status) || "CANCELLED".equals(status)) continue;
 
-            if (globalReports != null) {
-                for (int i = 0; i < globalReports.length(); i++) {
-                    JSONObject rep = globalReports.getJSONObject(i);
-                    String ref = rep.optString("incident_reference", "");
-                    long t = rep.optLong("timestamp_millis", now);
-                    if (!ref.isEmpty() && !seenRefs.contains(ref) && (now - t <= oneMonthMillis)) {
-                        seenRefs.add(ref);
-                        double lat = rep.optDouble("latitude", 7.9064);
-                        double lng = rep.optDouble("longitude", 125.0942);
-                        String type = rep.optString("incident_type", "EMERGENCY").replace("_", " ").replace("'", "\\'");
-                        String address = rep.optString("landmark_address", "Valencia City").replace("'", "\\'");
+            int color = ("RESOLVED".equals(status) || "COMPLETED".equals(status))
+                    ? Color.parseColor("#16865C")
+                    : ("PENDING".equals(status) ? Color.parseColor("#D97706") : Color.parseColor("#DC2626"));
 
-                        markersJs.append("L.marker([").append(lat).append(", ").append(lng).append("]).addTo(map)")
-                                 .append(".bindPopup('<b>").append(type).append("</b><br>")
-                                 .append(address).append("<br>Ref: #").append(ref.replace("'", "\\'")).append("');");
-                    }
-                }
-            }
-            if (localReports != null) {
-                for (int i = 0; i < localReports.length(); i++) {
-                    JSONObject rep = localReports.getJSONObject(i);
-                    String ref = rep.optString("incident_reference", "");
-                    long t = rep.optLong("timestamp_millis", now);
-                    if (!ref.isEmpty() && !seenRefs.contains(ref) && (now - t <= oneMonthMillis)) {
-                        seenRefs.add(ref);
-                        double lat = rep.optDouble("latitude", 7.9064);
-                        double lng = rep.optDouble("longitude", 125.0942);
-                        String type = rep.optString("incident_type", "EMERGENCY").replace("_", " ").replace("'", "\\'");
-                        String address = rep.optString("landmark_address", "Valencia City").replace("'", "\\'");
-
-                        markersJs.append("L.marker([").append(lat).append(", ").append(lng).append("]).addTo(map)")
-                                 .append(".bindPopup('<b>").append(type).append("</b><br>")
-                                 .append(address).append("<br>Ref: #").append(ref.replace("'", "\\'")).append("');");
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-
-        String mapHtml = "<!DOCTYPE html><html><head>" +
-                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
-                "<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\" />" +
-                "<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>" +
-                "<style>body { margin:0; padding:0; background:#f4f6f9; } #map { width:100%; height:100vh; }</style>" +
-                "</head><body>" +
-                "<div id=\"routeInfoBadge\" style=\"display:none;position:fixed;top:12px;left:12px;z-index:9999;background:#142B4A;color:#fff;padding:8px 14px;border-radius:12px;font-family:sans-serif;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,0.25);\"></div>" +
-                "<div id=\"map\"></div>" +
-                "<script>" +
-                markersJs.toString() +
-                "</script>" +
-                "</body></html>";
-
-        if (mapWebView != null) {
-            final boolean fetchAfterLoad = shouldFetchRoadRoute;
-            mapWebView.setWebViewClient(new android.webkit.WebViewClient() {
-                @Override
-                public void onPageFinished(WebView view, String url) {
-                    super.onPageFinished(view, url);
-                    if (fetchAfterLoad) {
-                        fetchRoadRouteNative(activeStartLat, activeStartLng, targetIncidentLat, targetIncidentLng, true);
-                    }
-                }
-            });
-            mapWebView.loadDataWithBaseURL("https://example.com", mapHtml, "text/html", "UTF-8", null);
+            Marker m = new Marker(osmMapView);
+            m.setPosition(new GeoPoint(lat, lng));
+            m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            m.setTitle("#" + ref + " • " + ResponderAgencyConfig.formatIncidentType(rep.optString("incident_type", "EMERGENCY")));
+            m.setSnippet(rep.optString("landmark_address", "Valencia City"));
+            m.setIcon(buildMarkerCircleDrawable(color, 22));
+            osmMapView.getOverlays().add(m);
         }
+
+        osmMapView.invalidate();
+        if (shouldFetchRoadRoute) {
+            fetchRoadRouteNative(activeStartLat, activeStartLng, targetIncidentLat, targetIncidentLng, true);
+        }
+    }
+
+    private Drawable buildMarkerCircleDrawable(int fillColor, int dpSize) {
+        float density = getResources().getDisplayMetrics().density;
+        int px = Math.round(dpSize * density);
+        Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+
+        Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        haloPaint.setColor(Color.argb(55, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor)));
+        haloPaint.setStyle(Paint.Style.FILL);
+
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setColor(Color.WHITE);
+        borderPaint.setStyle(Paint.Style.FILL);
+
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        fillPaint.setStyle(Paint.Style.FILL);
+
+        float half = px / 2f;
+        float outerPinRadius = half * 0.78f;
+        float stroke = 2.8f * density;
+        canvas.drawCircle(half, half, half, haloPaint);
+        canvas.drawCircle(half, half, outerPinRadius, borderPaint);
+        canvas.drawCircle(half, half, outerPinRadius - stroke, fillPaint);
+        return new BitmapDrawable(getResources(), bmp);
+    }
+
+    private void updateNativeResponderTracker(double newLat, double newLng, boolean focusCamera) {
+        if (osmMapView == null) return;
+        GeoPoint pt = new GeoPoint(newLat, newLng);
+        if (responderUnitMarker != null) {
+            responderUnitMarker.setPosition(pt);
+        }
+        trackerTrailPoints.add(pt);
+        if (trackerTrailLine != null) {
+            trackerTrailLine.setPoints(trackerTrailPoints);
+        }
+        if (focusCamera) {
+            osmMapView.getController().animateTo(pt, 18.0, 400L);
+        }
+        osmMapView.invalidate();
+    }
+
+    private void renderNativeRoadRouteOnMap(List<double[]> points, String infoSummary, boolean focusResponder) {
+        if (osmMapView == null) return;
+        if (activeRouteCasing != null) osmMapView.getOverlays().remove(activeRouteCasing);
+        if (activeRouteLine != null) osmMapView.getOverlays().remove(activeRouteLine);
+
+        if (points != null && points.size() >= 2) {
+            List<GeoPoint> geoPts = new ArrayList<>(points.size());
+            for (double[] p : points) {
+                geoPts.add(new GeoPoint(p[0], p[1]));
+            }
+
+            activeRouteCasing = new Polyline();
+            activeRouteCasing.setPoints(geoPts);
+            activeRouteCasing.getOutlinePaint().setColor(Color.parseColor("#1E3A8A"));
+            activeRouteCasing.getOutlinePaint().setStrokeWidth(16f);
+            activeRouteCasing.getOutlinePaint().setStrokeCap(Paint.Cap.ROUND);
+            activeRouteCasing.getOutlinePaint().setStrokeJoin(Paint.Join.ROUND);
+
+            activeRouteLine = new Polyline();
+            activeRouteLine.setPoints(geoPts);
+            activeRouteLine.getOutlinePaint().setColor(Color.parseColor("#2563EB"));
+            activeRouteLine.getOutlinePaint().setStrokeWidth(10f);
+            activeRouteLine.getOutlinePaint().setStrokeCap(Paint.Cap.ROUND);
+            activeRouteLine.getOutlinePaint().setStrokeJoin(Paint.Join.ROUND);
+
+            osmMapView.getOverlays().add(0, activeRouteLine);
+            osmMapView.getOverlays().add(0, activeRouteCasing);
+
+            if (responderUnitMarker != null) {
+                osmMapView.getController().animateTo(responderUnitMarker.getPosition(), focusResponder ? 18.0 : 17.0, 450L);
+            }
+        }
+
+        if (tvRouteInfoBadge != null) {
+            if (!isNavigating && infoSummary != null && !infoSummary.isEmpty()) {
+                tvRouteInfoBadge.setText(infoSummary);
+                tvRouteInfoBadge.setVisibility(View.VISIBLE);
+            } else {
+                tvRouteInfoBadge.setVisibility(View.GONE);
+            }
+        }
+        osmMapView.invalidate();
+    }
+
+    private void startCitizenResponderLocationPolling() {
+        String ref = getIntent().getStringExtra("incident_ref");
+        if (ref == null || ref.trim().isEmpty()) return;
+        trackingPollRunnable = new Runnable() {
+            @Override
+            public void run() {
+                JSONObject cachedLoc = ValenciaGlobalIncidentStore.getResponderLocation(ref);
+                if (cachedLoc != null) {
+                    double rLat = cachedLoc.optDouble("latitude", 7.9064);
+                    double rLng = cachedLoc.optDouble("longitude", 125.0942);
+                    updateNativeResponderTracker(rLat, rLng, false);
+                    fetchRoadRouteNative(rLat, rLng, targetIncidentLat, targetIncidentLng, false);
+                }
+                ApiClient.get("/incidents/" + ref + "/responder-location", sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (response.optBoolean("live", false)) {
+                            double rLat = response.optDouble("latitude", 7.9064);
+                            double rLng = response.optDouble("longitude", 125.0942);
+                            updateNativeResponderTracker(rLat, rLng, false);
+                        }
+                    }
+                    @Override
+                    public void onError(int statusCode, String errorMessage) {}
+                });
+                trackingPollHandler.postDelayed(this, 8000);
+            }
+        };
+        trackingPollHandler.postDelayed(trackingPollRunnable, 2000);
     }
 
     private void fetchRoadRouteNative(double sLat, double sLng, double eLat, double eLng, boolean force) {
@@ -599,10 +698,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     "https://routing.openstreetmap.de/routed-car/route/v1/driving/" + sLng + "," + sLat + ";" + eLng + "," + eLat + "?overview=full&geometries=geojson&steps=true"
             };
 
-            String coordsJsArray = null;
-            String infoHtml = null;
-            final java.util.List<NavStep> parsedSteps = new java.util.ArrayList<>();
-            final java.util.List<double[]> parsedPoints = new java.util.ArrayList<>();
+            String infoSummary = null;
+            final List<NavStep> parsedSteps = new ArrayList<>();
+            final List<double[]> parsedPoints = new ArrayList<>();
             double parsedTotalDist = 0.0;
             double parsedTotalDur = 0.0;
 
@@ -650,20 +748,12 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                             JSONArray rawCoords = geom != null ? geom.optJSONArray("coordinates") : null;
                             if (rawCoords != null && rawCoords.length() >= 2) {
                                 parsedPoints.clear();
-                                StringBuilder arr = new StringBuilder("[");
                                 for (int i = 0; i < rawCoords.length(); i++) {
                                     JSONArray pt = rawCoords.getJSONArray(i);
-                                    double pLat = pt.getDouble(1);
-                                    double pLng = pt.getDouble(0);
-                                    parsedPoints.add(new double[]{pLat, pLng});
-                                    if (i > 0) arr.append(",");
-                                    arr.append("[").append(pLat).append(",").append(pLng).append("]");
+                                    parsedPoints.add(new double[]{pt.getDouble(1), pt.getDouble(0)});
                                 }
-                                arr.append("]");
-                                coordsJsArray = arr.toString();
                                 String firstInstr = !parsedSteps.isEmpty() ? parsedSteps.get(0).instruction : "Follow blue road route";
-                                String safeStep = firstInstr.replace("'", "\\'").replace("\"", "");
-                                infoHtml = kmStr + " km &bull; " + mins + " min<br><span style=\\'font-weight:normal;font-size:11px;\\'>" + safeStep + "</span>";
+                                infoSummary = kmStr + " km • " + mins + " min — " + firstInstr;
                                 break;
                             }
                         }
@@ -674,7 +764,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 }
             }
 
-            if (coordsJsArray == null) {
+            if (parsedPoints.size() < 2) {
                 double directDist = haversineMeters(sLat, sLng, eLat, eLng);
                 parsedTotalDist = directDist;
                 parsedTotalDur = Math.max(60.0, (directDist / 1000.0) / 35.0 * 3600.0);
@@ -690,16 +780,15 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 directStep.lng = eLng;
                 parsedSteps.clear();
                 parsedSteps.add(directStep);
-                coordsJsArray = "[[" + sLat + "," + sLng + "],[" + eLat + "," + eLng + "]]";
-                infoHtml = String.format(Locale.US, "%.2f km", directDist / 1000.0) + " (Offline Direct Route)";
+                infoSummary = String.format(Locale.US, "%.2f km (Offline Direct Route)", directDist / 1000.0);
             }
 
-            final String finalCoords = coordsJsArray;
-            final String finalInfo = infoHtml;
+            final String finalInfo = infoSummary;
             final double finalDist = parsedTotalDist;
             final double finalDur = parsedTotalDur;
 
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 totalRouteDistanceMeters = finalDist;
                 totalRouteDurationSeconds = finalDur;
                 navSteps.clear();
@@ -714,26 +803,15 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     updateActiveTurnBanner();
                 }
 
-                if (mapWebView != null) {
-                    mapWebView.evaluateJavascript(
-                            "if (typeof renderNativeRoadRoute === 'function') { renderNativeRoadRoute(" + finalCoords + ", '" + (isNavigating ? "" : finalInfo) + "', " + isNavigating + "); }",
-                            null
-                    );
-                    if (isNavigating) {
-                        mapWebView.evaluateJavascript(
-                                "var b=document.getElementById('routeInfoBadge');if(b){b.style.display='none';}",
-                                null
-                        );
-                    }
-                }
+                renderNativeRoadRouteOnMap(routePolylinePoints, finalInfo, isNavigating);
             });
         });
     }
 
     private void checkGpsEnabledAndRequestLocation() {
         if (locationManager != null && !locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            new AlertDialog.Builder(this)
-                .setTitle("📍 GPS Location Required")
+            new MaterialAlertDialogBuilder(this)
+                .setTitle("GPS Location Required")
                 .setMessage("Please enable device GPS / Location services to capture your precise live accident coordinates for emergency responders.")
                 .setPositiveButton("Open Settings", (dialog, which) -> {
                     Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
@@ -761,10 +839,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     onLocationChanged(best);
                 }
 
-                // High-precision frequency
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 0.1f, this);
                 locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 500, 0.1f, this);
-                Toast.makeText(this, "🛰️ Locking high-accuracy GPS fix...", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Toast.makeText(this, "GPS error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -780,7 +856,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         boolean insideValencia = (lat >= 7.75 && lat <= 8.05 && lng >= 124.95 && lng <= 125.25);
         boolean inPhilippines = (lat >= 4.5 && lat <= 21.5 && lng >= 116.0 && lng <= 127.0);
 
-        // In Responder Mode, never let out-of-bounds emulator GPS snap the responder onto the accident report (7.9064, 125.0942)!
         if (isResponderMode && !insideValencia) {
             return;
         }
@@ -799,30 +874,17 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         currentAccuracy = location.hasAccuracy() ? location.getAccuracy() : 3.0f;
         hasReceivedLiveGps = true;
 
-        if (mapWebView != null) {
-            if (isResponderMode && !isCitizenTrackingMode) {
-                activeStartLat = currentLatitude;
-                activeStartLng = currentLongitude;
-                mapWebView.evaluateJavascript(
-                        "if (typeof updateResponderTracker === 'function') { updateResponderTracker(" + currentLatitude + ", " + currentLongitude + "); }",
-                        null
-                );
-                if (isNavigating && !isSimulatingDrive) {
-                    updateNavigationProgress(currentLatitude, currentLongitude);
-                }
-                fetchRoadRouteNative(currentLatitude, currentLongitude, targetIncidentLat, targetIncidentLng, false);
-                pushLiveResponderLocation(currentLatitude, currentLongitude);
-            } else if (!isResponderMode) {
-                if (!mapInitialized) {
-                    mapInitialized = true;
-                    loadSingleMarkerMapHtml(currentLatitude, currentLongitude);
-                } else {
-                    mapWebView.evaluateJavascript(
-                            "if (typeof updateLocation === 'function') { updateLocation(" + currentLatitude + ", " + currentLongitude + ", " + currentAccuracy + "); }",
-                            null
-                    );
-                }
+        if (isResponderMode && !isCitizenTrackingMode) {
+            activeStartLat = currentLatitude;
+            activeStartLng = currentLongitude;
+            updateNativeResponderTracker(currentLatitude, currentLongitude, false);
+            if (isNavigating && !isSimulatingDrive) {
+                updateNavigationProgress(currentLatitude, currentLongitude);
             }
+            fetchRoadRouteNative(currentLatitude, currentLongitude, targetIncidentLat, targetIncidentLng, false);
+            pushLiveResponderLocation(currentLatitude, currentLongitude);
+        } else if (!isResponderMode) {
+            updateCitizenPinOnMap(currentLatitude, currentLongitude, currentAccuracy, true);
         }
 
         resolveAddressFromCoordinates(currentLatitude, currentLongitude);
@@ -866,10 +928,10 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private void resolveAddressFromCoordinates(final double lat, final double lng) {
         if (isResponderMode) return;
 
-        // Immediately show offline nearest-barangay estimate only if field is still empty
         if (etLocation != null && (etLocation.getText() == null || etLocation.getText().toString().trim().isEmpty())) {
             String instantEstimate = inferNearestValenciaBarangay(lat, lng) + ", Valencia City, Bukidnon, Philippines";
             etLocation.setText(instantEstimate);
+            if (tvHudAutoLocText != null) tvHudAutoLocText.setText(instantEstimate);
         }
 
         routeExecutor.execute(() -> {
@@ -882,32 +944,22 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             }
 
             final String finalAddress = resolved;
-            latestAutoAddress = finalAddress;
 
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (etLocation != null) {
                     etLocation.setText(finalAddress);
                 }
-                android.widget.TextView tvBadge = findViewById(R.id.tvAutoLocationBadge);
-                if (tvBadge != null) {
-                    String prefix = userManuallyEditedPin
-                            ? "📌 Pin Adjusted: "
-                            : String.format(Locale.US, "✅ Auto-Located (±%dm): ", Math.max(3, Math.round(currentAccuracy)));
-                    String shortLabel = finalAddress.contains(",")
-                            ? finalAddress.substring(0, Math.min(finalAddress.length(), finalAddress.indexOf(",", finalAddress.indexOf(",") + 1) > 0
-                                    ? finalAddress.indexOf(",", finalAddress.indexOf(",") + 1)
-                                    : finalAddress.length()))
-                            : finalAddress;
-                    tvBadge.setText(prefix + shortLabel);
+                if (tvHudAutoLocText != null) {
+                    tvHudAutoLocText.setText(finalAddress);
                 }
-                if (mapWebView != null && !isResponderMode) {
-                    String safeJsAddr = finalAddress.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
-                    mapWebView.evaluateJavascript(
-                            "if (typeof updateDetectedAddress === 'function') { updateDetectedAddress('"
-                                    + safeJsAddr + "', " + lat + ", " + lng + ", " + currentAccuracy + "); }",
-                            null
-                    );
+                updateHudCoordinatesText(lat, lng, currentAccuracy);
+                TextView tvBadge = findViewById(R.id.tvAutoLocationBadge);
+                if (tvBadge != null) {
+                    String statusLabel = userManuallyEditedPin
+                            ? String.format(Locale.US, "📌 Pin Adjusted (%.5f, %.5f)", lat, lng)
+                            : String.format(Locale.US, "✓ Free OSM GPS Locked (±%dm) • Drag pin to adjust", Math.max(3, Math.round(currentAccuracy)));
+                    tvBadge.setText(statusLabel);
                 }
             });
         });
@@ -925,7 +977,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 String city = address.getLocality();
                 String province = address.getSubAdminArea() != null ? address.getSubAdminArea() : address.getAdminArea();
 
-                List<String> parts = new java.util.ArrayList<>();
+                List<String> parts = new ArrayList<>();
                 if (feature != null && !feature.trim().isEmpty() && !feature.contains("+") && !feature.matches("^[0-9\\-]+$")) {
                     parts.add(feature.trim());
                 }
@@ -946,7 +998,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     parts.add(province.trim());
                 }
                 if (!parts.isEmpty()) {
-                    return android.text.TextUtils.join(", ", parts);
+                    return TextUtils.join(", ", parts);
                 }
             }
         } catch (Exception ignored) {}
@@ -976,7 +1028,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 JSONObject root = new JSONObject(sb.toString());
                 JSONObject addr = root.optJSONObject("address");
                 if (addr != null) {
-                    List<String> parts = new java.util.ArrayList<>();
+                    List<String> parts = new ArrayList<>();
                     String amenity = addr.optString("amenity", addr.optString("building", "")).trim();
                     String road = addr.optString("road", addr.optString("highway", "")).trim();
                     String brgy = addr.optString("suburb", addr.optString("village", addr.optString("quarter", addr.optString("neighbourhood", "")))).trim();
@@ -990,7 +1042,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     if (!prov.isEmpty() && !parts.contains(prov)) parts.add(prov);
 
                     if (!parts.isEmpty()) {
-                        return android.text.TextUtils.join(", ", parts);
+                        return TextUtils.join(", ", parts);
                     }
                 }
                 String display = root.optString("display_name", "").trim();
@@ -1058,22 +1110,22 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     for (int j = 0; j < allChips.length; j++) {
                         if (allChips[j] == null) continue;
                         boolean active = (j == idx);
-                        allChips[j].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                                Color.parseColor(active ? "#142B4A" : "#FFFFFF")));
-                        allChips[j].setTextColor(Color.parseColor(active ? "#FFFFFF" : "#142B4A"));
+                        allChips[j].setBackgroundTintList(ColorStateList.valueOf(
+                                Color.parseColor(active ? "#0F2442" : "#FFFFFF")));
+                        allChips[j].setTextColor(Color.parseColor(active ? "#FFFFFF" : "#0F2442"));
                     }
                     if (idx == 1 && selectedInjuredCount == 0) {
                         selectedInjuredCount = 1;
-                        android.widget.TextView tvInj = findViewById(R.id.tvInjuredCount);
+                        TextView tvInj = findViewById(R.id.tvInjuredCount);
                         if (tvInj != null) tvInj.setText("1");
                     }
                 });
             }
         }
 
-        android.widget.TextView btnVMinus = findViewById(R.id.btnVehiclesMinus);
-        android.widget.TextView btnVPlus = findViewById(R.id.btnVehiclesPlus);
-        android.widget.TextView tvVCount = findViewById(R.id.tvVehiclesCount);
+        TextView btnVMinus = findViewById(R.id.btnVehiclesMinus);
+        TextView btnVPlus = findViewById(R.id.btnVehiclesPlus);
+        TextView tvVCount = findViewById(R.id.tvVehiclesCount);
         if (btnVMinus != null) {
             btnVMinus.setOnClickListener(v -> {
                 selectedVehiclesCount = Math.max(0, selectedVehiclesCount - 1);
@@ -1087,9 +1139,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             });
         }
 
-        android.widget.TextView btnIMinus = findViewById(R.id.btnInjuredMinus);
-        android.widget.TextView btnIPlus = findViewById(R.id.btnInjuredPlus);
-        android.widget.TextView tvICount = findViewById(R.id.tvInjuredCount);
+        TextView btnIMinus = findViewById(R.id.btnInjuredMinus);
+        TextView btnIPlus = findViewById(R.id.btnInjuredPlus);
+        TextView tvICount = findViewById(R.id.tvInjuredCount);
         if (btnIMinus != null) {
             btnIMinus.setOnClickListener(v -> {
                 selectedInjuredCount = Math.max(0, selectedInjuredCount - 1);
@@ -1121,38 +1173,95 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
     private void confirmAndSendReport() {
         String typeDisplay = actvIncidentType != null ? actvIncidentType.getText().toString().trim() : "Road Accident / Collision";
-        String location = etLocation != null && etLocation.getText() != null
+        String location = etLocation != null && etLocation.getText() != null && !etLocation.getText().toString().trim().isEmpty()
                 ? etLocation.getText().toString().trim()
                 : "Barangay Poblacion, Valencia City, Bukidnon, Philippines";
         String extraNotes = etQuickDetails != null && etQuickDetails.getText() != null
                 ? etQuickDetails.getText().toString().trim() : "";
         boolean hasPhotoEvidence = photoBase64 != null && !photoBase64.isEmpty();
-        String mediaSummary = hasVideo ? "Video attached" : (hasPhotoEvidence ? "Photo attached" : "GPS Location Only");
+        String mediaSummary = hasVideo ? "Video" : (hasPhotoEvidence ? "Photo" : "GPS Only");
 
         String icePhone = sessionManager.getEmergencyContactPhone();
         String iceName = sessionManager.getEmergencyContactName();
         String bloodType = sessionManager.getBloodType();
 
-        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this)
-                .setTitle("Review Emergency Report")
-                .setMessage("Incident Type: " + typeDisplay
-                        + "\nLocation: " + location
-                        + "\nVehicles: " + selectedVehiclesCount + "  •  Injured: " + selectedInjuredCount
-                        + (bloodType.isEmpty() ? "" : "\nReporter Blood Type: " + bloodType)
-                        + (extraNotes.isEmpty() ? "" : "\nNotes: " + extraNotes)
-                        + "\nCoordinates: " + String.format(Locale.getDefault(), "%.5f, %.5f", currentLatitude, currentLongitude)
-                        + "\nEvidence: " + mediaSummary)
-                .setPositiveButton("Confirm & Send", (dialog, which) -> sendEmergencyReportToResponders(false))
-                .setNeutralButton(icePhone.isEmpty() ? "Send + SMS Family" : "Send + SMS " + (iceName.isEmpty() ? "ICE" : iceName),
-                        (dialog, which) -> sendEmergencyReportToResponders(true))
-                .setNegativeButton("Edit", (dialog, which) -> dialog.dismiss());
-        dialogBuilder.show();
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_review_emergency_report, null);
+        TextView tvType = dialogView.findViewById(R.id.tvReviewIncidentType);
+        TextView tvLoc = dialogView.findViewById(R.id.tvReviewLocation);
+        TextView tvCoords = dialogView.findViewById(R.id.tvReviewCoordinates);
+        TextView tvVehicles = dialogView.findViewById(R.id.tvReviewVehicles);
+        TextView tvInjured = dialogView.findViewById(R.id.tvReviewInjured);
+        View boxInjured = dialogView.findViewById(R.id.boxReviewInjured);
+        TextView tvEvidence = dialogView.findViewById(R.id.tvReviewEvidence);
+        TextView tvExtra = dialogView.findViewById(R.id.tvReviewExtraInfo);
+        MaterialButton btnConfirm = dialogView.findViewById(R.id.btnDialogConfirmSend);
+        MaterialButton btnSendSms = dialogView.findViewById(R.id.btnDialogSendWithSms);
+        MaterialButton btnEdit = dialogView.findViewById(R.id.btnDialogEditReport);
+
+        if (tvType != null) tvType.setText(typeDisplay);
+        if (tvLoc != null) tvLoc.setText(location);
+        if (tvCoords != null) {
+            tvCoords.setText(String.format(Locale.US, "GPS: %.5f, %.5f (±%dm)",
+                    currentLatitude, currentLongitude, Math.max(3, Math.round(currentAccuracy))));
+        }
+        if (tvVehicles != null) tvVehicles.setText(String.valueOf(selectedVehiclesCount));
+        if (tvInjured != null) {
+            tvInjured.setText(String.valueOf(selectedInjuredCount));
+            tvInjured.setTextColor(Color.parseColor(selectedInjuredCount > 0 ? "#B91C1C" : "#0F2442"));
+        }
+        if (boxInjured != null && selectedInjuredCount > 0) {
+            boxInjured.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#FEE2E2")));
+        }
+        if (tvEvidence != null) tvEvidence.setText(mediaSummary);
+
+        StringBuilder extraBuilder = new StringBuilder();
+        if (!extraNotes.isEmpty()) {
+            extraBuilder.append("Notes: ").append(extraNotes);
+        }
+        if (!bloodType.isEmpty()) {
+            if (extraBuilder.length() > 0) extraBuilder.append("  •  ");
+            extraBuilder.append("Blood Type: ").append(bloodType);
+        }
+        if (tvExtra != null && extraBuilder.length() > 0) {
+            tvExtra.setText(extraBuilder.toString());
+            tvExtra.setVisibility(View.VISIBLE);
+        }
+
+        if (btnSendSms != null) {
+            String smsLabel = (!icePhone.isEmpty() && !iceName.isEmpty())
+                    ? "Send + SMS " + iceName
+                    : "Send + SMS Family";
+            btnSendSms.setText(smsLabel);
+        }
+
+        AlertDialog reviewDialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+
+        if (reviewDialog.getWindow() != null) {
+            reviewDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        if (btnConfirm != null) {
+            btnConfirm.setOnClickListener(v -> {
+                reviewDialog.dismiss();
+                sendEmergencyReportToResponders(false);
+            });
+        }
+        if (btnSendSms != null) {
+            btnSendSms.setOnClickListener(v -> {
+                reviewDialog.dismiss();
+                sendEmergencyReportToResponders(true);
+            });
+        }
+        if (btnEdit != null) {
+            btnEdit.setOnClickListener(v -> reviewDialog.dismiss());
+        }
+
+        reviewDialog.show();
     }
 
     private void sendEmergencyReportToResponders(boolean alsoOpenFamilySms) {
-        // DO NOT overwrite currentLatitude and currentLongitude with stale getLastKnownLocation!
-        // We strictly lock onto the precise live currentLatitude and currentLongitude already established by onLocationChanged().
-
         String typeDisplay = actvIncidentType != null ? actvIncidentType.getText().toString() : "Road Accident / Collision";
         String location = etLocation != null && etLocation.getText() != null ? etLocation.getText().toString().trim() : "Barangay Poblacion, Valencia City";
         int vehiclesCount = selectedVehiclesCount;
@@ -1172,7 +1281,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             descBuilder.append(extraNotes).append(" • ");
         }
         if (!bloodType.isEmpty() || !medNotes.isEmpty()) {
-            descBuilder.append("[🏥 Medical: ")
+            descBuilder.append("[Medical: ")
                     .append(bloodType.isEmpty() ? "" : "Blood " + bloodType + " ")
                     .append(medNotes)
                     .append("] • ");
@@ -1182,8 +1291,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         }
         descBuilder.append("GPS (")
                 .append(String.format(Locale.US, "%.5f, %.5f", currentLatitude, currentLongitude)).append(").");
-        if (photoBase64 != null && !photoBase64.isEmpty()) descBuilder.append(" [📸 Photo Attached]");
-        if (hasVideo) descBuilder.append(" [🎥 Video Attached]");
+        if (photoBase64 != null && !photoBase64.isEmpty()) descBuilder.append(" [Photo Attached]");
+        if (hasVideo) descBuilder.append(" [Video Attached]");
         String description = descBuilder.toString();
 
         final String incidentType;
@@ -1196,9 +1305,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         String incidentRef = "RPT-" + (10000 + (System.currentTimeMillis() % 89999));
 
-        // INSTANT LOCAL SAVE & GLOBAL STORE BRIDGE WITH MEDIA & EXACT LIVE GPS
         sessionManager.saveLocalReportWithFullDetails(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri, vehiclesCount, peopleCount, injuredCount);
-        
+
         try {
             JSONObject globalObj = new JSONObject();
             globalObj.put("incident_reference", incidentRef);
@@ -1222,7 +1330,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
             JSONObject alertObj = new JSONObject();
             alertObj.put("title", "🚨 Accident Report Submitted: #" + incidentRef);
-            alertObj.put("message", "Your " + incidentType.replace("_", " ").toLowerCase() + " report has been submitted.");
+            alertObj.put("message", "Your " + incidentType.replace("_", " ").toLowerCase(Locale.ROOT) + " report has been submitted.");
             alertObj.put("timestamp", new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date()));
             sessionManager.saveAlertNotification(alertObj);
             ValenciaGlobalIncidentStore.addNotification(alertObj);
@@ -1251,9 +1359,11 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         if (alsoOpenFamilySms) {
             try {
                 String smsTarget = !icePhone.isEmpty() ? icePhone : "";
-                String mapsUrl = String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", currentLatitude, currentLongitude);
+                String osmUrl = String.format(Locale.US,
+                        "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=18/%.6f/%.6f",
+                        currentLatitude, currentLongitude, currentLatitude, currentLongitude);
                 String smsBody = "🚨 EMERGENCY SOS (" + incidentRef + "): I reported a "
-                        + typeDisplay + " at " + location + ". Live GPS: " + mapsUrl;
+                        + typeDisplay + " at " + location + ". Live Free Map: " + osmUrl;
                 Intent smsIntent = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + smsTarget));
                 smsIntent.putExtra("sms_body", smsBody);
                 startActivity(smsIntent);
@@ -1262,7 +1372,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         finish();
 
-        // Upload to Node.js Backend via Multer multipart/form-data (`/api/reports` or `/api/reports/guest`)
         try {
             JSONArray selResponders = new JSONArray();
             selResponders.put("PNP");
@@ -1310,15 +1419,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         } catch (Exception ignored) {}
     }
 
-    private int parseSafeInt(TextInputEditText et, int fallback) {
-        if (et == null || et.getText() == null) return fallback;
-        try {
-            return Integer.parseInt(et.getText().toString().trim());
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -1331,7 +1431,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         }
     }
 
-    private void initGoogleMapsNavigationUi() {
+    private void initFreeNavigationUi() {
         navTts = new android.speech.tts.TextToSpeech(this, status -> {
             if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
                 navTts.setLanguage(Locale.US);
@@ -1354,11 +1454,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         if (btnRecenterNav != null) {
             btnRecenterNav.setOnClickListener(v -> {
-                if (mapWebView != null) {
-                    mapWebView.evaluateJavascript(
-                            "if (typeof focusNavigationCamera === 'function') { focusNavigationCamera(" + activeStartLat + ", " + activeStartLng + ", 18); }",
-                            null
-                    );
+                if (osmMapView != null) {
+                    osmMapView.getController().animateTo(new GeoPoint(activeStartLat, activeStartLng), 18.0, 400L);
                 }
             });
         }
@@ -1367,23 +1464,13 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             btnSimulateNav.setOnClickListener(v -> toggleSimulatedDrive());
         }
 
-        if (btnOpenExternalMaps != null) {
-            btnOpenExternalMaps.setOnClickListener(v -> {
-                try {
-                    android.net.Uri gmmIntentUri = android.net.Uri.parse(
-                            String.format(Locale.US, "google.navigation:q=%.6f,%.6f", targetIncidentLat, targetIncidentLng));
-                    Intent mapIntent = new Intent(Intent.ACTION_VIEW, gmmIntentUri);
-                    mapIntent.setPackage("com.google.android.apps.maps");
-                    if (mapIntent.resolveActivity(getPackageManager()) != null) {
-                        startActivity(mapIntent);
-                    } else {
-                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                                String.format(Locale.US, "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f",
-                                        targetIncidentLat, targetIncidentLng))));
-                    }
-                } catch (Exception e) {
-                    Toast.makeText(this, "Could not launch external maps.", Toast.LENGTH_SHORT).show();
-                }
+        if (btnToggleSatelliteNav != null) {
+            btnToggleSatelliteNav.setOnClickListener(v -> {
+                if (osmMapView == null) return;
+                isSatelliteLayer = !isSatelliteLayer;
+                osmMapView.setTileSource(isSatelliteLayer ? FREE_SATELLITE_TILES : TileSourceFactory.MAPNIK);
+                btnToggleSatelliteNav.setText(isSatelliteLayer ? "Road Map" : "Satellite");
+                osmMapView.invalidate();
             });
         }
 
@@ -1431,18 +1518,15 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         if (rlMapTopBar != null) rlMapTopBar.setVisibility(View.GONE);
         if (cardNavBanner != null) cardNavBanner.setVisibility(View.VISIBLE);
         if (layoutMapNavControls != null) layoutMapNavControls.setVisibility(View.VISIBLE);
+        if (tvRouteInfoBadge != null) tvRouteInfoBadge.setVisibility(View.GONE);
 
         if (btnStartNavigation != null) {
             btnStartNavigation.setText("Exit Navigation");
-            btnStartNavigation.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#DC2626")));
+            btnStartNavigation.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#DC2626")));
         }
 
-        if (mapWebView != null) {
-            mapWebView.evaluateJavascript("var b=document.getElementById('routeInfoBadge');if(b){b.style.display='none';}", null);
-            mapWebView.evaluateJavascript(
-                    "if (typeof focusNavigationCamera === 'function') { focusNavigationCamera(" + activeStartLat + ", " + activeStartLng + ", 18); }",
-                    null
-            );
+        if (osmMapView != null) {
+            osmMapView.getController().animateTo(new GeoPoint(activeStartLat, activeStartLng), 18.0, 450L);
         }
 
         updateActiveTurnBanner();
@@ -1452,7 +1536,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             speakInstruction("Starting navigation toward the accident location in Valencia City.");
         }
 
-        // Automatically begin real-time step-by-step road guidance along the route
         if (!isSimulatingDrive && routePolylinePoints.size() >= 2) {
             toggleSimulatedDrive();
         }
@@ -1469,12 +1552,15 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         if (btnStartNavigation != null) {
             btnStartNavigation.setText("Start Navigation");
-            btnStartNavigation.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#1D4ED8")));
+            btnStartNavigation.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#1D4ED8")));
         }
 
         updateBottomNavSummary(totalRouteDistanceMeters, totalRouteDurationSeconds);
-        if (mapWebView != null) {
-            mapWebView.evaluateJavascript("if (typeof fitFullRouteOverview === 'function') { fitFullRouteOverview(); }", null);
+        if (osmMapView != null && activeRouteLine != null && activeRouteLine.getActualPoints().size() >= 2) {
+            try {
+                BoundingBox box = BoundingBox.fromGeoPoints(activeRouteLine.getActualPoints());
+                osmMapView.zoomToBoundingBox(box, true, 80);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -1523,13 +1609,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         activeStartLat = curLat;
         activeStartLng = curLng;
 
-        if (mapWebView != null) {
-            mapWebView.evaluateJavascript(
-                    "if (typeof updateResponderTracker === 'function') { updateResponderTracker(" + curLat + ", " + curLng + "); }" +
-                    "if (typeof focusNavigationCamera === 'function') { focusNavigationCamera(" + curLat + ", " + curLng + ", 18); }",
-                    null
-            );
-        }
+        updateNativeResponderTracker(curLat, curLng, true);
 
         double distToDest = haversineMeters(curLat, curLng, targetIncidentLat, targetIncidentLng);
         if (distToDest <= 30.0) {
@@ -1544,7 +1624,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             return;
         }
 
-        // Advance current turn step if within 35 meters of the next maneuver point
         if (currentStepIndex + 1 < navSteps.size()) {
             NavStep nextStep = navSteps.get(currentStepIndex + 1);
             double distToNext = haversineMeters(curLat, curLng, nextStep.lat, nextStep.lng);
@@ -1558,7 +1637,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             }
         }
 
-        // Update live remaining distance & estimated arrival time
         double estRemainingDur = totalRouteDistanceMeters > 1.0
                 ? totalRouteDurationSeconds * Math.min(1.0, distToDest / totalRouteDistanceMeters)
                 : Math.max(60.0, (distToDest / 1000.0) / 35.0 * 3600.0);
@@ -1614,8 +1692,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             NavStep s = navSteps.get(i);
             items[i] = s.turnIcon + "  " + s.instruction + "  (" + formatDistanceShort(s.distanceMeters) + ")";
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Turn-by-Turn Directions")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Turn-by-Turn Directions (Free OSRM)")
                 .setItems(items, null)
                 .setPositiveButton("Close", null)
                 .show();
@@ -1686,6 +1764,22 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
                 * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (osmMapView != null) {
+            osmMapView.onResume();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (osmMapView != null) {
+            osmMapView.onPause();
+        }
     }
 
     @Override

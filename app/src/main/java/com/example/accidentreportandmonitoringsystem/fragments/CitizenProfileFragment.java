@@ -20,6 +20,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.EditProfileActivity;
 import com.example.accidentreportandmonitoringsystem.HelpSupportActivity;
@@ -28,14 +29,18 @@ import com.example.accidentreportandmonitoringsystem.SettingsActivity;
 import com.example.accidentreportandmonitoringsystem.WelcomeActivity;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.Locale;
 
 public class CitizenProfileFragment extends Fragment {
 
     private SessionManager sessionManager;
     private ImageView ivProfileAvatar;
+    private TextView tvProfileName, tvProfileEmail, tvProfileRole;
+    private TextView tvSubPersonalDetails, tvSubAddress, tvSubContact, tvSubEmergencyContact, tvSubMedicalInfo;
     private ActivityResultLauncher<Intent> imagePickerLauncher;
     private long lastClickTime = 0;
 
@@ -46,21 +51,22 @@ public class CitizenProfileFragment extends Fragment {
 
         sessionManager = new SessionManager(requireContext());
 
-        TextView tvProfileName = view.findViewById(R.id.tvProfileName);
-        TextView tvProfileRole = view.findViewById(R.id.tvProfileRole);
+        tvProfileName = view.findViewById(R.id.tvProfileName);
+        tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
+        tvProfileRole = view.findViewById(R.id.tvProfileRole);
+        tvSubPersonalDetails = view.findViewById(R.id.tvSubPersonalDetails);
+        tvSubAddress = view.findViewById(R.id.tvSubAddress);
+        tvSubContact = view.findViewById(R.id.tvSubContact);
+        tvSubEmergencyContact = view.findViewById(R.id.tvSubEmergencyContact);
+        tvSubMedicalInfo = view.findViewById(R.id.tvSubMedicalInfo);
+
         MaterialButton btnSignOut = view.findViewById(R.id.btnSignOut);
+        MaterialButton btnQuickEdit = view.findViewById(R.id.btnQuickEditProfile);
         ImageButton btnProfileSettings = view.findViewById(R.id.btnProfileSettings);
         FrameLayout frameAvatarContainer = view.findViewById(R.id.frameAvatarContainer);
         ivProfileAvatar = view.findViewById(R.id.ivProfileAvatar);
 
-        if (tvProfileName != null) {
-            tvProfileName.setText(sessionManager.getUserName());
-        }
-
-        if (tvProfileRole != null) {
-            tvProfileRole.setText(sessionManager.getUserRole());
-        }
-
+        refreshProfileTexts();
         loadSavedProfilePicture();
 
         imagePickerLauncher = registerForActivityResult(
@@ -77,15 +83,8 @@ public class CitizenProfileFragment extends Fragment {
                             if (bitmap != null) {
                                 Bitmap scaledBitmap = scaleBitmap(bitmap, 300);
                                 saveImageLocally(scaledBitmap);
-
-                                if (ivProfileAvatar != null) {
-                                    ivProfileAvatar.post(() -> {
-                                        ivProfileAvatar.setImageBitmap(scaledBitmap);
-                                        ivProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                                        ivProfileAvatar.requestLayout();
-                                    });
-                                }
-                                Toast.makeText(requireContext(), "🖼️ Profile picture updated successfully!", Toast.LENGTH_SHORT).show();
+                                applyCustomAvatarBitmap(scaledBitmap);
+                                Toast.makeText(requireContext(), "Profile picture updated!", Toast.LENGTH_SHORT).show();
                             }
                         } catch (Exception e) {
                             Toast.makeText(requireContext(), "Error saving image: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -104,12 +103,15 @@ public class CitizenProfileFragment extends Fragment {
             });
         }
 
+        if (btnQuickEdit != null) {
+            btnQuickEdit.setOnClickListener(v -> openEditProfile());
+        }
+
         if (btnProfileSettings != null) {
             btnProfileSettings.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                Intent intent = new Intent(requireContext(), SettingsActivity.class);
-                startActivity(intent);
+                startActivity(new Intent(requireContext(), SettingsActivity.class));
             });
         }
 
@@ -119,12 +121,19 @@ public class CitizenProfileFragment extends Fragment {
             btnSignOut.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                sessionManager.clearSession();
-                Toast.makeText(requireContext(), "Signed out successfully", Toast.LENGTH_SHORT).show();
-                Intent intent = new Intent(requireContext(), WelcomeActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                requireActivity().finish();
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Sign Out")
+                        .setMessage("Are you sure you want to sign out of your ARMS Citizen account?")
+                        .setPositiveButton("Sign Out", (d, w) -> {
+                            sessionManager.clearSession();
+                            Toast.makeText(requireContext(), "Signed out successfully", Toast.LENGTH_SHORT).show();
+                            Intent intent = new Intent(requireContext(), WelcomeActivity.class);
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(intent);
+                            requireActivity().finish();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
             });
         }
 
@@ -134,7 +143,77 @@ public class CitizenProfileFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshProfileTexts();
         loadSavedProfilePicture();
+    }
+
+    private void refreshProfileTexts() {
+        if (sessionManager == null) return;
+        String name = sessionManager.getUserName();
+        String email = sessionManager.getUserEmail();
+        String phone = sessionManager.getUserPhone();
+        String role = sessionManager.getUserRole();
+        String address = sessionManager.getUserAddress();
+        String iceName = sessionManager.getEmergencyContactName();
+        String icePhone = sessionManager.getEmergencyContactPhone();
+        String bloodType = sessionManager.getBloodType();
+        String medNotes = sessionManager.getMedicalNotes();
+
+        if (tvProfileName != null) {
+            tvProfileName.setText(name);
+        }
+        if (tvProfileEmail != null) {
+            tvProfileEmail.setText(email != null && !email.trim().isEmpty() ? email : "Valencia City Citizen");
+        }
+        if (tvProfileRole != null) {
+            String formattedRole = (role == null || role.trim().isEmpty() || "CITIZEN".equalsIgnoreCase(role.trim()))
+                    ? "✓ VERIFIED CITIZEN"
+                    : "✓ " + role.trim().toUpperCase(Locale.ROOT);
+            tvProfileRole.setText(formattedRole);
+        }
+
+        if (tvSubPersonalDetails != null) {
+            tvSubPersonalDetails.setText(name + " • Verified Account");
+        }
+        if (tvSubAddress != null) {
+            tvSubAddress.setText(address != null && !address.trim().isEmpty()
+                    ? address
+                    : "Tap to add your Valencia City barangay & street");
+        }
+        if (tvSubContact != null) {
+            String contactSummary = (phone != null && !phone.trim().isEmpty() ? phone : "No phone")
+                    + (email != null && !email.trim().isEmpty() ? " • " + email : "");
+            tvSubContact.setText(contactSummary);
+        }
+        if (tvSubEmergencyContact != null) {
+            if (icePhone != null && !icePhone.trim().isEmpty()) {
+                tvSubEmergencyContact.setText((iceName != null && !iceName.isEmpty() ? iceName + " • " : "ICE: ") + icePhone);
+            } else {
+                tvSubEmergencyContact.setText("Tap to set family / ICE emergency SMS number");
+            }
+        }
+        if (tvSubMedicalInfo != null) {
+            if ((bloodType != null && !bloodType.isEmpty()) || (medNotes != null && !medNotes.isEmpty())) {
+                String medSummary = (bloodType != null && !bloodType.isEmpty() ? "Blood Type " + bloodType : "")
+                        + ((bloodType != null && !bloodType.isEmpty() && medNotes != null && !medNotes.isEmpty()) ? " • " : "")
+                        + (medNotes != null ? medNotes : "");
+                tvSubMedicalInfo.setText(medSummary);
+            } else {
+                tvSubMedicalInfo.setText("Blood type, allergies & medical notes for EMS");
+            }
+        }
+    }
+
+    private void applyCustomAvatarBitmap(Bitmap bitmap) {
+        if (ivProfileAvatar == null || bitmap == null) return;
+        ivProfileAvatar.post(() -> {
+            ImageViewCompat.setImageTintList(ivProfileAvatar, null);
+            ivProfileAvatar.clearColorFilter();
+            ivProfileAvatar.setPadding(0, 0, 0, 0);
+            ivProfileAvatar.setImageBitmap(bitmap);
+            ivProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            ivProfileAvatar.requestLayout();
+        });
     }
 
     private void loadSavedProfilePicture() {
@@ -144,11 +223,7 @@ public class CitizenProfileFragment extends Fragment {
                 byte[] decodedBytes = Base64.decode(savedAvatar, Base64.DEFAULT);
                 Bitmap decodedBitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
                 if (decodedBitmap != null) {
-                    ivProfileAvatar.post(() -> {
-                        ivProfileAvatar.setImageBitmap(decodedBitmap);
-                        ivProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                        ivProfileAvatar.requestLayout();
-                    });
+                    applyCustomAvatarBitmap(decodedBitmap);
                 }
             }
         } catch (Exception ignored) {}
@@ -185,14 +260,26 @@ public class CitizenProfileFragment extends Fragment {
         setupMenuRow(view, R.id.menuEmergencyContact);
         setupMenuRow(view, R.id.menuMedicalInfo);
         setupMenuRow(view, R.id.menuSecurity);
-        setupMenuRow(view, R.id.menuNotificationsSetting);
+
+        View menuNotif = view.findViewById(R.id.menuNotificationsSetting);
+        if (menuNotif != null) {
+            menuNotif.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), SettingsActivity.class));
+            });
+        }
 
         View menuPrivacy = view.findViewById(R.id.menuPrivacy);
         if (menuPrivacy != null) {
             menuPrivacy.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                Toast.makeText(requireContext(), "Privacy Policy: All data encrypted & secure.", Toast.LENGTH_SHORT).show();
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Privacy & Data Protection")
+                        .setMessage("Your personal details, live GPS coordinates, and incident media are encrypted in transit and shared strictly with authorized Valencia City emergency responder agencies (PNP, Red Cross, BFP, and Valencia Medical Center) for emergency dispatch.")
+                        .setPositiveButton("Got It", null)
+                        .show();
             });
         }
 
@@ -201,8 +288,7 @@ public class CitizenProfileFragment extends Fragment {
             menuHelp.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                Intent intent = new Intent(requireContext(), HelpSupportActivity.class);
-                startActivity(intent);
+                startActivity(new Intent(requireContext(), HelpSupportActivity.class));
             });
         }
 
@@ -211,7 +297,11 @@ public class CitizenProfileFragment extends Fragment {
             menuAbout.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                Toast.makeText(requireContext(), "ARMS (Accident Report & Monitoring System) v1.0.0 - Valencia City", Toast.LENGTH_LONG).show();
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("About ARMS")
+                        .setMessage("Accident Report & Monitoring System (ARMS) v1.0.0\nValencia City, Bukidnon\n\nConnecting citizens directly with PNP, Philippine Red Cross, Valencia City Fire Station (BFP), and Valencia Medical Center with real-time GPS dispatch and photo/video evidence.")
+                        .setPositiveButton("Close", null)
+                        .show();
             });
         }
     }
@@ -219,12 +309,13 @@ public class CitizenProfileFragment extends Fragment {
     private void setupMenuRow(View view, int id) {
         View row = view.findViewById(id);
         if (row != null) {
-            row.setOnClickListener(v -> {
-                if (System.currentTimeMillis() - lastClickTime < 800) return;
-                lastClickTime = System.currentTimeMillis();
-                Intent intent = new Intent(requireContext(), EditProfileActivity.class);
-                startActivity(intent);
-            });
+            row.setOnClickListener(v -> openEditProfile());
         }
+    }
+
+    private void openEditProfile() {
+        if (System.currentTimeMillis() - lastClickTime < 800) return;
+        lastClickTime = System.currentTimeMillis();
+        startActivity(new Intent(requireContext(), EditProfileActivity.class));
     }
 }

@@ -11,8 +11,8 @@ import com.google.android.material.textfield.TextInputEditText;
 public class EditProfileActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
-    private TextInputEditText etEditName, etEditEmail, etEditPhone;
-    private TextInputEditText etIceContactName, etIceContactPhone, etBloodType, etMedicalNotes;
+    private TextInputEditText etEditName, etEditEmail, etEditPhone, etEditAddress;
+    private TextInputEditText etEditIceName, etEditIcePhone, etEditBloodType, etEditMedicalNotes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -25,10 +25,11 @@ public class EditProfileActivity extends AppCompatActivity {
         etEditName = findViewById(R.id.etEditName);
         etEditEmail = findViewById(R.id.etEditEmail);
         etEditPhone = findViewById(R.id.etEditPhone);
-        etIceContactName = findViewById(R.id.etIceContactName);
-        etIceContactPhone = findViewById(R.id.etIceContactPhone);
-        etBloodType = findViewById(R.id.etBloodType);
-        etMedicalNotes = findViewById(R.id.etMedicalNotes);
+        etEditAddress = findViewById(R.id.etEditAddress);
+        etEditIceName = findViewById(R.id.etEditIceName);
+        etEditIcePhone = findViewById(R.id.etEditIcePhone);
+        etEditBloodType = findViewById(R.id.etEditBloodType);
+        etEditMedicalNotes = findViewById(R.id.etEditMedicalNotes);
         MaterialButton btnSaveProfile = findViewById(R.id.btnSaveProfile);
 
         if (ibBack != null) {
@@ -38,29 +39,32 @@ public class EditProfileActivity extends AppCompatActivity {
         if (etEditName != null) etEditName.setText(sessionManager.getUserName());
         if (etEditEmail != null) etEditEmail.setText(sessionManager.getUserEmail());
         if (etEditPhone != null) etEditPhone.setText(sessionManager.getUserPhone());
-        if (etIceContactName != null) etIceContactName.setText(sessionManager.getEmergencyContactName());
-        if (etIceContactPhone != null) etIceContactPhone.setText(sessionManager.getEmergencyContactPhone());
-        if (etBloodType != null) etBloodType.setText(sessionManager.getBloodType());
-        if (etMedicalNotes != null) etMedicalNotes.setText(sessionManager.getMedicalNotes());
+        if (etEditAddress != null) etEditAddress.setText(sessionManager.getUserAddress());
+        if (etEditIceName != null) etEditIceName.setText(sessionManager.getEmergencyContactName());
+        if (etEditIcePhone != null) etEditIcePhone.setText(sessionManager.getEmergencyContactPhone());
+        if (etEditBloodType != null) etEditBloodType.setText(sessionManager.getBloodType());
+        if (etEditMedicalNotes != null) etEditMedicalNotes.setText(sessionManager.getMedicalNotes());
 
         if (btnSaveProfile != null) {
             btnSaveProfile.setOnClickListener(v -> {
-                String name = textOf(etEditName);
-                String email = textOf(etEditEmail);
-                String phone = textOf(etEditPhone);
-                String iceName = textOf(etIceContactName);
-                String icePhone = textOf(etIceContactPhone);
-                String blood = textOf(etBloodType);
-                String medNotes = textOf(etMedicalNotes);
+                String name = getTextSafe(etEditName);
+                String email = getTextSafe(etEditEmail);
+                String phone = getTextSafe(etEditPhone);
+                String address = getTextSafe(etEditAddress);
+                String iceName = getTextSafe(etEditIceName);
+                String icePhone = getTextSafe(etEditIcePhone);
+                String bloodType = getTextSafe(etEditBloodType);
+                String medNotes = getTextSafe(etEditMedicalNotes);
 
                 if (!name.isEmpty()) {
                     sessionManager.saveUserName(name);
                     if (!email.isEmpty()) sessionManager.saveUserEmail(email);
                     if (!phone.isEmpty()) sessionManager.saveUserPhone(phone);
+                    sessionManager.saveUserAddress(address);
                     sessionManager.saveEmergencyContact(iceName, icePhone);
-                    sessionManager.saveMedicalInfo(blood, medNotes);
+                    sessionManager.saveMedicalInfo(bloodType, medNotes);
 
-                    Toast.makeText(this, "✅ Profile & Emergency Medical Info saved!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
                     finish();
                 } else {
                     Toast.makeText(this, "Name cannot be empty", Toast.LENGTH_SHORT).show();
@@ -69,7 +73,7 @@ public class EditProfileActivity extends AppCompatActivity {
         }
     }
 
-    private String textOf(TextInputEditText et) {
-        return et != null && et.getText() != null ? et.getText().toString().trim() : "";
+    private String getTextSafe(TextInputEditText editText) {
+        return editText != null && editText.getText() != null ? editText.getText().toString().trim() : "";
     }
 }

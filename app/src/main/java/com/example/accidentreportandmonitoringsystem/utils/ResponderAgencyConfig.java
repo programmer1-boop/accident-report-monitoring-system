@@ -510,6 +510,58 @@ public class ResponderAgencyConfig {
         return result;
     }
 
+    /**
+     * Collects ALL deduplicated accident reports across Valencia City (Pending, Active, and Resolved)
+     * across every agency for Head Responder & Command map monitoring.
+     */
+    public static List<JSONObject> collectAllCityAccidents(
+            SessionManager sessionManager,
+            @Nullable JSONArray apiReports,
+            @Nullable JSONArray apiDispatches
+    ) {
+        List<JSONObject> result = new ArrayList<>();
+        Set<String> seenRefs = new HashSet<>();
+
+        JSONArray[] sources = new JSONArray[]{
+                apiReports,
+                apiDispatches,
+                ValenciaGlobalIncidentStore.getReports(),
+                sessionManager != null ? sessionManager.getLocalReports() : null,
+                ValenciaGlobalIncidentStore.getResolvedHistory(),
+                sessionManager != null ? sessionManager.getResolvedHistory() : null
+        };
+
+        for (JSONArray arr : sources) {
+            if (arr == null) continue;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject rep = arr.optJSONObject(i);
+                if (rep == null) continue;
+                String ref = rep.optString("incident_reference",
+                        rep.optString("report_id", rep.optString("id", ""))).trim();
+                if (ref.isEmpty() || seenRefs.contains(ref)) continue;
+
+                try {
+                    JSONObject copy = new JSONObject(rep.toString());
+                    if (!copy.has("incident_reference") || copy.optString("incident_reference", "").isEmpty()) {
+                        copy.put("incident_reference", ref);
+                    }
+                    if (sessionManager != null && sessionManager.isIncidentResolved(ref)) {
+                        String st = normalizeStatus(copy.optString("current_status", copy.optString("status", "")));
+                        if (!"REFERRED".equals(st)) {
+                            copy.put("current_status", "RESOLVED");
+                        }
+                    }
+                    seenRefs.add(ref);
+                    result.add(copy);
+                } catch (Exception e) {
+                    seenRefs.add(ref);
+                    result.add(rep);
+                }
+            }
+        }
+        return result;
+    }
+
     public boolean belongsToAgency(JSONObject report, boolean fromDirectApi) {
         if (fromDirectApi) return true;
         String assigned = report.optString("assigned_responders", "").toUpperCase(Locale.ROOT).trim();

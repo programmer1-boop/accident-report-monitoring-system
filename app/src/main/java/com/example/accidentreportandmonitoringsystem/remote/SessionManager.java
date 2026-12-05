@@ -34,6 +34,10 @@ public class SessionManager {
     private static final String KEY_RESPONDER_NOTES_MAP = "responder_notes_map_json";
     private static final String KEY_RESPONDER_CHECKLIST_MAP = "responder_checklist_map_json";
     private static final String KEY_MEMBER_ASSIGNMENTS_MAP = "responder_member_assignments_json";
+    private static final String KEY_ICE_NAME = "citizen_ice_contact_name";
+    private static final String KEY_ICE_PHONE = "citizen_ice_contact_phone";
+    private static final String KEY_BLOOD_TYPE = "citizen_blood_type";
+    private static final String KEY_MEDICAL_NOTES = "citizen_medical_notes";
 
     private final Context context;
     private final SharedPreferences pref;
@@ -131,6 +135,34 @@ public class SessionManager {
 
     public String getUserAddress() {
         return pref.getString(KEY_USER_ADDRESS, "");
+    }
+
+    public void saveEmergencyContact(String name, String phone) {
+        editor.putString(KEY_ICE_NAME, name != null ? name.trim() : "");
+        editor.putString(KEY_ICE_PHONE, phone != null ? phone.trim() : "");
+        editor.apply();
+    }
+
+    public String getEmergencyContactName() {
+        return pref.getString(KEY_ICE_NAME, "");
+    }
+
+    public String getEmergencyContactPhone() {
+        return pref.getString(KEY_ICE_PHONE, "");
+    }
+
+    public void saveMedicalInfo(String bloodType, String medicalNotes) {
+        editor.putString(KEY_BLOOD_TYPE, bloodType != null ? bloodType.trim() : "");
+        editor.putString(KEY_MEDICAL_NOTES, medicalNotes != null ? medicalNotes.trim() : "");
+        editor.apply();
+    }
+
+    public String getBloodType() {
+        return pref.getString(KEY_BLOOD_TYPE, "");
+    }
+
+    public String getMedicalNotes() {
+        return pref.getString(KEY_MEDICAL_NOTES, "");
     }
 
     public void saveFcmToken(String fcmToken) {
@@ -612,34 +644,6 @@ public class SessionManager {
             }
         } catch (Exception ignored) {}
         return out;
-    }
-
-    public void saveEmergencyContact(String name, String phone) {
-        editor.putString("ice_contact_name", name != null ? name.trim() : "");
-        editor.putString("ice_contact_phone", phone != null ? phone.trim() : "");
-        editor.apply();
-    }
-
-    public String getEmergencyContactName() {
-        return pref.getString("ice_contact_name", "");
-    }
-
-    public String getEmergencyContactPhone() {
-        return pref.getString("ice_contact_phone", "");
-    }
-
-    public void saveMedicalInfo(String bloodType, String medicalNotes) {
-        editor.putString("user_blood_type", bloodType != null ? bloodType.trim() : "");
-        editor.putString("user_medical_notes", medicalNotes != null ? medicalNotes.trim() : "");
-        editor.apply();
-    }
-
-    public String getBloodType() {
-        return pref.getString("user_blood_type", "");
-    }
-
-    public String getMedicalNotes() {
-        return pref.getString("user_medical_notes", "");
     }
 
     public void setPrefPushNotifications(boolean enabled) {
