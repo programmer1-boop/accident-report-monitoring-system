@@ -68,18 +68,6 @@
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnToggleMapLayer"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="Satellite"
-                android:textColor="#FDE68A"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRefreshMapPins"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
@@ -201,6 +189,19 @@
             android:id="@+id/osmMapView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/tvMapAttribution"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="8dp"
+            android:background="#EFFFFFFF"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="3dp"
+            android:text="Imagery © Esri, Maxar, Earthstar Geographics"
+            android:textColor="#475569"
+            android:textSize="9sp" />
 
         <!-- Legend Floating Card -->
         <com.google.android.material.card.MaterialCardView

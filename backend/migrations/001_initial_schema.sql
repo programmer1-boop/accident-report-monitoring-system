@@ -243,6 +243,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_assignment_per_incident
 CREATE INDEX IF NOT EXISTS idx_assignments_team_status
     ON incident_assignments (responder_team_id, assignment_status);
 
+CREATE TABLE IF NOT EXISTS responder_live_locations (
+    incident_reference VARCHAR(100) PRIMARY KEY
+        REFERENCES incidents(incident_reference) ON DELETE CASCADE,
+    responder_id UUID NOT NULL
+        REFERENCES profiles(id) ON DELETE RESTRICT,
+    agency_type VARCHAR(100) NOT NULL
+        CHECK (agency_type IN ('PNP', 'RED_CROSS', 'BFP', 'MEDICAL_EMS')),
+    latitude NUMERIC(10, 7) NOT NULL
+        CHECK (latitude BETWEEN 7.75 AND 8.05),
+    longitude NUMERIC(10, 7) NOT NULL
+        CHECK (longitude BETWEEN 124.95 AND 125.25),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Backend must create/reassign assignments in a transaction and
 -- handle unique-constraint conflicts. A partial unique index protects
 -- the one-active-assignment rule even under concurrent requests.

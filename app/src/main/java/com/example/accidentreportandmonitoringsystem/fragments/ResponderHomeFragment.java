@@ -27,6 +27,7 @@ import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
+import com.example.accidentreportandmonitoringsystem.maps.ArmsMapTileSources;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
@@ -36,7 +37,6 @@ import com.google.android.material.card.MaterialCardView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.osmdroid.config.Configuration;
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
@@ -245,7 +245,7 @@ public class ResponderHomeFragment extends Fragment {
         }
 
         if (osmHeadMiniMap != null && osmHeadMiniMap.getOverlays().isEmpty()) {
-            osmHeadMiniMap.setTileSource(TileSourceFactory.MAPNIK);
+            osmHeadMiniMap.setTileSource(ArmsMapTileSources.satellite());
             osmHeadMiniMap.setMultiTouchControls(true);
             osmHeadMiniMap.getController().setZoom(14.0);
             osmHeadMiniMap.getController().setCenter(new GeoPoint(agencyConfig.stationLat, agencyConfig.stationLng));
@@ -359,7 +359,7 @@ public class ResponderHomeFragment extends Fragment {
         if (tvHeadMapCountActive != null) tvHeadMapCountActive.setText("Active: " + activeCount);
         if (tvHeadMapCountResolved != null) tvHeadMapCountResolved.setText("Done: " + resolvedCount);
         if (tvHeadMapSubtitle != null) {
-            tvHeadMapSubtitle.setText("Free OpenStreetMap • " + totalMonitored + " accident(s) monitored");
+            tvHeadMapSubtitle.setText("Satellite imagery • " + totalMonitored + " accident(s) monitored");
         }
 
         if (firstActivePoint != null) {

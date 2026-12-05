@@ -2,12 +2,30 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const { getUserExtraMeta } = require('../services/fcmService');
 const fallbackAuthStore = require('../services/fallbackAuthStore');
+const crypto = require('crypto');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'arms_default_jwt_secret_valencia_2026';
+const configuredJwtSecret = process.env.JWT_SECRET;
+if (process.env.NODE_ENV === 'production'
+  && (!configuredJwtSecret || Buffer.byteLength(configuredJwtSecret, 'utf8') < 32)) {
+  throw new Error('JWT_SECRET must be configured with at least 32 bytes in production.');
+}
+const JWT_SECRET = configuredJwtSecret || crypto.randomBytes(32).toString('hex');
+
+function inferResponderRank(user, extra = {}) {
+  const explicitRank = String(extra.responder_rank || user.responder_rank || '').toUpperCase();
+  if (explicitRank === 'HEAD' || explicitRank === 'MEMBER') return explicitRank;
+
+  const email = String(user.email || '').toLowerCase();
+  if (email.includes('.member@')) return 'MEMBER';
+  if (['pnp@arms.gov.ph', 'redcross@arms.gov.ph', 'fire@arms.gov.ph', 'medical@arms.gov.ph'].includes(email)) {
+    return 'HEAD';
+  }
+  return 'MEMBER';
+}
 
 /**
  * Middleware: Verify JWT Bearer Token and load current user account status from PostgreSQL
- * (with automatic runtime fallback when PostgreSQL is not yet configured).
+ * (with a development-only runtime fallback when PostgreSQL is not configured).
  */
 async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -39,10 +57,7 @@ async function authenticateToken(req, res, next) {
         return res.status(403).json({ error: 'Account is suspended or deactivated. Contact ARMS administrator.' });
       }
       const extra = getUserExtraMeta(user.id);
-      const emailLower = String(user.email || '').toLowerCase();
-      const inferredRank = user.role === 'RESPONDER'
-        ? (extra.responder_rank || decoded.responder_rank || (emailLower.includes('.member@') ? 'MEMBER' : 'HEAD'))
-        : null;
+      const inferredRank = user.role === 'RESPONDER' ? inferResponderRank(user, extra) : null;
       req.user = {
         ...user,
         agency_type: decoded.agency_type || extra.agency_type || null,
@@ -52,8 +67,15 @@ async function authenticateToken(req, res, next) {
       };
       return next();
     }
-  } catch (_) {
-    // PostgreSQL not running/configured yet — fall through to runtime store
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Auth] PostgreSQL profile lookup failed:', error.message);
+      return res.status(503).json({ error: 'Authentication service is temporarily unavailable' });
+    }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(401).json({ error: 'User account no longer exists' });
   }
 
   const fbUser = fallbackAuthStore.findById(decoded.id);
@@ -62,9 +84,7 @@ async function authenticateToken(req, res, next) {
       return res.status(403).json({ error: 'Account is suspended or deactivated. Contact ARMS administrator.' });
     }
     const extra = getUserExtraMeta(fbUser.id);
-    const inferredRank = fbUser.role === 'RESPONDER'
-      ? (fbUser.responder_rank || extra.responder_rank || decoded.responder_rank || 'HEAD')
-      : null;
+    const inferredRank = fbUser.role === 'RESPONDER' ? inferResponderRank(fbUser, extra) : null;
     req.user = {
       id: fbUser.id,
       full_name: fbUser.full_name,
@@ -96,5 +116,6 @@ function requireRole(...allowedRoles) {
 module.exports = {
   authenticateToken,
   requireRole,
-  JWT_SECRET
+  JWT_SECRET,
+  inferResponderRank
 };

@@ -2,6 +2,7 @@ package com.example.accidentreportandmonitoringsystem;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -39,6 +40,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.example.accidentreportandmonitoringsystem.maps.ArmsMapTileSources;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
@@ -50,11 +52,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.osmdroid.config.Configuration;
 import org.osmdroid.events.MapEventsReceiver;
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase;
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
-import org.osmdroid.util.MapTileIndex;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.MapEventsOverlay;
 import org.osmdroid.views.overlay.Marker;
@@ -72,30 +71,12 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 100% Free Native Live GPS Incident & Turn-by-Turn Navigation Activity.
- * Powered completely by Open-Source OSMDroid (OpenStreetMap), Free OSRM Routing, and Nominatim Reverse Geocoding —
- * zero API keys, zero Google Maps dependencies, and automatic offline disk tile caching.
+ * Live GPS incident and turn-by-turn navigation using OSMDroid, Esri satellite imagery,
+ * OSRM routing, and Nominatim reverse geocoding.
  */
 public class IncidentLocationActivity extends AppCompatActivity implements LocationListener {
 
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1002;
-
-    private static final OnlineTileSourceBase FREE_SATELLITE_TILES = new OnlineTileSourceBase(
-            "EsriWorldImagery",
-            0,
-            18,
-            256,
-            "",
-            new String[]{"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"}
-    ) {
-        @Override
-        public String getTileURLString(long pMapTileIndex) {
-            return getBaseUrl()
-                    + MapTileIndex.getZoom(pMapTileIndex) + "/"
-                    + MapTileIndex.getY(pMapTileIndex) + "/"
-                    + MapTileIndex.getX(pMapTileIndex);
-        }
-    };
 
     private AutoCompleteTextView actvIncidentType;
     private TextInputEditText etLocation;
@@ -105,7 +86,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
     private View cardAutoLocHud;
     private TextView tvHudGpsCoords, tvHudAutoLocText, tvRouteInfoBadge;
-    private boolean isSatelliteLayer = false;
 
     // Native OSMDroid Overlays
     private Marker citizenPinMarker;
@@ -161,7 +141,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private View rlMapTopBar, cardNavBanner, cardNavPanel, layoutMapNavControls;
     private TextView tvNavTurnIcon, tvNavStepDistance, tvNavInstruction, tvNavNextStep, btnToggleNavVoice;
     private TextView tvNavEta, tvNavDistanceArrival, tvNavDestination;
-    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnToggleSatelliteNav, btnNavMarkOnScene;
+    private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnNavMarkOnScene, btnOpenGoogleMaps;
     private TextInputEditText etQuickDetails;
     private int selectedVehiclesCount = 1;
     private int selectedInjuredCount = 0;
@@ -238,7 +218,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         btnViewAllSteps = findViewById(R.id.btnViewAllSteps);
         btnRecenterNav = findViewById(R.id.btnRecenterNav);
         btnSimulateNav = findViewById(R.id.btnSimulateNav);
-        btnToggleSatelliteNav = findViewById(R.id.btnOpenExternalMaps);
+        btnOpenGoogleMaps = findViewById(R.id.btnOpenGoogleMaps);
         btnNavMarkOnScene = findViewById(R.id.btnNavMarkOnScene);
         etQuickDetails = findViewById(R.id.etQuickDetails);
         TextView tvMapTopSubtitle = findViewById(R.id.tvMapTopSubtitle);
@@ -260,7 +240,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             if (cardBottomPanel != null) cardBottomPanel.setVisibility(View.GONE);
             if (cardAutoLocHud != null) cardAutoLocHud.setVisibility(View.GONE);
             if (tvMapTopSubtitle != null) {
-                tvMapTopSubtitle.setText("Free OpenStreetMap • Live road routing & incident pins");
+                tvMapTopSubtitle.setText("Satellite imagery • Live road routing & incident pins");
             }
         }
         if (isResponderMode && cardNavPanel != null) {
@@ -347,7 +327,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
     private void setupFreeNativeMap(boolean isDispatcherMap) {
         if (osmMapView == null) return;
-        osmMapView.setTileSource(TileSourceFactory.MAPNIK);
+        osmMapView.setTileSource(ArmsMapTileSources.satellite());
         osmMapView.setMultiTouchControls(true);
 
         if (isDispatcherMap) {
@@ -364,7 +344,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         osmMapView.getController().setZoom(18.0);
         osmMapView.getController().setCenter(startPt);
 
-        // Tap anywhere on the free OpenStreetMap to relocate the incident pin
+        // Tap anywhere on the map to relocate the incident pin
         MapEventsOverlay tapOverlay = new MapEventsOverlay(new MapEventsReceiver() {
             @Override
             public boolean singleTapConfirmedHelper(GeoPoint p) {
@@ -1464,14 +1444,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             btnSimulateNav.setOnClickListener(v -> toggleSimulatedDrive());
         }
 
-        if (btnToggleSatelliteNav != null) {
-            btnToggleSatelliteNav.setOnClickListener(v -> {
-                if (osmMapView == null) return;
-                isSatelliteLayer = !isSatelliteLayer;
-                osmMapView.setTileSource(isSatelliteLayer ? FREE_SATELLITE_TILES : TileSourceFactory.MAPNIK);
-                btnToggleSatelliteNav.setText(isSatelliteLayer ? "Road Map" : "Satellite");
-                osmMapView.invalidate();
-            });
+        if (btnOpenGoogleMaps != null) {
+            btnOpenGoogleMaps.setOnClickListener(v -> openDirectionsInGoogleMaps());
         }
 
         if (btnNavMarkOnScene != null) {
@@ -1494,6 +1468,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                                     });
                         }
                     }
+
                     Toast.makeText(this, "✓ Marked ON SCENE! Opening case workbench...", Toast.LENGTH_SHORT).show();
                     finish();
                 });
@@ -1508,6 +1483,26 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     navTts.stop();
                 }
             });
+        }
+    }
+
+    private void openDirectionsInGoogleMaps() {
+        String appUrl = String.format(Locale.US, "google.navigation:q=%.6f,%.6f&mode=d",
+                targetIncidentLat, targetIncidentLng);
+        Intent googleMapsIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(appUrl));
+        googleMapsIntent.setPackage("com.google.android.apps.maps");
+        try {
+            startActivity(googleMapsIntent);
+            return;
+        } catch (ActivityNotFoundException ignored) {
+            String webUrl = String.format(Locale.US,
+                    "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f&travelmode=driving",
+                    targetIncidentLat, targetIncidentLng);
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(webUrl)));
+            } catch (ActivityNotFoundException noMapHandler) {
+                Toast.makeText(this, "No maps app or browser is available.", Toast.LENGTH_LONG).show();
+            }
         }
     }
 

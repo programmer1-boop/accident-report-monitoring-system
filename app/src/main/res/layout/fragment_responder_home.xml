@@ -476,6 +476,18 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent" />
 
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="bottom|end"
+                                android:layout_margin="5dp"
+                                android:background="#EFFFFFFF"
+                                android:paddingHorizontal="4dp"
+                                android:paddingVertical="2dp"
+                                android:text="Sources: Esri, Maxar, Earthstar Geographics"
+                                android:textColor="#475569"
+                                android:textSize="8sp" />
+
                             <!-- Compact Legend Pill Overlay -->
                             <LinearLayout
                                 android:layout_width="wrap_content"

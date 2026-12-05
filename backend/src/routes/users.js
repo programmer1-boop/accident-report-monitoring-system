@@ -91,6 +91,10 @@ router.get('/', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res) 
     );
     return res.json({ users: result.rows });
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Users] User list lookup failed:', err.message);
+      return res.status(503).json({ error: 'User list is temporarily unavailable' });
+    }
     return res.json({ users: fallbackAuthStore.listAllPublic() });
   }
 });
@@ -198,6 +202,10 @@ router.post('/', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res)
     });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Users] User creation failed:', err.message);
+      return res.status(503).json({ error: 'User creation is temporarily unavailable' });
+    }
     if (fallbackAuthStore.findByLogin(normalizedEmail)) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
@@ -260,6 +268,10 @@ router.patch('/:id', authenticateToken, requireRole('SUPER_ADMIN'), async (req, 
 
     return res.json({ message: `Account status updated to ${mappedStatus}`, user: result.rows[0] });
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Users] Account status update failed:', err.message);
+      return res.status(503).json({ error: 'Account status service is temporarily unavailable' });
+    }
     const updated = fallbackAuthStore.updateStatus(targetId, mappedStatus);
     if (!updated) return res.status(404).json({ error: 'User not found' });
     fallbackDataStore.addAuditLog({

@@ -14,6 +14,8 @@ const adminRouter = require('./routes/admin');
 const notificationsRouter = require('./routes/notifications');
 const { authenticateToken, requireRole } = require('./middleware/auth');
 const { authLimiter, apiLimiter } = require('./middleware/rateLimiter');
+const { getIncidentExtraMeta } = require('./services/fcmService');
+const fallbackDataStore = require('./services/fallbackDataStore');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -26,7 +28,103 @@ if (!fs.existsSync(uploadsDir)) {
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
-app.use('/uploads', express.static(uploadsDir));
+
+app.get('/uploads/:filename', authenticateToken, async (req, res) => {
+  const filename = String(req.params.filename || '');
+  if (!/^[A-Za-z0-9._-]+$/.test(filename) || filename === '.' || filename === '..') {
+    return res.status(400).json({ error: 'Invalid media filename' });
+  }
+
+  const storagePath = `/uploads/${filename}`;
+  let mediaRows = [];
+  try {
+    const result = await db.query(
+      `SELECT i.id, i.incident_reference, i.reporter_user_id,
+              a.assignment_status, a.assigned_member_id, t.team_type AS assignment_agency
+       FROM incident_media m
+       JOIN incidents i ON i.id = m.incident_id
+       LEFT JOIN incident_assignments a ON a.incident_id = i.id
+       LEFT JOIN responder_teams t ON t.id = a.responder_team_id
+       WHERE m.storage_path = $1`,
+      [storagePath]
+    );
+    mediaRows = result.rows;
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Media] Media authorization lookup failed:', error.message);
+      return res.status(503).json({ error: 'Media access is temporarily unavailable' });
+    }
+    console.warn('[ARMS Media] PostgreSQL lookup failed; checking development data:', error.message);
+  }
+
+  let incident = mediaRows.length > 0 ? mediaRows[0] : null;
+  if (!incident && process.env.NODE_ENV !== 'production') {
+    incident = fallbackDataStore.listAllIncidents().find((row) => {
+      const extra = getIncidentExtraMeta(row.incident_reference);
+      return Array.isArray(extra.image_urls) && extra.image_urls.includes(storagePath);
+    }) || null;
+  }
+  if (!incident) return res.status(404).json({ error: 'Media file not found' });
+
+  let authorized = req.user.role === 'SUPER_ADMIN'
+    || (req.user.role === 'CITIZEN' && String(incident.reporter_user_id || '') === String(req.user.id));
+  if (req.user.role === 'RESPONDER') {
+    const extra = getIncidentExtraMeta(incident.incident_reference);
+    const assignedAgencies = [
+      ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : []),
+      ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : [])
+    ].map((agency) => String(agency).toUpperCase());
+    const memberMap = extra.assigned_members_by_agency || {};
+    let memberships = [];
+
+    try {
+      const membershipResult = await db.query(
+        `SELECT t.team_type
+         FROM responder_memberships m
+         JOIN responder_teams t ON t.id = m.responder_team_id
+         WHERE m.responder_profile_id = $1 AND m.is_active = TRUE`,
+        [req.user.id]
+      );
+      memberships = membershipResult.rows;
+    } catch (error) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[ARMS Media] Responder membership lookup failed:', error.message);
+        return res.status(503).json({ error: 'Media access is temporarily unavailable' });
+      }
+      const fallbackUser = require('./services/fallbackAuthStore').findById(req.user.id);
+      if (fallbackUser) memberships = [{ team_type: fallbackUser.agency_type }];
+    }
+
+    authorized = memberships.some((membership) => {
+      const agency = String(membership.team_type || '').toUpperCase();
+      const assignmentStatus = String(incident.assignment_status || '').toUpperCase();
+      const hasTeamAssignment = String(incident.assignment_agency || '').toUpperCase() === agency;
+      if (!assignedAgencies.includes(agency) && !hasTeamAssignment) return false;
+      if (hasTeamAssignment && !['DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(assignmentStatus)) {
+        return false;
+      }
+
+      const agencyAssignment = memberMap[agency];
+      const assignedMemberId = hasTeamAssignment
+        ? incident.assigned_member_id
+        : (agencyAssignment ? agencyAssignment.id : (assignedAgencies.length === 1 ? extra.assigned_member_id : null));
+      return !assignedMemberId
+        || String(assignedMemberId) === String(req.user.id)
+        || String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+    });
+  }
+
+  if (!authorized) return res.status(403).json({ error: 'You are not authorized to view this media file' });
+
+  const filePath = path.join(uploadsDir, filename);
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Media file not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.sendFile(filePath, (error) => {
+    if (error && !res.headersSent) {
+      res.status(error.statusCode || 404).json({ error: 'Media file could not be served' });
+    }
+  });
+});
 
 // Rate Limiting & API Routers (aligned with Section 15 & Section 19)
 app.use('/api/auth', authLimiter, authRouter);
@@ -102,6 +200,11 @@ app.get('/api/health', async (req, res) => {
 });
 
 async function seedDefaultUsers() {
+  if (process.env.NODE_ENV === 'production') {
+    console.log('[ARMS Seed] Skipping development accounts in production.');
+    return;
+  }
+
   try {
     // Ensure all 4 required Valencia City emergency agencies exist in responder_teams table
     const teams = [

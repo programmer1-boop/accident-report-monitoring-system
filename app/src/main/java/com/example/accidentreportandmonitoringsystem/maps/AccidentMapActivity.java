@@ -35,11 +35,8 @@ import com.google.android.material.button.MaterialButton;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.osmdroid.config.Configuration;
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase;
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
-import org.osmdroid.util.MapTileIndex;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 import org.osmdroid.views.overlay.Polyline;
@@ -74,23 +71,6 @@ public class AccidentMapActivity extends AppCompatActivity {
     private static final String FILTER_RESOLVED = "RESOLVED";
     private static final String FILTER_MY_AGENCY = "MY_AGENCY";
 
-    private static final OnlineTileSourceBase ESRI_SATELLITE = new OnlineTileSourceBase(
-            "EsriWorldImagery",
-            0,
-            18,
-            256,
-            "",
-            new String[]{"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"}
-    ) {
-        @Override
-        public String getTileURLString(long pMapTileIndex) {
-            return getBaseUrl()
-                    + MapTileIndex.getZoom(pMapTileIndex) + "/"
-                    + MapTileIndex.getY(pMapTileIndex) + "/"
-                    + MapTileIndex.getX(pMapTileIndex);
-        }
-    };
-
     private MapView mapView;
     private SessionManager sessionManager;
     private ResponderAgencyConfig agencyConfig;
@@ -100,8 +80,7 @@ public class AccidentMapActivity extends AppCompatActivity {
     private View rlHeader;
     private TextView tvTitle, tvSubtitle, tvSelectedTitle, tvSelectedStatusPill, tvSelectedDetails, tvSelectedAssignee;
     private TextView chipAll, chipPending, chipActive, chipResolved, chipMyAgency;
-    private MaterialButton btnToggleLayer, btnOpenCase, btnAssignMember, btnOpenRoute;
-    private boolean isSatelliteMode = false;
+    private MaterialButton btnOpenCase, btnAssignMember, btnOpenRoute;
     private String activeFilter = FILTER_ALL;
 
     private final List<Marker> dynamicIncidentMarkers = new ArrayList<>();
@@ -173,7 +152,6 @@ public class AccidentMapActivity extends AppCompatActivity {
         chipResolved = findViewById(R.id.chipFilterResolved);
         chipMyAgency = findViewById(R.id.chipFilterMyAgency);
 
-        btnToggleLayer = findViewById(R.id.btnToggleMapLayer);
         btnOpenCase = findViewById(R.id.btnMapOpenCase);
         btnAssignMember = findViewById(R.id.btnMapAssignMember);
         btnOpenRoute = findViewById(R.id.btnOpenTurnByTurn);
@@ -184,10 +162,6 @@ public class AccidentMapActivity extends AppCompatActivity {
 
         ImageButton ibBack = findViewById(R.id.ibAccidentMapBack);
         if (ibBack != null) ibBack.setOnClickListener(v -> finish());
-
-        if (btnToggleLayer != null) {
-            btnToggleLayer.setOnClickListener(v -> toggleMapTileLayer());
-        }
 
         MaterialButton btnRefresh = findViewById(R.id.btnRefreshMapPins);
         if (btnRefresh != null) {
@@ -262,7 +236,7 @@ public class AccidentMapActivity extends AppCompatActivity {
 
         if (tvTitle != null) {
             if (isCitizenRole) {
-                tvTitle.setText("My Reported Incidents Map");
+                tvTitle.setText("Community Incidents Map");
             } else if (isResponderRole) {
                 tvTitle.setText(agencyConfig.agencyCode + " • All-Accidents Monitor");
             } else {
@@ -323,7 +297,7 @@ public class AccidentMapActivity extends AppCompatActivity {
 
     private void setupNativeMap() {
         if (mapView == null) return;
-        mapView.setTileSource(TileSourceFactory.MAPNIK);
+        mapView.setTileSource(ArmsMapTileSources.satellite());
         mapView.setMultiTouchControls(true);
         mapView.getController().setZoom(14.5);
         mapView.getController().setCenter(new GeoPoint(currentUserLat, currentUserLng));
@@ -335,16 +309,6 @@ public class AccidentMapActivity extends AppCompatActivity {
         CompassOverlay compassOverlay = new CompassOverlay(this, new InternalCompassOrientationProvider(this), mapView);
         compassOverlay.enableCompass();
         mapView.getOverlays().add(compassOverlay);
-    }
-
-    private void toggleMapTileLayer() {
-        if (mapView == null) return;
-        isSatelliteMode = !isSatelliteMode;
-        mapView.setTileSource(isSatelliteMode ? ESRI_SATELLITE : TileSourceFactory.MAPNIK);
-        if (btnToggleLayer != null) {
-            btnToggleLayer.setText(isSatelliteMode ? "Road Map" : "Satellite");
-        }
-        mapView.invalidate();
     }
 
     private void plotValenciaAgencyStations() {
@@ -432,7 +396,7 @@ public class AccidentMapActivity extends AppCompatActivity {
             return;
         }
 
-        String primaryEndpoint = isCitizenRole ? "/reports/mine" : "/reports";
+        String primaryEndpoint = isCitizenRole ? "/reports/public-map" : "/reports";
         ApiClient.get(primaryEndpoint, token, new ApiClient.ApiCallback() {
             @Override
             public void onSuccess(JSONObject response) {
@@ -444,7 +408,13 @@ public class AccidentMapActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onError(int statusCode, String errorMessage) {}
+            public void onError(int statusCode, String errorMessage) {
+                if (isCitizenRole && !isFinishing() && !isDestroyed()) {
+                    Toast.makeText(AccidentMapActivity.this,
+                            "Could not load community incidents: " + errorMessage,
+                            Toast.LENGTH_LONG).show();
+                }
+            }
         });
 
         if (isResponderRole) {
@@ -465,7 +435,7 @@ public class AccidentMapActivity extends AppCompatActivity {
     private void rebuildIncidentCacheAndRender(boolean allowFitCamera) {
         cachedAllIncidents.clear();
         if (isCitizenRole) {
-            JSONArray[] citizenSources = new JSONArray[]{latestApiReports, sessionManager.getLocalReports()};
+            JSONArray[] citizenSources = new JSONArray[]{latestApiReports, sessionManager.getLocalReportsForCurrentUser()};
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (JSONArray arr : citizenSources) {
                 if (arr == null) continue;
@@ -576,19 +546,23 @@ public class AccidentMapActivity extends AppCompatActivity {
             if (firstPriorityIncident == null) firstPriorityIncident = r;
 
             Marker m = new Marker(mapView);
-            m.setPosition(new GeoPoint(finalLat, finalLng));
+            double markerLat = isCitizenRole ? Math.round(finalLat * 1000.0) / 1000.0 : finalLat;
+            double markerLng = isCitizenRole ? Math.round(finalLng * 1000.0) / 1000.0 : finalLng;
+            m.setPosition(new GeoPoint(markerLat, markerLng));
             m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            m.setTitle("#" + ref + " — " + type);
-            m.setSnippet(status.replace("_", " ") + " • " + addr + " (Injured: " + injured + ")");
+            m.setTitle(isCitizenRole ? type : "#" + ref + " — " + type);
+            m.setSnippet(isCitizenRole
+                    ? status.replace("_", " ") + " • Approximate location"
+                    : status.replace("_", " ") + " • " + addr + " (Injured: " + injured + ")");
             m.setIcon(buildPinDrawable(pinColor, false));
             m.setOnMarkerClickListener((marker, mv) -> {
                 selectedRef = ref;
-                selectedLat = finalLat;
-                selectedLng = finalLng;
+                selectedLat = markerLat;
+                selectedLng = markerLng;
                 selectedIncidentObj = r;
                 bindSelectedIncidentSheet(r);
                 marker.showInfoWindow();
-                drawRoadRoutePolyline(currentUserLat, currentUserLng, finalLat, finalLng);
+                drawRoadRoutePolyline(currentUserLat, currentUserLng, markerLat, markerLng);
                 return true;
             });
 
@@ -598,14 +572,18 @@ public class AccidentMapActivity extends AppCompatActivity {
         }
 
         if (tvSubtitle != null) {
-            tvSubtitle.setText("Free OpenStreetMap • " + shown + " accident pin(s) • 4 stations");
+            tvSubtitle.setText(isCitizenRole
+                    ? "Community incidents + your reports • " + shown + " approximate pin(s)"
+                    : "Satellite imagery • " + shown + " accident pin(s) • 4 stations");
         }
 
         if (selectedIncidentObj == null && firstPriorityIncident != null) {
             selectedIncidentObj = firstPriorityIncident;
             selectedRef = firstPriorityIncident.optString("incident_reference", firstPriorityIncident.optString("report_id", ""));
-            selectedLat = firstPriorityIncident.optDouble("latitude", VALENCIA_CENTER.getLatitude());
-            selectedLng = firstPriorityIncident.optDouble("longitude", VALENCIA_CENTER.getLongitude());
+            double latitude = firstPriorityIncident.optDouble("latitude", VALENCIA_CENTER.getLatitude());
+            double longitude = firstPriorityIncident.optDouble("longitude", VALENCIA_CENTER.getLongitude());
+            selectedLat = isCitizenRole ? Math.round(latitude * 1000.0) / 1000.0 : latitude;
+            selectedLng = isCitizenRole ? Math.round(longitude * 1000.0) / 1000.0 : longitude;
             bindSelectedIncidentSheet(firstPriorityIncident);
         }
 
@@ -623,18 +601,22 @@ public class AccidentMapActivity extends AppCompatActivity {
         int injured = ResponderAgencyConfig.extractInjuredCount(r);
 
         if (tvSelectedTitle != null) {
-            tvSelectedTitle.setText("#" + ref + " • " + type);
+            tvSelectedTitle.setText(isCitizenRole ? type : "#" + ref + " • " + type);
         }
         if (tvSelectedStatusPill != null) {
             tvSelectedStatusPill.setVisibility(View.VISIBLE);
             ResponderAgencyConfig.styleStatusPill(tvSelectedStatusPill, status);
         }
         if (tvSelectedDetails != null) {
-            tvSelectedDetails.setText(String.format(
-                    Locale.US,
-                    "%s\nVehicles: %d  •  People: %d  •  Injured: %d",
-                    addr, vehicles, people, injured
-            ));
+            if (isCitizenRole) {
+                tvSelectedDetails.setText("Approximate incident location (rounded to about 100 m).");
+            } else {
+                tvSelectedDetails.setText(String.format(
+                        Locale.US,
+                        "%s\nVehicles: %d  •  People: %d  •  Injured: %d",
+                        addr, vehicles, people, injured
+                ));
+            }
         }
 
         if (tvSelectedAssignee != null) {

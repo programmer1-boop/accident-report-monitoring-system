@@ -113,15 +113,15 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
                 @Override
                 public void onSuccess(JSONObject response) {
                     resetButton();
-                    cacheLocally(responderName, office, roleCode, email, phone, password);
+                    cacheLocally(responderName, office, roleCode, email, phone);
                     showSuccessDialog(office, email);
                 }
 
                 @Override
                 public void onError(int statusCode, String errorMessage) {
                     resetButton();
-                    if (statusCode == 503 || statusCode >= 500) {
-                        cacheLocally(responderName, office, roleCode, email, phone, password);
+                    if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
+                        cacheLocally(responderName, office, roleCode, email, phone);
                         showSuccessDialog(office, email + " (Saved Locally)");
                     } else {
                         Toast.makeText(AdminCreateResponderActivity.this, errorMessage, Toast.LENGTH_LONG).show();
@@ -141,7 +141,7 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         }
     }
 
-    private void cacheLocally(String responderName, String office, String roleCode, String email, String phone, String password) {
+    private void cacheLocally(String responderName, String office, String roleCode, String email, String phone) {
         try {
             JSONObject officeAccount = new JSONObject();
             officeAccount.put("name", responderName);
@@ -150,7 +150,6 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
             officeAccount.put("agency_type", roleCode.toUpperCase());
             officeAccount.put("email", email);
             officeAccount.put("phone", phone);
-            officeAccount.put("password", password);
             officeAccount.put("role", "RESPONDER");
             officeAccount.put("responder_rank", "HEAD");
             officeAccount.put("status", "Active");

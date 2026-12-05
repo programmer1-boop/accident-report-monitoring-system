@@ -174,7 +174,7 @@ public class CitizenHomeFragment extends Fragment {
     }
 
     private void loadCitizenReportsAndStats() {
-        JSONArray local = sessionManager.getLocalReports();
+        JSONArray local = sessionManager.getLocalReportsForCurrentUser();
         renderReportsAndKpis(mergeReports(null, local));
 
         String token = sessionManager.getAuthToken();
@@ -185,7 +185,7 @@ public class CitizenHomeFragment extends Fragment {
             public void onSuccess(JSONObject response) {
                 if (!isAdded()) return;
                 JSONArray remote = response.optJSONArray("reports");
-                renderReportsAndKpis(mergeReports(remote, sessionManager.getLocalReports()));
+                renderReportsAndKpis(mergeReports(remote, sessionManager.getLocalReportsForCurrentUser()));
             }
 
             @Override

@@ -171,7 +171,7 @@ public class ResponderMembersActivity extends AppCompatActivity {
                     @Override
                     public void onSuccess(JSONObject response) {
                         resetForm();
-                        saveMemberLocally(fullName, email, phone, password, rankCode);
+                        saveMemberLocally(fullName, email, phone, rankCode);
                         Toast.makeText(ResponderMembersActivity.this,
                                 agencyConfig.agencyCode + " " + rankCode + " account created for " + fullName,
                                 Toast.LENGTH_LONG).show();
@@ -181,9 +181,9 @@ public class ResponderMembersActivity extends AppCompatActivity {
                     @Override
                     public void onError(int statusCode, String errorMessage) {
                         resetButtonOnly();
-                        if (statusCode == 503 || statusCode >= 500) {
+                        if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
                             resetForm();
-                            saveMemberLocally(fullName, email, phone, password, rankCode);
+                            saveMemberLocally(fullName, email, phone, rankCode);
                             Toast.makeText(ResponderMembersActivity.this,
                                     "Saved locally: " + fullName + " (" + rankCode + ")",
                                     Toast.LENGTH_LONG).show();
@@ -194,8 +194,13 @@ public class ResponderMembersActivity extends AppCompatActivity {
                     }
                 });
             } else {
+                if (!BuildConfig.DEBUG) {
+                    resetButtonOnly();
+                    Toast.makeText(this, "Sign in online to create responder accounts.", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 resetForm();
-                saveMemberLocally(fullName, email, phone, password, rankCode);
+                saveMemberLocally(fullName, email, phone, rankCode);
                 Toast.makeText(this, "Created " + rankCode + " account: " + email, Toast.LENGTH_LONG).show();
                 renderRoster(null);
             }
@@ -205,7 +210,7 @@ public class ResponderMembersActivity extends AppCompatActivity {
         }
     }
 
-    private void saveMemberLocally(String fullName, String email, String phone, String password, String rankCode) {
+    private void saveMemberLocally(String fullName, String email, String phone, String rankCode) {
         try {
             JSONObject localUser = new JSONObject();
             localUser.put("name", fullName);
@@ -214,7 +219,6 @@ public class ResponderMembersActivity extends AppCompatActivity {
             localUser.put("email", email);
             localUser.put("phone", phone);
             localUser.put("phone_number", phone);
-            localUser.put("password", password);
             localUser.put("role", "RESPONDER");
             localUser.put("responder_rank", rankCode);
             localUser.put("agency_type", agencyConfig.agencyCode);

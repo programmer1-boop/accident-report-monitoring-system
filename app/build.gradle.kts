@@ -2,6 +2,33 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+val releaseApiBaseUrl = providers.gradleProperty("ARMS_API_BASE_URL")
+    .orElse(providers.environmentVariable("ARMS_API_BASE_URL"))
+    .orNull
+    ?.trimEnd('/')
+val releaseApiBaseUrlIsValid = releaseApiBaseUrl?.let {
+    it.startsWith("https://", ignoreCase = true) && it.endsWith("/api")
+} == true
+val escapedReleaseApiBaseUrl = releaseApiBaseUrl
+    ?.takeIf { releaseApiBaseUrlIsValid }
+    ?.replace("\\", "\\\\")
+    ?.replace("\"", "\\\"")
+    ?: ""
+
+val validateReleaseApiBaseUrl = tasks.register("validateReleaseApiBaseUrl") {
+    doLast {
+        if (!releaseApiBaseUrlIsValid) {
+            throw GradleException("Set ARMS_API_BASE_URL to an HTTPS URL ending in /api before building a release.")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name != "validateReleaseApiBaseUrl" && name.contains("Release", ignoreCase = true)) {
+        dependsOn(validateReleaseApiBaseUrl)
+    }
+}
+
 android {
     namespace = "com.example.accidentreportandmonitoringsystem"
     compileSdk = 37
@@ -16,8 +43,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
+        debug {
+            buildConfigField("String", "ARMS_API_BASE_URL", "\"http://10.0.2.2:5000/api\"")
+        }
         release {
+            buildConfigField("String", "ARMS_API_BASE_URL", "\"$escapedReleaseApiBaseUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

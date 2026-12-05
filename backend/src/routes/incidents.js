@@ -40,6 +40,20 @@ const ALLOWED_INCIDENT_TYPES = [
   'OTHER_EMERGENCY'
 ];
 
+const PUBLIC_MAP_STATUSES = new Set([
+  'VERIFIED',
+  'ASSIGNED',
+  'ACCEPTED',
+  'RESPONDING',
+  'ON_SCENE'
+]);
+const ACTIVE_RESPONDER_ASSIGNMENT_STATUSES = new Set([
+  'DISPATCHED',
+  'ACCEPTED',
+  'EN_ROUTE',
+  'ON_SCENE'
+]);
+
 function normalizeIncidentType(rawType) {
   if (!rawType) return 'ROAD_ACCIDENT';
   const upper = String(rawType).toUpperCase().trim().replace(/[\s-]+/g, '_');
@@ -106,6 +120,7 @@ function enrichIncidentRow(row) {
     assigned_agencies: Array.isArray(extra.assigned_agencies) && extra.assigned_agencies.length > 0
       ? extra.assigned_agencies
       : (Array.isArray(row.assigned_agencies) ? row.assigned_agencies : []),
+    requested_agencies: Array.isArray(extra.requested_agencies) ? extra.requested_agencies : [],
     referred_to: extra.referred_to || null,
     referred_from: extra.referred_from || null,
     assigned_members_by_agency: extra.assigned_members_by_agency || row.assigned_members_by_agency || {},
@@ -116,11 +131,38 @@ function enrichIncidentRow(row) {
   };
 }
 
+function sanitizePublicMapIncident(row) {
+  if (!row || !String(row.incident_reference || '').trim()
+    || row.latitude == null || row.longitude == null
+    || String(row.latitude).trim() === '' || String(row.longitude).trim() === '') return null;
+
+  const latitude = Number(row.latitude);
+  const longitude = Number(row.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return null;
+  }
+
+  return {
+  incident_reference: String(row.incident_reference).trim(),
+    incident_type: normalizeIncidentType(row.incident_type),
+    current_status: String(row.current_status || '').toUpperCase(),
+    latitude: Math.round(latitude * 1000) / 1000,
+    longitude: Math.round(longitude * 1000) / 1000,
+    created_at: row.created_at || row.submitted_at || null
+  };
+}
+
+function isOwnedIncidentBy(row, userId) {
+  return String(row.reporter_user_id || '') === String(userId)
+    || String(row.linked_by_user_id || '') === String(userId);
+}
+
 /**
  * POST /api/reports & POST /api/incidents
  * Authenticated Citizen accident report submission (Section 5, 14, 15, 16)
  */
-router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
+router.post('/', authenticateToken, requireRole('CITIZEN'), uploadMiddleware, async (req, res) => {
   const rawType = req.body.incident_type || req.body.accident_type || 'ROAD_ACCIDENT';
   const incidentType = normalizeIncidentType(rawType);
   const { description, latitude, longitude, location_accuracy, landmark_address, location_description, barangay, captured_at } = req.body;
@@ -150,8 +192,9 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
   const vehiclesCount = Math.max(0, parseInt(req.body.number_of_vehicles ?? '1', 10) || 1);
   const peopleCount = Math.max(1, parseInt(req.body.number_of_people ?? '1', 10) || 1);
   const injuredCount = Math.max(0, parseInt(req.body.number_of_injured ?? '0', 10) || 0);
-  const agencies = selectedResponders.length > 0 ? selectedResponders.map(normalizeAgencyTeamType) : ['PNP'];
-  const initialStatus = selectedResponders.length > 0 ? 'ASSIGNED' : 'SUBMITTED';
+  const requestedAgencies = selectedResponders.map(normalizeAgencyTeamType);
+  const assignedAgencies = [];
+  const initialStatus = 'SUBMITTED';
 
   let newIncident = null;
   let client;
@@ -180,18 +223,6 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
       });
     }
 
-    const teamRes = await client.query(
-      `SELECT id FROM responder_teams WHERE team_type = $1 AND is_active = TRUE LIMIT 1`,
-      [agencies[0]]
-    );
-    if (teamRes.rows.length > 0) {
-      await client.query(
-        `INSERT INTO incident_assignments (incident_id, responder_team_id, assignment_status)
-         VALUES ($1, $2, 'DISPATCHED') ON CONFLICT DO NOTHING`,
-        [newIncident.id, teamRes.rows[0].id]
-      );
-    }
-
     await client.query(
       `INSERT INTO incident_status_history (incident_id, previous_status, new_status, changed_by, change_reason)
        VALUES ($1, NULL, $2, $3, 'CITIZEN_EMERGENCY_REPORT')`,
@@ -201,6 +232,10 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
     await client.query('COMMIT');
   } catch (txErr) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Reports] Incident submission failed:', txErr.message);
+      return res.status(503).json({ error: 'Incident reporting is temporarily unavailable' });
+    }
     newIncident = fallbackDataStore.createIncident({
       incident_reference: incidentRef,
       reporter_user_id: reporterUserId,
@@ -213,7 +248,7 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
       landmark_address: finalAddress,
       captured_at: captureTime,
       current_status: initialStatus,
-      assigned_agencies: agencies
+      assigned_agencies: assignedAgencies
     });
     fallbackDataStore.addAuditLog({
       actor_profile_id: reporterUserId,
@@ -235,7 +270,8 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
     number_of_people: peopleCount,
     number_of_injured: injuredCount,
     image_urls: imageUrls,
-    assigned_agencies: agencies
+    requested_agencies: requestedAgencies,
+    assigned_agencies: assignedAgencies
   });
 
   notify({
@@ -254,22 +290,13 @@ router.post('/', authenticateToken, uploadMiddleware, async (req, res) => {
     relatedId: incidentRef
   }).catch(() => {});
 
-  for (const ag of agencies) {
-    notify({
-      targetAgency: ag,
-      title: `New Dispatch #${incidentRef}`,
-      message: `${incidentType.replace(/_/g, ' ')} at ${finalAddress} (${injuredCount} injured)`,
-      type: 'dispatch',
-      relatedId: incidentRef
-    }).catch(() => {});
-  }
-
   return res.status(201).json({
     message: 'Citizen emergency report submitted successfully',
     incident_reference: newIncident.incident_reference,
     report_id: newIncident.incident_reference,
     photo_url: imageUrls[0] || null,
     image_urls: imageUrls,
+    requested_agencies: requestedAgencies,
     incident: enrichIncidentRow(newIncident)
   });
 });
@@ -297,6 +324,35 @@ async function handleMyReports(req, res) {
   }
 }
 
+async function handlePublicMap(req, res) {
+  const userId = req.user.id;
+  const statuses = Array.from(PUBLIC_MAP_STATUSES);
+  let rows;
+
+  try {
+    const result = await db.query(
+      `SELECT incident_reference, incident_type, latitude, longitude, current_status,
+              created_at, submitted_at, reporter_user_id, linked_by_user_id
+       FROM incidents
+       WHERE UPPER(current_status) = ANY($2::text[])
+          OR reporter_user_id = $1
+          OR linked_by_user_id = $1
+       ORDER BY created_at DESC`,
+      [userId, statuses]
+    );
+    rows = result.rows;
+  } catch (_) {
+    rows = fallbackDataStore.listAllIncidents().filter((row) => {
+      const status = String(row.current_status || '').toUpperCase();
+      return PUBLIC_MAP_STATUSES.has(status) || isOwnedIncidentBy(row, userId);
+    });
+  }
+
+  const reports = rows.map(sanitizePublicMapIncident).filter(Boolean);
+  return res.json({ total: reports.length, reports });
+}
+
+router.get('/public-map', authenticateToken, requireRole('CITIZEN'), handlePublicMap);
 router.get('/my-reports', authenticateToken, handleMyReports);
 router.get('/mine', authenticateToken, handleMyReports);
 
@@ -412,8 +468,12 @@ router.patch('/:id/verify', authenticateToken, requireRole('SUPER_ADMIN', 'RESPO
       [req.user.id, isVerified ? 'REPORT_VERIFIED' : 'REPORT_REJECTED', inc.id, JSON.stringify({ ref: inc.incident_reference, reason: noteReason })]
     );
     await client.query('COMMIT');
-  } catch (_) {
+  } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Reports] Verification update failed:', error.message);
+      return res.status(503).json({ error: 'Report verification is temporarily unavailable' });
+    }
     inc = fallbackDataStore.updateIncident(idOrRef, { current_status: newStatus });
     if (!inc) return res.status(404).json({ error: 'Accident report not found' });
     fallbackDataStore.addAuditLog({
@@ -514,8 +574,12 @@ router.post('/:id/dispatch', authenticateToken, requireRole('SUPER_ADMIN'), asyn
       [req.user.id, inc.id, JSON.stringify({ ref: inc.incident_reference, agencies: normalizedAgencies })]
     );
     await client.query('COMMIT');
-  } catch (_) {
+  } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Reports] Dispatch update failed:', error.message);
+      return res.status(503).json({ error: 'Report dispatch is temporarily unavailable' });
+    }
     const existing = fallbackDataStore.findIncident(idOrRef);
     if (!existing) return res.status(404).json({ error: 'Accident report not found' });
     if (existing.current_status === 'REJECTED') return res.status(400).json({ error: 'Cannot dispatch a rejected report' });
@@ -567,40 +631,121 @@ router.post('/:id/dispatch', authenticateToken, requireRole('SUPER_ADMIN'), asyn
   });
 });
 
-router.get('/:ref/responder-location', async (req, res) => {
+router.get('/:ref/responder-location', authenticateToken, async (req, res) => {
   const ref = (req.params.ref || '').trim();
   if (!ref) return res.status(400).json({ error: 'Incident reference is required' });
 
+  let incident = null;
+  let databaseAvailable = true;
   try {
     const result = await db.query(
-      `SELECT incident_reference, agency_type, latitude, longitude, updated_at
-       FROM responder_live_locations WHERE incident_reference = $1 LIMIT 1`,
+      `SELECT id, incident_reference, reporter_user_id, current_status
+       FROM incidents WHERE incident_reference = $1 LIMIT 1`,
       [ref]
     );
-    if (result.rows.length > 0) {
-      const row = result.rows[0];
-      return res.json({
-        incident_reference: row.incident_reference,
-        live: true,
-        latitude: parseFloat(row.latitude),
-        longitude: parseFloat(row.longitude),
-        agency_type: row.agency_type || 'RESPONDER',
-        updated_at: row.updated_at
-      });
+    incident = result.rows[0] || null;
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Location] PostgreSQL incident lookup failed:', error.message);
+      return res.status(503).json({ error: 'Responder location service is temporarily unavailable' });
     }
-  } catch (_) {}
-
-  const fbLoc = fallbackDataStore.getLiveLocation(ref);
-  if (fbLoc) {
-    return res.json({ ...fbLoc, live: true });
+    databaseAvailable = false;
+    console.warn('[ARMS Location] PostgreSQL lookup failed; checking fallback incident data:', error.message);
+    incident = fallbackDataStore.findIncident(ref);
   }
-  return res.json({
-    incident_reference: ref,
-    live: false,
-    latitude: 7.9064,
-    longitude: 125.0942,
-    agency_type: 'PNP'
-  });
+
+  if (!incident) return res.status(404).json({ error: 'Incident not found' });
+
+  const extra = getIncidentExtraMeta(ref);
+  const role = req.user.role;
+  let authorized = role === 'SUPER_ADMIN';
+  if (role === 'CITIZEN') {
+    authorized = String(incident.reporter_user_id || '') === String(req.user.id);
+  } else if (role === 'RESPONDER') {
+    let memberships = [];
+    if (databaseAvailable) {
+      try {
+        const membershipResult = await db.query(
+          `SELECT t.team_type, a.assignment_status, a.assigned_member_id
+           FROM responder_memberships m
+           JOIN responder_teams t ON t.id = m.responder_team_id
+           LEFT JOIN incident_assignments a
+             ON a.responder_team_id = m.responder_team_id AND a.incident_id = $2
+           WHERE m.responder_profile_id = $1 AND m.is_active = TRUE`,
+          [req.user.id, incident.id]
+        );
+        memberships = membershipResult.rows;
+      } catch (error) {
+        if (process.env.NODE_ENV === 'production') {
+          console.error('[ARMS Location] PostgreSQL membership lookup failed:', error.message);
+          return res.status(503).json({ error: 'Responder location service is temporarily unavailable' });
+        }
+        console.warn('[ARMS Location] PostgreSQL membership lookup failed:', error.message);
+        databaseAvailable = false;
+      }
+    }
+
+    const assignedAgencies = [
+      ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
+      ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
+    ].map((agency) => String(agency).toUpperCase());
+    const assignedMembers = extra.assigned_members_by_agency || {};
+    const membershipsToCheck = databaseAvailable
+      ? memberships
+      : [{ team_type: req.user.agency_type || '', assignment_status: null, assigned_member_id: null }];
+    authorized = membershipsToCheck.some((membership) => {
+      const agencyType = String(membership.team_type || '').toUpperCase();
+      const assignmentStatus = String(membership.assignment_status || '').toUpperCase();
+      const isAssigned = assignedAgencies.includes(agencyType) || Boolean(assignmentStatus);
+      if (!isAssigned || (assignmentStatus && !ACTIVE_RESPONDER_ASSIGNMENT_STATUSES.has(assignmentStatus))) {
+        return false;
+      }
+
+      const agencyAssignment = assignedMembers[agencyType];
+      const assignedMemberId = membership.assigned_member_id
+        || (agencyAssignment ? agencyAssignment.id : null)
+        || (assignedAgencies.length === 1 ? extra.assigned_member_id : null);
+      return !assignedMemberId
+        || String(assignedMemberId) === String(req.user.id)
+        || String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+    });
+  }
+
+  if (!authorized) return res.status(403).json({ error: 'You are not authorized to view this responder location' });
+  if (['RESOLVED', 'REJECTED', 'CANCELLED'].includes(String(incident.current_status || '').toUpperCase())) {
+    return res.json({ incident_reference: ref, live: false });
+  }
+
+  if (databaseAvailable) {
+    try {
+      const result = await db.query(
+        `SELECT incident_reference, agency_type, latitude, longitude, updated_at
+         FROM responder_live_locations WHERE incident_reference = $1 LIMIT 1`,
+        [ref]
+      );
+      if (result.rows.length > 0) {
+        const row = result.rows[0];
+        return res.json({
+          incident_reference: row.incident_reference,
+          live: true,
+          latitude: parseFloat(row.latitude),
+          longitude: parseFloat(row.longitude),
+          agency_type: row.agency_type,
+          updated_at: row.updated_at
+        });
+      }
+    } catch (error) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[ARMS Location] PostgreSQL live-location lookup failed:', error.message);
+        return res.status(503).json({ error: 'Responder location service is temporarily unavailable' });
+      }
+      console.warn('[ARMS Location] PostgreSQL live-location lookup failed:', error.message);
+    }
+  }
+
+  const fallbackLocation = fallbackDataStore.getLiveLocation(ref);
+  if (fallbackLocation) return res.json({ ...fallbackLocation, live: true });
+  return res.json({ incident_reference: ref, live: false });
 });
 
 module.exports = router;

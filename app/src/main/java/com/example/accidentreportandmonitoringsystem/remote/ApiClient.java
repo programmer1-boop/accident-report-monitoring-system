@@ -2,6 +2,7 @@ package com.example.accidentreportandmonitoringsystem.remote;
 
 import android.os.Handler;
 import android.os.Looper;
+import com.example.accidentreportandmonitoringsystem.BuildConfig;
 import com.example.accidentreportandmonitoringsystem.network.RetrofitClient;
 import org.json.JSONObject;
 
@@ -25,9 +26,10 @@ import okhttp3.ResponseBody;
  */
 public class ApiClient {
 
-    // 10.0.2.2 connects Android Emulator to host PC Node.js server on port 5000
-    public static final String BASE_URL = "http://10.0.2.2:5000/api";
-    public static final String SERVER_ORIGIN = "http://10.0.2.2:5000";
+    public static final String BASE_URL = BuildConfig.ARMS_API_BASE_URL;
+    public static final String SERVER_ORIGIN = BASE_URL.endsWith("/api")
+            ? BASE_URL.substring(0, BASE_URL.length() - "/api".length())
+            : BASE_URL;
 
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json; charset=UTF-8");
     private static final MediaType JPEG_MEDIA = MediaType.parse("image/jpeg");

@@ -47,7 +47,7 @@
                 android:id="@+id/tvMapTopSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Free OpenStreetMap • Tap or drag pin to refine spot"
+                android:text="Satellite imagery • Tap or drag pin to refine spot"
                 android:textColor="#CBD5E1"
                 android:textSize="10.5sp" />
         </LinearLayout>
@@ -131,7 +131,7 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 100% Free Native Pure Java OSMDroid MapView (Offline-Cached OpenStreetMap) -->
+    <!-- Satellite imagery with incident and route overlays -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -141,6 +141,19 @@
             android:id="@+id/osmIncidentMapView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/tvMapAttribution"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="8dp"
+            android:background="#EFFFFFFF"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="3dp"
+            android:text="Imagery © Esri, Maxar, Earthstar Geographics"
+            android:textColor="#475569"
+            android:textSize="9sp" />
 
         <!-- Floating Auto-Detected Accident Location HUD (Shown in Citizen Reporting Mode) -->
         <com.google.android.material.card.MaterialCardView
@@ -256,7 +269,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Free OpenStreetMap / OSRM Navigation Bottom Sheet (Shown in Responder / Tracking Map Mode) -->
+    <!-- OSRM Navigation Bottom Sheet (Shown in Responder / Tracking Map Mode) -->
     <LinearLayout
         android:id="@+id/cardNavPanel"
         android:layout_width="match_parent"
@@ -298,22 +311,6 @@
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnOpenExternalMaps"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginEnd="6dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="Satellite"
-                android:textColor="@color/arms_navy"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:strokeColor="@color/arms_divider" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnViewAllSteps"
@@ -367,6 +364,22 @@
                 app:cornerRadius="14dp"
                 app:elevation="2dp" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenGoogleMaps"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:text="Open in Google Maps"
+            android:textColor="@color/arms_navy"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:cornerRadius="12dp"
+            app:icon="@drawable/ic_responder_map"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:strokeColor="@color/arms_divider" />
     </LinearLayout>
 
     <!-- Bottom Location & Dispatch Sheet (Shown in Citizen/Guest Reporting Mode) -->

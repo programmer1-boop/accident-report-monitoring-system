@@ -573,6 +573,7 @@ CREATE TABLE audit_logs (
 | GET / PATCH | `/api/users` , `/api/users/:id` | Super Admin | List, approve, activate, or deactivate users |
 | POST | `/api/reports` | Citizen | Submit an accident report (multipart, with photos) |
 | GET | `/api/reports/mine` | Citizen | View own report history |
+| GET | `/api/reports/public-map` | Citizen | View verified/active incidents and own reports with approximate coordinates and no reporter or medical details |
 | GET | `/api/reports` | Super Admin, Respondents | List reports (respondents see only their agency's) |
 | PATCH | `/api/reports/:id/verify` | Super Admin, PNP | Verify or reject a report |
 | POST | `/api/reports/:id/dispatch` | Super Admin | Assign report to one or more agencies |

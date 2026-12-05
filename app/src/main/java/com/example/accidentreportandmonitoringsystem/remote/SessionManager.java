@@ -2,6 +2,7 @@ package com.example.accidentreportandmonitoringsystem.remote;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.example.accidentreportandmonitoringsystem.BuildConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -47,12 +48,16 @@ public class SessionManager {
         this.context = context.getApplicationContext();
         this.pref = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         this.editor = pref.edit();
+        getRegisteredUsers();
     }
 
     public void saveRegisteredUser(JSONObject userObj) {
         try {
+            if (userObj == null) return;
+            JSONObject safeUser = new JSONObject(userObj.toString());
+            safeUser.remove("password");
             JSONArray users = getRegisteredUsers();
-            String email = userObj.optString("email", "").toLowerCase();
+            String email = safeUser.optString("email", "").toLowerCase();
             boolean exists = false;
             for (int i = 0; i < users.length(); i++) {
                 if (users.getJSONObject(i).optString("email", "").toLowerCase().equals(email)) {
@@ -61,10 +66,10 @@ public class SessionManager {
                 }
             }
             if (!exists) {
-                users.put(userObj);
+                users.put(safeUser);
                 editor.putString(KEY_REGISTERED_USERS_JSON, users.toString());
                 editor.apply();
-                ValenciaGlobalUserStore.addUser(userObj);
+                ValenciaGlobalUserStore.addUser(safeUser);
             }
         } catch (Exception ignored) {}
     }
@@ -73,8 +78,19 @@ public class SessionManager {
         try {
             String json = pref.getString(KEY_REGISTERED_USERS_JSON, "[]");
             JSONArray arr = new JSONArray(json);
+            boolean removedCachedPasswords = false;
             for (int i = 0; i < arr.length(); i++) {
-                ValenciaGlobalUserStore.addUser(arr.getJSONObject(i));
+                JSONObject user = arr.optJSONObject(i);
+                if (user == null) continue;
+                if (user.has("password")) {
+                    user.remove("password");
+                    removedCachedPasswords = true;
+                }
+                ValenciaGlobalUserStore.addUser(user);
+            }
+            if (removedCachedPasswords) {
+                editor.putString(KEY_REGISTERED_USERS_JSON, arr.toString());
+                editor.apply();
             }
             return arr;
         } catch (Exception e) {
@@ -88,12 +104,21 @@ public class SessionManager {
     }
 
     public void saveAuthToken(String token) {
+        if (!BuildConfig.DEBUG && token != null && token.startsWith("arms_offline_")) {
+            editor.remove(KEY_AUTH_TOKEN).apply();
+            return;
+        }
         editor.putString(KEY_AUTH_TOKEN, token);
         editor.apply();
     }
 
     public String getAuthToken() {
-        return pref.getString(KEY_AUTH_TOKEN, null);
+        String token = pref.getString(KEY_AUTH_TOKEN, null);
+        if (!BuildConfig.DEBUG && token != null && token.startsWith("arms_offline_")) {
+            editor.remove(KEY_AUTH_TOKEN).apply();
+            return null;
+        }
+        return token;
     }
 
     public void saveUserRole(String role) {
@@ -225,7 +250,11 @@ public class SessionManager {
         try {
             JSONArray reports = getLocalReports();
             JSONArray newReports = new JSONArray();
-            newReports.put(report);
+            JSONObject ownedReport = new JSONObject(report.toString());
+            if (ownedReport.optString("reporter_email", "").trim().isEmpty()) {
+                ownedReport.put("reporter_email", getUserEmail().trim());
+            }
+            newReports.put(ownedReport);
             for (int i = 0; i < reports.length(); i++) {
                 newReports.put(reports.getJSONObject(i));
             }
@@ -252,6 +281,7 @@ public class SessionManager {
             rep.put("number_of_people", people);
             rep.put("number_of_injured", injured);
             rep.put("reporter_name", getUserName());
+            rep.put("reporter_email", getUserEmail().trim());
             rep.put("reporter_phone", getUserPhone());
             rep.put("photo_base64", photoB64);
             rep.put("has_video", hasVideo);
@@ -270,6 +300,25 @@ public class SessionManager {
         } catch (Exception e) {
             return new JSONArray();
         }
+    }
+
+    public JSONArray getLocalReportsForCurrentUser() {
+        return filterReportsByReporterEmail(getLocalReports(), getUserEmail());
+    }
+
+    static JSONArray filterReportsByReporterEmail(JSONArray reports, String email) {
+        JSONArray ownedReports = new JSONArray();
+        if (reports == null || email == null || email.trim().isEmpty()) return ownedReports;
+
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        for (int i = 0; i < reports.length(); i++) {
+            JSONObject report = reports.optJSONObject(i);
+            if (report != null && normalizedEmail.equals(
+                    report.optString("reporter_email", "").trim().toLowerCase(Locale.ROOT))) {
+                ownedReports.put(report);
+            }
+        }
+        return ownedReports;
     }
 
     public void updateLocalReportStatus(String ref, String newStatus) {

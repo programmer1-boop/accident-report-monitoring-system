@@ -57,7 +57,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
                 double lng = 125.0942;
                 try {
                     SessionManager sm = new SessionManager(this);
-                    JSONArray[] sources = new JSONArray[]{ValenciaGlobalIncidentStore.getReports(), sm.getLocalReports()};
+                    JSONArray[] sources = new JSONArray[]{sm.getLocalReportsForCurrentUser()};
                     for (JSONArray arr : sources) {
                         if (arr == null) continue;
                         for (int i = 0; i < arr.length(); i++) {
@@ -223,23 +223,12 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
             try {
                 String photoBase64 = "";
                 SessionManager sm = new SessionManager(this);
-                JSONArray reports = sm.getLocalReports();
+                JSONArray reports = sm.getLocalReportsForCurrentUser();
                 for (int i = 0; i < reports.length(); i++) {
                     JSONObject rep = reports.getJSONObject(i);
                     if (rep.optString("incident_reference", "").equals(reference)) {
                         photoBase64 = rep.optString("photo_base64", "");
                         break;
-                    }
-                }
-
-                if (photoBase64.isEmpty()) {
-                    JSONArray globalReports = ValenciaGlobalIncidentStore.getReports();
-                    for (int i = 0; i < globalReports.length(); i++) {
-                        JSONObject rep = globalReports.getJSONObject(i);
-                        if (rep.optString("incident_reference", "").equals(reference)) {
-                            photoBase64 = rep.optString("photo_base64", "");
-                            break;
-                        }
                     }
                 }
 

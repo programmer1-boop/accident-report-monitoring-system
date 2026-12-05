@@ -43,6 +43,9 @@ public class CitizenLoginActivity extends AppCompatActivity {
         etPassword = findViewById(R.id.etPassword);
         btnLoginSubmit = findViewById(R.id.btnLoginSubmit);
         MaterialButton btnDemoCitizen = findViewById(R.id.btnDemoCitizen);
+        if (btnDemoCitizen != null && !BuildConfig.DEBUG) {
+            btnDemoCitizen.setVisibility(android.view.View.GONE);
+        }
         TextView tvRegisterLink = findViewById(R.id.tvRegisterLink);
         TextView tvForgotPassword = findViewById(R.id.tvForgotPassword);
         MaterialButton btnChooseCitizen = findViewById(R.id.btnChooseCitizenPortal);
@@ -155,7 +158,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
                     @Override
                     public void onError(int statusCode, String errorMessage) {
                         resetSubmitButton();
-                        if (statusCode == 503 || statusCode >= 500) {
+                        if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
                             attemptCachedCitizenOfflineLogin(rawInput, loginIdentifier, password);
                         } else {
                             Toast.makeText(CitizenLoginActivity.this, errorMessage, Toast.LENGTH_LONG).show();
@@ -230,7 +233,7 @@ public class CitizenLoginActivity extends AppCompatActivity {
                         || (!phone.isEmpty() && phone.equals(rawInput));
 
                 if (idMatch) {
-                    if (!savedPwd.isEmpty() && !savedPwd.equals(password)) {
+                    if (savedPwd.isEmpty() || !savedPwd.equals(password)) {
                         Toast.makeText(this, "Invalid password.", Toast.LENGTH_LONG).show();
                         return;
                     }
