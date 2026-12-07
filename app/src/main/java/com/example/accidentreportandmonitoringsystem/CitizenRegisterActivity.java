@@ -167,7 +167,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                             localUser.put("email", emailValue);
                             localUser.put("phone", phone);
                             localUser.put("address", address);
-                            localUser.put("password", password);
                             localUser.put("role", "CITIZEN");
                             localUser.put("status", "Active");
                             localUser.put("type", "CITIZEN");
@@ -188,7 +187,7 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                     @Override
                     public void onError(int statusCode, String errorMessage) {
                         resetRegisterButton();
-                        if (statusCode == 503 || statusCode >= 500) {
+                        if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
                             try {
                                 sessionManager.clearSession();
                                 sessionManager.saveAuthToken("arms_offline_citizen_jwt");
@@ -205,7 +204,6 @@ public class CitizenRegisterActivity extends AppCompatActivity {
                                 localUser.put("email", emailValue);
                                 localUser.put("phone", phone);
                                 localUser.put("address", address);
-                                localUser.put("password", password);
                                 localUser.put("role", "CITIZEN");
                                 localUser.put("status", "Active");
                                 localUser.put("type", "CITIZEN");

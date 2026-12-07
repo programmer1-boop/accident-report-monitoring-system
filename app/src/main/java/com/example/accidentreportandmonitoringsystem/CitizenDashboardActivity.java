@@ -2,6 +2,7 @@ package com.example.accidentreportandmonitoringsystem;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -21,12 +22,13 @@ import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 public class CitizenDashboardActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
-    private LinearLayout navHome, navReports, navNotifications, navProfile;
+    private LinearLayout navHome, navReports, navNotifications, navProfile, navCenterReportSlot;
     private FrameLayout fabCameraReport;
     private TextView tvUserGreeting, tvHeaderSubtitle;
 
     private FrameLayout bgHome, bgReports, bgNotifications, bgProfile;
     private ImageView ivHome, ivReports, ivNotifications, ivProfile;
+    private TextView tvNavHome, tvNavReports, tvNavNotifications, tvNavProfile;
 
     private final Fragment homeFragment = new CitizenHomeFragment();
     private final Fragment reportsFragment = new CitizenReportsFragment();
@@ -47,6 +49,7 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         navReports = findViewById(R.id.navReports);
         navNotifications = findViewById(R.id.navNotifications);
         navProfile = findViewById(R.id.navProfile);
+        navCenterReportSlot = findViewById(R.id.navCenterReportSlot);
         fabCameraReport = findViewById(R.id.fabCameraReport);
         tvUserGreeting = findViewById(R.id.tvUserGreeting);
         tvHeaderSubtitle = findViewById(R.id.tvHeaderSubtitle);
@@ -60,6 +63,11 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         ivReports = findViewById(R.id.ivReports);
         ivNotifications = findViewById(R.id.ivNotifications);
         ivProfile = findViewById(R.id.ivProfile);
+
+        tvNavHome = findViewById(R.id.tvNavHome);
+        tvNavReports = findViewById(R.id.tvNavReports);
+        tvNavNotifications = findViewById(R.id.tvNavNotifications);
+        tvNavProfile = findViewById(R.id.tvNavProfile);
 
         ImageButton ibBell = findViewById(R.id.ibCitizenHeaderBell);
         if (ibBell != null) {
@@ -96,10 +104,10 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         if (navNotifications != null) navNotifications.setOnClickListener(v -> openTab(2));
         if (navProfile != null) navProfile.setOnClickListener(v -> openTab(3));
 
-        if (fabCameraReport != null) {
-            fabCameraReport.setOnClickListener(v ->
-                    startActivity(new Intent(CitizenDashboardActivity.this, CameraCaptureActivity.class)));
-        }
+        View.OnClickListener launchCamera = v ->
+                startActivity(new Intent(CitizenDashboardActivity.this, CameraCaptureActivity.class));
+        if (fabCameraReport != null) fabCameraReport.setOnClickListener(launchCamera);
+        if (navCenterReportSlot != null) navCenterReportSlot.setOnClickListener(launchCamera);
     }
 
     private void switchFragment(Fragment target) {
@@ -110,22 +118,10 @@ public class CitizenDashboardActivity extends AppCompatActivity {
     }
 
     private void updateActiveTab(int tabIndex) {
-        int activeBg = R.drawable.bg_nav_active_circle;
-        int transparentBg = android.R.color.transparent;
-        int whiteTint = Color.parseColor("#FFFFFF");
-        int navyTint = Color.parseColor("#0F2442");
-
-        if (bgHome != null) bgHome.setBackgroundResource(tabIndex == 0 ? activeBg : transparentBg);
-        if (ivHome != null) ivHome.setColorFilter(tabIndex == 0 ? navyTint : whiteTint);
-
-        if (bgReports != null) bgReports.setBackgroundResource(tabIndex == 1 ? activeBg : transparentBg);
-        if (ivReports != null) ivReports.setColorFilter(tabIndex == 1 ? navyTint : whiteTint);
-
-        if (bgNotifications != null) bgNotifications.setBackgroundResource(tabIndex == 2 ? activeBg : transparentBg);
-        if (ivNotifications != null) ivNotifications.setColorFilter(tabIndex == 2 ? navyTint : whiteTint);
-
-        if (bgProfile != null) bgProfile.setBackgroundResource(tabIndex == 3 ? activeBg : transparentBg);
-        if (ivProfile != null) ivProfile.setColorFilter(tabIndex == 3 ? navyTint : whiteTint);
+        styleTabItem(bgHome, ivHome, tvNavHome, tabIndex == 0);
+        styleTabItem(bgReports, ivReports, tvNavReports, tabIndex == 1);
+        styleTabItem(bgNotifications, ivNotifications, tvNavNotifications, tabIndex == 2);
+        styleTabItem(bgProfile, ivProfile, tvNavProfile, tabIndex == 3);
 
         View headerView = findViewById(R.id.cardDashboardHeader);
         if (headerView != null) {
@@ -135,6 +131,21 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         if (tvUserGreeting != null && tvHeaderSubtitle != null && tabIndex == 0) {
             tvUserGreeting.setText("Hello, " + sessionManager.getUserName());
             tvHeaderSubtitle.setText("Valencia City, Bukidnon • Active Citizen Session");
+        }
+    }
+
+    private void styleTabItem(FrameLayout bg, ImageView icon, TextView label, boolean active) {
+        int activeBg = R.drawable.bg_nav_active_circle;
+        int transparentBg = android.R.color.transparent;
+        int navyTint = Color.parseColor("#0F2442");
+        int inactiveTint = Color.parseColor("#B8C7DC");
+        int whiteText = Color.parseColor("#FFFFFF");
+
+        if (bg != null) bg.setBackgroundResource(active ? activeBg : transparentBg);
+        if (icon != null) icon.setColorFilter(active ? navyTint : inactiveTint);
+        if (label != null) {
+            label.setTextColor(active ? whiteText : inactiveTint);
+            label.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
         }
     }
 }

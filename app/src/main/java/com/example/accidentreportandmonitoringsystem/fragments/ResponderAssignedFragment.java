@@ -21,6 +21,7 @@ import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderStatusUpdateActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
+import com.example.accidentreportandmonitoringsystem.maps.AccidentMapActivity;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
@@ -121,8 +122,8 @@ public class ResponderAssignedFragment extends Fragment {
 
         if (ibAssignedMap != null) {
             ibAssignedMap.setOnClickListener(v -> {
-                Intent intent = new Intent(requireContext(), IncidentLocationActivity.class);
-                intent.putExtra("is_dispatcher_map", true);
+                Intent intent = new Intent(requireContext(), AccidentMapActivity.class);
+                intent.putExtra("monitor_all_accidents", true);
                 startActivity(intent);
             });
         }

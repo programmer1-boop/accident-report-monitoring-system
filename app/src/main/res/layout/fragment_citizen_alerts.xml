@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8FAFC"
+    android:background="@color/arms_background"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:paddingBottom="24dp">
@@ -13,16 +13,15 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- 1. Top Header Banner with Shadow & Border (Same as Home Header) -->
+        <!-- 1. Top Header Banner (Solid Theme Navy Color) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="@color/arms_card_bg"
+            app:cardBackgroundColor="@color/arms_navy"
             app:cardCornerRadius="0dp"
-            app:cardElevation="3dp"
-            app:strokeColor="#E2E8F0"
-            app:strokeWidth="1dp">
+            app:cardElevation="4dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -47,7 +46,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Notifications"
-                            android:textColor="@color/arms_navy"
+                            android:textColor="@color/arms_white"
                             android:textSize="18sp"
                             android:textStyle="bold" />
 
@@ -56,7 +55,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="1dp"
                             android:text="Report status updates &amp; Valencia City emergency broadcasts."
-                            android:textColor="@color/arms_secondary_text"
+                            android:textColor="#CBD5E1"
                             android:textSize="11sp" />
                     </LinearLayout>
                 </RelativeLayout>

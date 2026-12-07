@@ -1,10 +1,18 @@
 package com.example.accidentreportandmonitoringsystem.fragments;
 
+import android.annotation.SuppressLint;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.preference.PreferenceManager;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -19,6 +27,7 @@ import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
+import com.example.accidentreportandmonitoringsystem.maps.ArmsMapTileSources;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
@@ -27,12 +36,18 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.osmdroid.config.Configuration;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Marker;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class ResponderHomeFragment extends Fragment {
+
+    private static final GeoPoint VALENCIA_CENTER = new GeoPoint(7.9064, 125.0942);
 
     private SessionManager sessionManager;
     private ResponderAgencyConfig agencyConfig;
@@ -47,12 +62,37 @@ public class ResponderHomeFragment extends Fragment {
     private TextView[] kpiCounts;
     private ImageView[] kpiIcons;
 
+    // Head Responder All-Accidents Monitoring Map Views
+    private View cardHeadMonitoringMap;
+    private FrameLayout flHeadMapBadge;
+    private ImageView ivHeadMapBadgeIcon;
+    private TextView tvHeadMapSubtitle, tvHeadMapRankBadge, tvHeadMapSelectedHint;
+    private TextView tvHeadMapCountAll, tvHeadMapCountPending, tvHeadMapCountActive, tvHeadMapCountResolved;
+    private MaterialButton btnOpenHeadFullMap;
+    private MapView osmHeadMiniMap;
+    private final List<Marker> headMiniMapIncidentMarkers = new ArrayList<>();
+    private JSONArray latestCityApiReports = null;
+
     private LinearLayout containerAgencyOperationsMenu;
     private LinearLayout containerResponderActiveIncidents;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        Configuration.getInstance().load(
+                requireContext().getApplicationContext(),
+                PreferenceManager.getDefaultSharedPreferences(requireContext().getApplicationContext())
+        );
+        Configuration.getInstance().setUserAgentValue(requireContext().getPackageName() + "/ARMS-ValenciaCity-1.0");
+        java.io.File osmBase = new java.io.File(requireContext().getCacheDir(), "osmdroid");
+        java.io.File osmTiles = new java.io.File(osmBase, "tiles");
+        if (!osmTiles.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            osmTiles.mkdirs();
+        }
+        Configuration.getInstance().setOsmdroidBasePath(osmBase);
+        Configuration.getInstance().setOsmdroidTileCache(osmTiles);
+
         View view = inflater.inflate(R.layout.fragment_responder_home, container, false);
 
         sessionManager = new SessionManager(requireContext());
@@ -94,10 +134,24 @@ public class ResponderHomeFragment extends Fragment {
                 view.findViewById(R.id.ivKpiIcon4)
         };
 
+        cardHeadMonitoringMap = view.findViewById(R.id.cardHeadMonitoringMap);
+        flHeadMapBadge = view.findViewById(R.id.flHeadMapBadge);
+        ivHeadMapBadgeIcon = view.findViewById(R.id.ivHeadMapBadgeIcon);
+        tvHeadMapSubtitle = view.findViewById(R.id.tvHeadMapSubtitle);
+        tvHeadMapRankBadge = view.findViewById(R.id.tvHeadMapRankBadge);
+        tvHeadMapSelectedHint = view.findViewById(R.id.tvHeadMapSelectedHint);
+        tvHeadMapCountAll = view.findViewById(R.id.tvHeadMapCountAll);
+        tvHeadMapCountPending = view.findViewById(R.id.tvHeadMapCountPending);
+        tvHeadMapCountActive = view.findViewById(R.id.tvHeadMapCountActive);
+        tvHeadMapCountResolved = view.findViewById(R.id.tvHeadMapCountResolved);
+        btnOpenHeadFullMap = view.findViewById(R.id.btnOpenHeadFullMap);
+        osmHeadMiniMap = view.findViewById(R.id.osmHeadMiniMap);
+
         containerAgencyOperationsMenu = view.findViewById(R.id.containerAgencyOperationsMenu);
         containerResponderActiveIncidents = view.findViewById(R.id.containerResponderActiveIncidents);
 
         bindAgencyChrome();
+        setupHeadMonitoringMapCard();
         setupHeaderActions();
         loadDashboardData();
 
@@ -107,9 +161,22 @@ public class ResponderHomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (osmHeadMiniMap != null) {
+            osmHeadMiniMap.onResume();
+        }
         agencyConfig = ResponderAgencyConfig.resolve(requireContext());
+        bindAgencyChrome();
+        setupHeadMonitoringMapCard();
         updateDutyPillVisual();
         loadDashboardData();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (osmHeadMiniMap != null) {
+            osmHeadMiniMap.onPause();
+        }
     }
 
     private void bindAgencyChrome() {
@@ -145,6 +212,187 @@ public class ResponderHomeFragment extends Fragment {
                 kpiIcons[i].setColorFilter(item.accentColor);
             }
         }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupHeadMonitoringMapCard() {
+        if (cardHeadMonitoringMap == null) return;
+        boolean isHead = sessionManager.isAgencyHead();
+        cardHeadMonitoringMap.setVisibility(isHead ? View.VISIBLE : View.GONE);
+        if (!isHead) return;
+
+        if (flHeadMapBadge != null) {
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(agencyConfig.softSurfaceColor);
+            flHeadMapBadge.setBackground(circle);
+        }
+        if (ivHeadMapBadgeIcon != null) {
+            ivHeadMapBadgeIcon.setColorFilter(agencyConfig.primaryColor);
+        }
+        if (tvHeadMapRankBadge != null) {
+            tvHeadMapRankBadge.setText(agencyConfig.agencyCode + " HEAD");
+            tvHeadMapRankBadge.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.softSurfaceColor));
+            tvHeadMapRankBadge.setTextColor(agencyConfig.primaryColor);
+        }
+        if (btnOpenHeadFullMap != null) {
+            btnOpenHeadFullMap.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
+            btnOpenHeadFullMap.setOnClickListener(v -> {
+                if (getActivity() instanceof ResponderDashboardActivity) {
+                    ((ResponderDashboardActivity) getActivity()).openAccidentMap();
+                }
+            });
+        }
+
+        if (osmHeadMiniMap != null && osmHeadMiniMap.getOverlays().isEmpty()) {
+            osmHeadMiniMap.setTileSource(ArmsMapTileSources.satellite());
+            osmHeadMiniMap.setMultiTouchControls(true);
+            osmHeadMiniMap.getController().setZoom(14.0);
+            osmHeadMiniMap.getController().setCenter(new GeoPoint(agencyConfig.stationLat, agencyConfig.stationLng));
+
+            // Allow smooth panning/zooming inside the parent ScrollView
+            osmHeadMiniMap.setOnTouchListener((v, event) -> {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                return false;
+            });
+
+            plotMiniMapStations();
+        }
+    }
+
+    private void plotMiniMapStations() {
+        if (osmHeadMiniMap == null || !isAdded()) return;
+        addMiniStationMarker("PNP Valencia Police Station", 7.9048, 125.0978, "#1E3A8A");
+        addMiniStationMarker("Philippine Red Cross – Bukidnon", 7.9018, 125.0912, "#B91C1C");
+        addMiniStationMarker("BFP Valencia Fire Station", 7.9118, 125.0926, "#C2410C");
+        addMiniStationMarker("Valencia Medical Center", 7.9162, 125.0904, "#047857");
+    }
+
+    private void addMiniStationMarker(String title, double lat, double lng, String hexColor) {
+        Marker m = new Marker(osmHeadMiniMap);
+        m.setPosition(new GeoPoint(lat, lng));
+        m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+        m.setTitle(title);
+        m.setIcon(buildMiniPinDrawable(Color.parseColor(hexColor), true));
+        m.setOnMarkerClickListener((marker, mv) -> {
+            if (tvHeadMapSelectedHint != null) {
+                tvHeadMapSelectedHint.setText("■ Station: " + title);
+            }
+            marker.showInfoWindow();
+            return true;
+        });
+        osmHeadMiniMap.getOverlays().add(m);
+    }
+
+    private void updateHeadMiniMapIncidents(@Nullable JSONArray apiDispatches) {
+        if (!isAdded() || !sessionManager.isAgencyHead() || osmHeadMiniMap == null) return;
+
+        List<JSONObject> allCityAccidents = ResponderAgencyConfig.collectAllCityAccidents(
+                sessionManager, latestCityApiReports, apiDispatches
+        );
+
+        for (Marker old : headMiniMapIncidentMarkers) {
+            osmHeadMiniMap.getOverlays().remove(old);
+        }
+        headMiniMapIncidentMarkers.clear();
+
+        int pendingCount = 0;
+        int activeCount = 0;
+        int resolvedCount = 0;
+        GeoPoint firstActivePoint = null;
+
+        for (JSONObject r : allCityAccidents) {
+            double lat = r.optDouble("latitude", Double.NaN);
+            double lng = r.optDouble("longitude", Double.NaN);
+            if (Double.isNaN(lat) || Double.isNaN(lng)) {
+                lat = VALENCIA_CENTER.getLatitude();
+                lng = VALENCIA_CENTER.getLongitude();
+            }
+
+            final String ref = r.optString("incident_reference", "RPT");
+            final String type = ResponderAgencyConfig.formatIncidentType(r.optString("incident_type", "ROAD_ACCIDENT"));
+            final String status = ResponderAgencyConfig.normalizeStatus(r.optString("current_status", r.optString("status", "PENDING")));
+            final String addr = r.optString("landmark_address", "Valencia City, Bukidnon");
+
+            int pinColor;
+            if ("RESOLVED".equals(status) || "COMPLETED".equals(status) || "ARCHIVED".equals(status)) {
+                resolvedCount++;
+                pinColor = Color.parseColor("#16865C");
+            } else if ("PENDING".equals(status) || "SUBMITTED".equals(status) || "UNDER_REVIEW".equals(status)) {
+                pendingCount++;
+                pinColor = Color.parseColor("#D97706");
+                if (firstActivePoint == null) firstActivePoint = new GeoPoint(lat, lng);
+            } else if (!"REJECTED".equals(status) && !"CANCELLED".equals(status)) {
+                activeCount++;
+                pinColor = Color.parseColor("#DC2626");
+                if (firstActivePoint == null) firstActivePoint = new GeoPoint(lat, lng);
+            } else {
+                continue;
+            }
+
+            Marker marker = new Marker(osmHeadMiniMap);
+            marker.setPosition(new GeoPoint(lat, lng));
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            marker.setTitle("#" + ref + " • " + type);
+            marker.setSnippet(status.replace("_", " ") + " • " + addr);
+            marker.setIcon(buildMiniPinDrawable(pinColor, false));
+            marker.setOnMarkerClickListener((mk, mv) -> {
+                if (tvHeadMapSelectedHint != null) {
+                    tvHeadMapSelectedHint.setText("📍 #" + ref + " • " + type + " [" + status.replace("_", " ") + "] — " + addr);
+                }
+                mk.showInfoWindow();
+                return true;
+            });
+
+            osmHeadMiniMap.getOverlays().add(marker);
+            headMiniMapIncidentMarkers.add(marker);
+        }
+
+        int totalMonitored = pendingCount + activeCount + resolvedCount;
+        if (tvHeadMapCountAll != null) tvHeadMapCountAll.setText("All: " + totalMonitored);
+        if (tvHeadMapCountPending != null) tvHeadMapCountPending.setText("Pending: " + pendingCount);
+        if (tvHeadMapCountActive != null) tvHeadMapCountActive.setText("Active: " + activeCount);
+        if (tvHeadMapCountResolved != null) tvHeadMapCountResolved.setText("Done: " + resolvedCount);
+        if (tvHeadMapSubtitle != null) {
+            tvHeadMapSubtitle.setText("Satellite imagery • " + totalMonitored + " accident(s) monitored");
+        }
+
+        if (firstActivePoint != null) {
+            osmHeadMiniMap.getController().setCenter(firstActivePoint);
+        }
+        osmHeadMiniMap.invalidate();
+    }
+
+    private Drawable buildMiniPinDrawable(int fillColor, boolean isSquareStation) {
+        float density = getResources().getDisplayMetrics().density;
+        int sizePx = Math.round((isSquareStation ? 20 : 22) * density);
+        Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setColor(Color.WHITE);
+        borderPaint.setStyle(Paint.Style.FILL);
+
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        fillPaint.setStyle(Paint.Style.FILL);
+
+        float stroke = 2.5f * density;
+        if (isSquareStation) {
+            float r = 5f * density;
+            canvas.drawRoundRect(0, 0, sizePx, sizePx, r, r, borderPaint);
+            canvas.drawRoundRect(stroke, stroke, sizePx - stroke, sizePx - stroke, r / 1.5f, r / 1.5f, fillPaint);
+        } else {
+            float half = sizePx / 2f;
+            canvas.drawCircle(half, half, half, borderPaint);
+            canvas.drawCircle(half, half, half - stroke, fillPaint);
+        }
+        return new BitmapDrawable(getResources(), bmp);
     }
 
     private void updateDutyPillVisual() {
@@ -203,6 +451,22 @@ public class ResponderHomeFragment extends Fragment {
         containerResponderActiveIncidents.addView(progressBar);
 
         String token = sessionManager.getAuthToken();
+        if (sessionManager.isAgencyHead() && token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
+            ApiClient.get("/reports", token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    if (!isAdded()) return;
+                    JSONArray arr = response.optJSONArray("reports");
+                    if (arr == null) arr = response.optJSONArray("incidents");
+                    latestCityApiReports = arr;
+                    updateHeadMiniMapIncidents(null);
+                }
+
+                @Override
+                public void onError(int statusCode, String errorMessage) {}
+            });
+        }
+
         if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
             new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
                 @Override
@@ -240,7 +504,10 @@ public class ResponderHomeFragment extends Fragment {
             }
         }
 
-        // 2. Update Header Bell & Bottom Nav Badge
+        // 2. Update Head Responder All-Accidents Live Mini-Map
+        updateHeadMiniMapIncidents(apiDispatches);
+
+        // 3. Update Header Bell & Bottom Nav Badge
         int activeCount = activeList.size();
         if (tvResponderHeaderAlertBadge != null) {
             tvResponderHeaderAlertBadge.setText(activeCount > 99 ? "99" : String.valueOf(activeCount));
@@ -250,19 +517,33 @@ public class ResponderHomeFragment extends Fragment {
             ((ResponderDashboardActivity) getActivity()).updateBottomAlertBadge(apiDispatches);
         }
 
-        // 3. Render Exact Agency Operational Menu (Sections 6-9)
-        renderOperationsMenu(allWithHistory, activeCount);
+        // 4. Render Exact Agency Operational Menu (Sections 6-9)
+        renderOperationsMenu(allWithHistory, activeCount, apiDispatches);
 
-        // 4. Render Live Active Dispatches Feed
+        // 5. Render Live Active Dispatches Feed
         renderActiveFeed(activeList);
     }
 
-    private void renderOperationsMenu(List<JSONObject> allWithHistory, int activeAlertCount) {
+    private void renderOperationsMenu(List<JSONObject> allWithHistory, int activeAlertCount, @Nullable JSONArray apiDispatches) {
         if (containerAgencyOperationsMenu == null || !isAdded()) return;
         containerAgencyOperationsMenu.removeAllViews();
 
         List<ResponderAgencyConfig.MenuItemConfig> items = new ArrayList<>(agencyConfig.menuItems);
         if (sessionManager.isAgencyHead()) {
+            // Upgrade the Accident Map row for Head Responders and place Team Roster + All-Accidents Map at top
+            for (int idx = items.size() - 1; idx >= 0; idx--) {
+                if (ResponderAgencyConfig.ACTION_MAP.equals(items.get(idx).actionOrFilter)) {
+                    items.remove(idx);
+                }
+            }
+            items.add(0, new ResponderAgencyConfig.MenuItemConfig(
+                    "All-Accidents Monitoring Map",
+                    "Monitor all Valencia City accidents, routes & team assignments",
+                    ResponderAgencyConfig.ACTION_MAP,
+                    R.drawable.ic_responder_map,
+                    Color.parseColor("#E0F2FE"),
+                    Color.parseColor("#0284C7")
+            ));
             items.add(0, new ResponderAgencyConfig.MenuItemConfig(
                     "Team Members & Head Accounts",
                     "Create member or head accounts & assign reports",
@@ -272,6 +553,11 @@ public class ResponderHomeFragment extends Fragment {
                     agencyConfig.primaryColor
             ));
         }
+
+        int totalCityAccidentsCount = ResponderAgencyConfig.collectAllCityAccidents(
+                sessionManager, latestCityApiReports, apiDispatches
+        ).size();
+
         LayoutInflater inflater = LayoutInflater.from(requireContext());
 
         for (int i = 0; i < items.size(); i++) {
@@ -303,6 +589,9 @@ public class ResponderHomeFragment extends Fragment {
             if (ResponderAgencyConfig.ACTION_TEAM_MEMBERS.equals(item.actionOrFilter)) {
                 badgeCount = sessionManager.getAgencyMembersWithSeeds(agencyConfig.agencyCode).length();
                 showBadge = badgeCount > 0;
+            } else if (ResponderAgencyConfig.ACTION_MAP.equals(item.actionOrFilter)) {
+                badgeCount = totalCityAccidentsCount;
+                showBadge = badgeCount > 0;
             } else if (ResponderAgencyConfig.ACTION_HISTORY.equals(item.actionOrFilter)) {
                 badgeCount = agencyConfig.countForFilter(allWithHistory, ResponderAgencyConfig.FILTER_COMPLETED)
                         + agencyConfig.countForFilter(allWithHistory, ResponderAgencyConfig.FILTER_REFERRED);
@@ -310,7 +599,7 @@ public class ResponderHomeFragment extends Fragment {
             } else if (ResponderAgencyConfig.ACTION_ALERTS.equals(item.actionOrFilter)) {
                 badgeCount = activeAlertCount;
                 showBadge = badgeCount > 0;
-            } else if (!ResponderAgencyConfig.ACTION_MAP.equals(item.actionOrFilter)) {
+            } else {
                 badgeCount = agencyConfig.countForFilter(allWithHistory, item.actionOrFilter);
                 showBadge = badgeCount > 0;
             }

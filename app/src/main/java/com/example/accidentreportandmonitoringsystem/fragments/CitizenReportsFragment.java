@@ -18,7 +18,6 @@ import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
-import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -86,8 +85,7 @@ public class CitizenReportsFragment extends Fragment {
 
     private void mergeAndDisplayReports(@Nullable JSONArray apiReports) {
         try {
-            JSONArray local = sessionManager.getLocalReports();
-            JSONArray global = ValenciaGlobalIncidentStore.getReports();
+            JSONArray local = sessionManager.getLocalReportsForCurrentUser();
 
             JSONArray merged = new JSONArray();
             Set<String> seenRefs = new HashSet<>();
@@ -103,16 +101,6 @@ public class CitizenReportsFragment extends Fragment {
                 }
             }
 
-            if (global != null) {
-                for (int i = 0; i < global.length(); i++) {
-                    JSONObject r = global.getJSONObject(i);
-                    String ref = r.optString("incident_reference", "");
-                    if (!ref.isEmpty() && !seenRefs.contains(ref)) {
-                        seenRefs.add(ref);
-                        merged.put(r);
-                    }
-                }
-            }
             if (local != null) {
                 for (int i = 0; i < local.length(); i++) {
                     JSONObject r = local.getJSONObject(i);
@@ -127,7 +115,7 @@ public class CitizenReportsFragment extends Fragment {
             allReportsCache = merged;
             displayReports(allReportsCache, currentFilter);
         } catch (Exception e) {
-            allReportsCache = sessionManager.getLocalReports();
+            allReportsCache = sessionManager.getLocalReportsForCurrentUser();
             displayReports(allReportsCache, currentFilter);
         }
     }

@@ -84,6 +84,10 @@ public class ResponderLoginActivity extends AppCompatActivity {
     private void bindQuickAccount(int btnId, String email, String fallbackName, String fallbackRole, String fallbackAgency, String fallbackRank) {
         MaterialButton btn = findViewById(btnId);
         if (btn == null) return;
+        if (!BuildConfig.DEBUG) {
+            btn.setVisibility(android.view.View.GONE);
+            return;
+        }
         btn.setOnClickListener(v -> {
             if (etEmail != null) etEmail.setText(email);
             if (etPassword != null) etPassword.setText("password123");
@@ -145,7 +149,7 @@ public class ResponderLoginActivity extends AppCompatActivity {
                     @Override
                     public void onError(int statusCode, String errorMessage) {
                         resetButton();
-                        if (statusCode == 503 || statusCode >= 500) {
+                        if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
                             if (fallbackRole != null) {
                                 routeToAgencyDashboard("arms_offline_responder_jwt", loginEmail, fallbackName, fallbackRole, fallbackAgency, fallbackRank != null ? fallbackRank : "HEAD");
                                 return;
@@ -178,7 +182,7 @@ public class ResponderLoginActivity extends AppCompatActivity {
                 String savedPwd = u.optString("password", "");
                 if (email.equalsIgnoreCase(loginEmail) || email.equalsIgnoreCase(rawUser)
                         || (!uName.isEmpty() && uName.equalsIgnoreCase(rawUser))) {
-                    if (!savedPwd.isEmpty() && !savedPwd.equals(password)) {
+                    if (savedPwd.isEmpty() || !savedPwd.equals(password)) {
                         Toast.makeText(this, "Invalid responder password.", Toast.LENGTH_LONG).show();
                         return;
                     }

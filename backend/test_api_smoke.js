@@ -24,6 +24,19 @@ async function run() {
   const health = await request('GET', '/health');
   console.log('1. GET /health ->', health.status, health.data.database || health.data);
 
+  const unauthenticatedLocation = await request('GET', '/incidents/ARMS-UNAUTHENTICATED/responder-location');
+  if (unauthenticatedLocation.status !== 401) {
+    throw new Error(`Expected responder location to require authentication, got ${unauthenticatedLocation.status}`);
+  }
+  console.log('1a. GET responder location without token ->', unauthenticatedLocation.status);
+
+  const serverOrigin = BASE_URL.replace(/\/api\/?$/, '');
+  const unauthenticatedMedia = await fetch(`${serverOrigin}/uploads/unauthenticated-test.jpg`);
+  if (unauthenticatedMedia.status !== 401) {
+    throw new Error(`Expected uploaded media to require authentication, got ${unauthenticatedMedia.status}`);
+  }
+  console.log('1b. GET /uploads/ without token ->', unauthenticatedMedia.status);
+
   const citLogin = await request('POST', '/auth/login', {
     email: 'citizen@arms.gov.ph',
     password: 'password123',
@@ -49,6 +62,62 @@ async function run() {
 
     const mine = await request('GET', '/reports/mine', null, citLogin.data.token);
     console.log('4. GET /reports/mine (CITIZEN) ->', mine.status, 'total:', mine.data.total);
+
+    if (reportId) {
+      const submittedReport = (mine.data.reports || []).find((report) => report.incident_reference === reportId);
+      if (!submittedReport
+        || submittedReport.current_status !== 'SUBMITTED'
+        || (submittedReport.assigned_agencies || []).length > 0) {
+        throw new Error('Citizen-selected responders must remain requests until an administrator dispatches the report');
+      }
+
+      const preDispatchResponder = await request('POST', '/auth/responder/login', {
+        email: 'pnp@arms.gov.ph',
+        password: 'password123',
+      });
+      if (preDispatchResponder.status !== 200 || !preDispatchResponder.data.token) {
+        throw new Error('Could not authenticate PNP responder for pre-dispatch authorization check');
+      }
+      const unauthorizedPreDispatch = await request('POST', '/responder/status', {
+        incident_reference: reportId,
+        status: 'ACCEPTED',
+      }, preDispatchResponder.data.token);
+      if (unauthorizedPreDispatch.status !== 403) {
+        throw new Error(`Expected responder status update to be blocked before admin dispatch, got ${unauthorizedPreDispatch.status}`);
+      }
+
+      const publicMap = await request('GET', '/reports/public-map', null, citLogin.data.token);
+      console.log('4a. GET /reports/public-map (CITIZEN) ->', publicMap.status, 'total:', publicMap.data.total);
+      const publicReport = (publicMap.data.reports || []).find((report) => report.incident_reference === reportId);
+      if (publicMap.status !== 200 || !publicReport) {
+        throw new Error('Expected the citizen public map to include the active test incident');
+      }
+      if (publicReport.latitude !== 7.906 || publicReport.longitude !== 125.094) {
+        throw new Error('Expected public map coordinates to be rounded to three decimal places');
+      }
+      for (const privateField of [
+        'description',
+        'landmark_address',
+        'reporter_name',
+        'reporter_phone',
+        'reporter_user_id',
+        'linked_by_user_id',
+        'number_of_vehicles',
+        'number_of_people',
+        'number_of_injured',
+        'assigned_agencies',
+        'image_urls',
+        'photo_base64'
+      ]) {
+        if (Object.prototype.hasOwnProperty.call(publicReport, privateField)) {
+          throw new Error(`Public map response exposed private field: ${privateField}`);
+        }
+      }
+      const allReports = await request('GET', '/reports', null, citLogin.data.token);
+      if (allReports.status !== 403) {
+        throw new Error(`Expected citizen access to full /reports to remain blocked, got ${allReports.status}`);
+      }
+    }
   }
 
   const adminLogin = await request('POST', '/auth/responder/login', {
@@ -58,6 +127,12 @@ async function run() {
   console.log('5. POST /auth/responder/login (SUPER_ADMIN) ->', adminLogin.status);
 
   if (adminLogin.status === 200 && adminLogin.data.token) {
+    const deniedReportSubmission = await request('POST', '/reports', {}, adminLogin.data.token);
+    if (deniedReportSubmission.status !== 403) {
+      throw new Error(`Expected non-citizen report submission to be blocked, got ${deniedReportSubmission.status}`);
+    }
+    console.log('5a. POST /reports as SUPER_ADMIN (expect 403) ->', deniedReportSubmission.status);
+
     if (reportId) {
       const verify = await request('PATCH', `/reports/${reportId}/verify`, {
         verified: true,

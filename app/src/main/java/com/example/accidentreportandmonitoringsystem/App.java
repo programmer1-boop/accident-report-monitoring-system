@@ -3,8 +3,13 @@ package com.example.accidentreportandmonitoringsystem;
 import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.PreferenceManager;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatDelegate;
+import org.osmdroid.config.Configuration;
+import org.osmdroid.config.IConfigurationProvider;
+
+import java.io.File;
 
 public class App extends Application {
 
@@ -17,6 +22,22 @@ public class App extends Application {
 
         // Force Light Mode globally so ARMS design colors render correctly on all devices regardless of system dark mode
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+
+        // Configure 100% Free Native OpenStreetMap (OSMDroid) with internal app cache (zero API key & zero storage permission needed)
+        try {
+            IConfigurationProvider osmConfig = Configuration.getInstance();
+            osmConfig.load(this, PreferenceManager.getDefaultSharedPreferences(this));
+            osmConfig.setUserAgentValue(getPackageName() + "/ARMS-ValenciaCity-1.0");
+            File osmBase = new File(getCacheDir(), "osmdroid");
+            File osmTiles = new File(osmBase, "tiles");
+            if (!osmTiles.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                osmTiles.mkdirs();
+            }
+            osmConfig.setOsmdroidBasePath(osmBase);
+            osmConfig.setOsmdroidTileCache(osmTiles);
+        } catch (Exception ignored) {
+        }
 
         // Initialize Retrofit + OkHttp client (with JWT interceptor) and Notification Channel
         com.example.accidentreportandmonitoringsystem.network.RetrofitClient.init(this);

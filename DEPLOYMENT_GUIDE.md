@@ -4,14 +4,22 @@
 ---
 
 ## 1. Environment & Secrets Security
-- Replace `JWT_SECRET` in `backend/.env` with a strong random 64-character secret (`NODE_ENV=production`).
-- Rotate default seeded passwords (`password123`) before going live.
-- Remove offline/demo login shortcuts in `CitizenLoginActivity.java` before publishing a production APK/AAB.
+- Set `NODE_ENV=production` and configure `JWT_SECRET` in `backend/.env` or the deployment secret manager. It must contain at least 32 bytes; never commit it.
+- Apply `backend/migrations/001_initial_schema.sql` to PostgreSQL before starting the API; it includes persistent responder live-location storage.
+- Development seed accounts and local fallback authentication are disabled in production. Provision the initial administrator and responder accounts through a controlled database/bootstrap process before opening the service to users.
+- Demo buttons and offline login fallbacks are available only in debug builds. Cached profile records no longer retain plaintext passwords.
+- Citizen-selected responder agencies are requests only; a super-admin dispatch is required before an agency can view or update the incident.
+- Password recovery is not production-ready until an email/SMS delivery provider is configured; the production endpoint currently fails closed.
 
 ## 2. HTTPS & Android Network Security
 - Deploy the Node.js API behind an HTTPS reverse proxy (Nginx or Caddy with TLS/Let's Encrypt).
-- Update `ApiClient.BASE_URL` in `app/src/main/java/.../remote/ApiClient.java` from `http://10.0.2.2:5000/api` to `https://your-domain.gov.ph/api`.
-- Set `android:usesCleartextTraffic="false"` in `app/src/main/AndroidManifest.xml` for release builds.
+- Configure the release API URL at build time; it must be HTTPS and end in `/api`:
+  ```powershell
+  $env:ARMS_API_BASE_URL = "https://your-domain.gov.ph/api"
+  .\gradlew.bat :app:assembleRelease
+  ```
+  Alternatively, pass `-PARMS_API_BASE_URL=https://your-domain.gov.ph/api`.
+- Release builds fail when this URL is missing or not HTTPS. Cleartext traffic is enabled only in the debug manifest for emulator development.
 
 ## 3. PostgreSQL Backups & Recovery
 - **Daily Backup (`pg_dump`):**
@@ -25,7 +33,8 @@
 
 ## 4. Media Retention & Access Controls
 - Uploaded incident evidence images are stored in `backend/uploads/`.
-- Configure a retention/archival policy (e.g. archive resolved incident media older than 90 days) and restrict `/uploads` access to authenticated staff or signed URLs in production.
+- `/uploads/:filename` requires authentication. Citizens can retrieve only their own report media; responders need an active assignment to the incident; super-admins can access all evidence.
+- Configure a retention/archival policy (e.g. archive resolved incident media older than 90 days).
 
 ## 5. Valencia City Authority Routing Validation
 Confirm responder routing rules and station coordinates with local agencies prior to deployment:

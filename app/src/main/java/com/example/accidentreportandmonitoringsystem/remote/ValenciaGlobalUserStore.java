@@ -14,7 +14,10 @@ public class ValenciaGlobalUserStore {
 
     public static synchronized void addUser(JSONObject user) {
         try {
-            String email = user.optString("email", "").toLowerCase();
+            if (user == null) return;
+            JSONObject safeUser = new JSONObject(user.toString());
+            safeUser.remove("password");
+            String email = safeUser.optString("email", "").toLowerCase();
             if (!email.isEmpty()) {
                 for (int i = 0; i < registeredUsers.length(); i++) {
                     if (registeredUsers.getJSONObject(i).optString("email", "").toLowerCase().equals(email)) {
@@ -22,7 +25,7 @@ public class ValenciaGlobalUserStore {
                     }
                 }
             }
-            registeredUsers.put(user);
+            registeredUsers.put(safeUser);
         } catch (Exception ignored) {}
     }
 
@@ -39,6 +42,10 @@ public class ValenciaGlobalUserStore {
     }
 
     public static synchronized JSONArray getUsers() {
+        for (int i = 0; i < registeredUsers.length(); i++) {
+            JSONObject user = registeredUsers.optJSONObject(i);
+            if (user != null) user.remove("password");
+        }
         return registeredUsers;
     }
 }

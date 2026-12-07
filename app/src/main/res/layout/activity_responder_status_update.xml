@@ -437,48 +437,35 @@
                         android:textSize="13sp"
                         android:visibility="gone" />
 
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenIncidentMap"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_marginTop="14dp"
-                        android:orientation="horizontal">
+                        android:backgroundTint="#1D4ED8"
+                        android:text="Start Live GPS Navigation"
+                        android:textColor="@color/arms_white"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_responder_map"
+                        app:iconGravity="textStart"
+                        app:iconPadding="8dp"
+                        app:iconTint="@color/arms_white" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOpenIncidentMap"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1.35"
-                            android:backgroundTint="#1D4ED8"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="Live GPS Route"
-                            android:textColor="@color/arms_white"
-                            android:textSize="13sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="12dp"
-                            app:icon="@drawable/ic_responder_map"
-                            app:iconGravity="textStart"
-                            app:iconPadding="6dp"
-                            app:iconTint="@color/arms_white" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCallCitizenReporter"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="0.85"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="📞 Call Reporter"
-                            android:textColor="@color/arms_navy"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/responder_border_soft"
-                            app:strokeWidth="1.2dp" />
-                    </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCallCitizenReporter"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:text="Call Reporter"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/responder_border_soft"
+                        app:strokeWidth="1.2dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -752,30 +739,41 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSmartNextStep"
                         android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginTop="10dp"
-                        android:backgroundTint="#DC2626"
-                        android:text="⚡ Next Step: Accept Assignment"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:backgroundTint="@color/arms_green"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:lineSpacingExtra="2dp"
+                        android:minHeight="52dp"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp"
+                        android:text="⚡ Next Action: Accept Assignment"
                         android:textColor="@color/arms_white"
-                        android:textSize="15sp"
+                        android:textSize="14sp"
                         android:textStyle="bold"
                         app:cornerRadius="14dp"
-                        app:elevation="4dp" />
+                        app:elevation="3dp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:text="Or jump to a specific stage:"
                         android:textColor="@color/responder_text_muted"
-                        android:textSize="11sp" />
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnStatusAccept"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
                         android:backgroundTint="@color/arms_navy"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="46dp"
+                        android:paddingVertical="10dp"
                         android:text="1. Accept Assignment"
                         android:textColor="@color/arms_white"
                         android:textSize="13sp"
@@ -785,9 +783,13 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnStatusEnRoute"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="@color/arms_navy"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="46dp"
+                        android:paddingVertical="10dp"
                         android:text="2. Mark Responding / En Route"
                         android:textColor="@color/arms_white"
                         android:textSize="13sp"
@@ -797,23 +799,42 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnStatusOnScene"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="@color/arms_navy"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="46dp"
+                        android:paddingVertical="10dp"
                         android:text="3. Mark On Scene"
                         android:textColor="@color/arms_white"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         app:cornerRadius="12dp" />
 
-                    <!-- Responder After-Action / Scene Cleared Proof Photo -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnStatusResolve"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/arms_green"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="48dp"
+                        android:paddingVertical="11dp"
+                        android:text="4. Mark Case Completed"
+                        android:textColor="@color/arms_white"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAttachResolutionPhoto"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
                         android:layout_marginTop="10dp"
-                        android:text="📸 Capture Proof-of-Resolution Photo"
+                        android:text="Capture Proof of Resolution Photo"
                         android:textColor="#166534"
                         android:textSize="12sp"
                         android:textStyle="bold"
@@ -826,21 +847,9 @@
                         android:layout_height="160dp"
                         android:layout_marginTop="8dp"
                         android:background="#ECFDF5"
-                        android:contentDescription="Proof of Resolution"
+                        android:contentDescription="Proof of resolution"
                         android:scaleType="centerCrop"
                         android:visibility="gone" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnStatusResolve"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
-                        android:backgroundTint="@color/arms_green"
-                        android:text="4. Mark Case Completed"
-                        android:textColor="@color/arms_white"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

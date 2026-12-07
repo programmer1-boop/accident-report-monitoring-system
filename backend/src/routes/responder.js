@@ -26,6 +26,8 @@ const ALLOWED_RESPONDER_STATUSES = [
   'RESOLVED',
   'REFERRED'
 ];
+const ACTIVE_ASSIGNMENT_STATUSES = new Set(['DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE']);
+const TERMINAL_INCIDENT_STATUSES = new Set(['RESOLVED', 'REJECTED', 'CANCELLED']);
 
 function enrichDispatchRow(row, callerAgencyType) {
   const extra = getIncidentExtraMeta(row.incident_reference);
@@ -109,7 +111,11 @@ router.get('/dispatches', authenticateToken, requireRole('RESPONDER'), async (re
       responder_rank: req.user.responder_rank || 'HEAD',
       dispatches: visible
     });
-  } catch (_) {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Responder] Dispatch lookup failed:', error.message);
+      return res.status(503).json({ error: 'Responder dispatches are temporarily unavailable' });
+    }
     const agencyType = String(req.user.agency_type || 'RED_CROSS').toUpperCase();
     const visible = fallbackDataStore.listAllIncidents()
       .map((r) => enrichDispatchRow(r, agencyType))
@@ -149,10 +155,12 @@ async function resolveCallerAgency(user) {
       agencyType = String(m.rows[0].team_type || '').toUpperCase();
       agencyName = m.rows[0].team_name;
     }
-  } catch (_) {}
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') throw error;
+  }
 
   if (!agencyType || agencyType === 'RESPONDER' || agencyType === 'SUPER_ADMIN') {
-    agencyType = 'PNP';
+    agencyType = process.env.NODE_ENV === 'production' ? null : 'PNP';
   }
   if (!agencyName) {
     const defaults = {
@@ -161,15 +169,106 @@ async function resolveCallerAgency(user) {
       BFP: 'Valencia City Fire Station (BFP)',
       MEDICAL_EMS: 'Valencia Medical Center'
     };
-    agencyName = defaults[agencyType] || 'Valencia Emergency Agency';
+    agencyName = defaults[agencyType] || (agencyType ? 'Valencia Emergency Agency' : null);
   }
   return { agencyType, agencyName, teamId };
+}
+
+async function resolveAgencyForRequest(req, res) {
+  try {
+    const agency = await resolveCallerAgency(req.user);
+    if (req.user.role === 'RESPONDER' && !agency.teamId) {
+      const fallbackUser = process.env.NODE_ENV === 'production'
+        ? null
+        : fallbackAuthStore.findById(req.user.id);
+      if (!fallbackUser || String(fallbackUser.agency_type || '').toUpperCase() !== String(agency.agencyType || '').toUpperCase()) {
+        res.status(403).json({ error: 'An active responder team membership is required' });
+        return null;
+      }
+    }
+    return agency;
+  } catch (error) {
+    console.error('[ARMS Responder] Team membership lookup failed:', error.message);
+    res.status(503).json({ error: 'Responder team membership is temporarily unavailable' });
+    return null;
+  }
 }
 
 function isHeadOrSuperAdmin(user) {
   if (!user) return false;
   if (user.role === 'SUPER_ADMIN') return true;
-  return user.role === 'RESPONDER' && String(user.responder_rank || 'HEAD').toUpperCase() === 'HEAD';
+  return user.role === 'RESPONDER' && String(user.responder_rank || '').toUpperCase() === 'HEAD';
+}
+
+function canAccessIncidentForAgency(user, agencyType, incident, assignmentMemberId) {
+  if (!user || user.role === 'SUPER_ADMIN') return true;
+
+  const incidentStatus = String(incident.incident_current_status || incident.current_status || '').toUpperCase();
+  const assignmentStatus = String(incident.assignment_status || '').toUpperCase();
+  if (TERMINAL_INCIDENT_STATUSES.has(incidentStatus)
+    || (assignmentStatus && !ACTIVE_ASSIGNMENT_STATUSES.has(assignmentStatus))) {
+    return false;
+  }
+
+  const agency = String(agencyType || '').toUpperCase();
+  const extra = getIncidentExtraMeta(incident.incident_reference);
+  const assignedAgencies = [
+    ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
+    ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
+  ].map((value) => String(value).toUpperCase());
+  const hasTeamAssignment = Boolean(incident.assignment_id) && !Array.isArray(incident.assigned_agencies);
+  const hasAssignment = hasTeamAssignment || assignedAgencies.includes(agency);
+  if (!hasAssignment) return false;
+
+  const agencyMember = extra.assigned_members_by_agency
+    && extra.assigned_members_by_agency[agency]
+    ? extra.assigned_members_by_agency[agency].id
+    : null;
+  const legacyMember = assignedAgencies.length === 1
+    ? (extra.assigned_member_id || incident.assigned_member_id)
+    : null;
+  const assignedMember = assignmentMemberId || agencyMember || legacyMember || null;
+  if (assignedMember
+    && String(assignedMember) !== String(user.id)
+    && !isHeadOrSuperAdmin(user)) {
+    return false;
+  }
+  return true;
+}
+
+function isIncidentAssignedToAgency(incident, agencyType) {
+  const incidentStatus = String(incident.current_status || '').toUpperCase();
+  const assignmentStatus = String(incident.assignment_status || '').toUpperCase();
+  if (TERMINAL_INCIDENT_STATUSES.has(incidentStatus)) return false;
+  if (assignmentStatus && !ACTIVE_ASSIGNMENT_STATUSES.has(assignmentStatus)) return false;
+
+  const agency = String(agencyType || '').toUpperCase();
+  const extra = getIncidentExtraMeta(incident.incident_reference);
+  const assignedAgencies = [
+    ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
+    ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
+  ].map((value) => String(value).toUpperCase());
+  return Boolean(incident.agency_assignment_exists) || assignedAgencies.includes(agency);
+}
+
+function canPublishLocationForAgency(user, agencyType, incident, assignmentMemberId) {
+  if (!canAccessIncidentForAgency(user, agencyType, incident, assignmentMemberId)) return false;
+
+  const agency = String(agencyType || '').toUpperCase();
+  const extra = getIncidentExtraMeta(incident.incident_reference);
+  const assignedAgencies = [
+    ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
+    ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
+  ].map((value) => String(value).toUpperCase());
+  const agencyMember = extra.assigned_members_by_agency
+    && extra.assigned_members_by_agency[agency]
+    ? extra.assigned_members_by_agency[agency].id
+    : null;
+  const legacyMember = assignedAgencies.length === 1
+    ? (extra.assigned_member_id || incident.assigned_member_id)
+    : null;
+  const assignedMember = assignmentMemberId || agencyMember || legacyMember || null;
+  return !assignedMember || String(assignedMember) === String(user.id);
 }
 
 /**
@@ -177,10 +276,13 @@ function isHeadOrSuperAdmin(user) {
  * Lists all Head and Member accounts belonging to the responder's agency.
  */
 router.get('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'), async (req, res) => {
-  const { agencyType, agencyName } = await resolveCallerAgency(req.user);
+  const callerAgency = await resolveAgencyForRequest(req, res);
+  if (!callerAgency) return;
+  const { agencyType, agencyName } = callerAgency;
   const requestedAgency = req.user.role === 'SUPER_ADMIN' && req.query.agency_type
     ? String(req.query.agency_type).toUpperCase().trim()
     : agencyType;
+  if (!requestedAgency) return res.status(400).json({ error: 'agency_type is required' });
 
   try {
     const result = await db.query(
@@ -199,7 +301,11 @@ router.get('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'
       return { ...u, responder_rank: rank };
     });
     return res.json({ agency_type: requestedAgency, agency_name: agencyName, members });
-  } catch (_) {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Responder] Member list lookup failed:', error.message);
+      return res.status(503).json({ error: 'Responder member list is temporarily unavailable' });
+    }
     const members = fallbackAuthStore.listByAgency(requestedAgency);
     return res.json({ agency_type: requestedAgency, agency_name: agencyName, members });
   }
@@ -225,10 +331,12 @@ router.post('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
   }
 
-  const callerAgency = await resolveCallerAgency(req.user);
+  const callerAgency = await resolveAgencyForRequest(req, res);
+  if (!callerAgency) return;
   const targetAgencyType = (req.user.role === 'SUPER_ADMIN' && req.body.agency_type)
     ? String(req.body.agency_type).toUpperCase().trim()
     : callerAgency.agencyType;
+  if (!targetAgencyType) return res.status(400).json({ error: 'agency_type is required' });
   const targetAgencyName = callerAgency.agencyName;
   const targetRank = String(responder_rank || 'MEMBER').toUpperCase().trim() === 'HEAD' ? 'HEAD' : 'MEMBER';
   const normalizedEmail = String(email).trim().toLowerCase();
@@ -285,8 +393,12 @@ router.post('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN
         agency: targetAgencyName
       }
     });
-  } catch (_) {
+  } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Responder] Member creation failed:', error.message);
+      return res.status(503).json({ error: 'Responder account creation is temporarily unavailable' });
+    }
     if (fallbackAuthStore.findByLogin(normalizedEmail)) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
@@ -338,8 +450,12 @@ router.post('/assign-member', authenticateToken, requireRole('RESPONDER', 'SUPER
     return res.status(400).json({ error: 'member_id, member_email, or member_name is required' });
   }
 
-  const callerAgency = await resolveCallerAgency(req.user);
-  const agencyType = callerAgency.agencyType;
+  const callerAgency = await resolveAgencyForRequest(req, res);
+  if (!callerAgency) return;
+  const agencyType = req.user.role === 'SUPER_ADMIN'
+    ? String(req.body.agency_type || callerAgency.agencyType || '').toUpperCase()
+    : String(callerAgency.agencyType || '').toUpperCase();
+  if (!agencyType) return res.status(400).json({ error: 'agency_type is required' });
 
   let resolvedMember = {
     id: member_id || null,
@@ -347,20 +463,58 @@ router.post('/assign-member', authenticateToken, requireRole('RESPONDER', 'SUPER
     email: member_email || null
   };
 
+  if (process.env.NODE_ENV === 'production' && !member_id && !member_email) {
+    return res.status(400).json({ error: 'member_id or member_email is required' });
+  }
   if (member_id || member_email) {
-    const fb = member_id ? fallbackAuthStore.findById(member_id) : fallbackAuthStore.findByLogin(member_email);
-    if (fb) {
-      resolvedMember = { id: fb.id, name: fb.full_name, email: fb.email };
-    } else {
-      try {
-        const q = member_id
-          ? await db.query('SELECT id, full_name, email FROM profiles WHERE id = $1 LIMIT 1', [member_id])
-          : await db.query('SELECT id, full_name, email FROM profiles WHERE LOWER(email) = LOWER($1) LIMIT 1', [String(member_email).trim()]);
-        if (q.rows.length > 0) {
-          resolvedMember = { id: q.rows[0].id, name: q.rows[0].full_name, email: q.rows[0].email };
-        }
-      } catch (_) {}
+    try {
+      const membershipResult = req.user.role === 'RESPONDER' && callerAgency.teamId
+        ? await db.query(
+          `SELECT p.id, p.full_name, p.email
+           FROM profiles p
+           JOIN responder_memberships m ON m.responder_profile_id = p.id AND m.is_active = TRUE
+           WHERE p.role = 'RESPONDER' AND p.account_status = 'ACTIVE'
+             AND (($1 <> '' AND p.id::text = $1) OR ($2 <> '' AND LOWER(p.email) = LOWER($2)))
+             AND m.responder_team_id = $3
+           LIMIT 1`,
+          [member_id || '', member_email || '', callerAgency.teamId]
+        )
+        : await db.query(
+          `SELECT p.id, p.full_name, p.email
+           FROM profiles p
+           JOIN responder_memberships m ON m.responder_profile_id = p.id AND m.is_active = TRUE
+           JOIN responder_teams t ON t.id = m.responder_team_id
+           WHERE p.role = 'RESPONDER' AND p.account_status = 'ACTIVE'
+             AND (($1 <> '' AND p.id::text = $1) OR ($2 <> '' AND LOWER(p.email) = LOWER($2)))
+             AND t.team_type = $3
+           LIMIT 1`,
+          [member_id || '', member_email || '', agencyType]
+        );
+      if (membershipResult.rows.length === 0) {
+        return res.status(403).json({ error: 'The selected responder is not an active member of this agency' });
+      }
+      resolvedMember = {
+        id: membershipResult.rows[0].id,
+        name: membershipResult.rows[0].full_name,
+        email: membershipResult.rows[0].email
+      };
+    } catch (error) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[ARMS Responder] Member membership lookup failed:', error.message);
+        return res.status(503).json({ error: 'Responder membership is temporarily unavailable' });
+      }
+      const fallbackMember = member_id
+        ? fallbackAuthStore.findById(member_id)
+        : fallbackAuthStore.findByLogin(member_email);
+      if (!fallbackMember || String(fallbackMember.agency_type || '').toUpperCase() !== agencyType) {
+        return res.status(403).json({ error: 'The selected responder is not an active member of this agency' });
+      }
+      resolvedMember = { id: fallbackMember.id, name: fallbackMember.full_name, email: fallbackMember.email };
     }
+  }
+
+  if (process.env.NODE_ENV === 'production' && !resolvedMember.id) {
+    return res.status(400).json({ error: 'A valid responder account is required for assignment' });
   }
 
   let incidentRef = idOrRef;
@@ -368,14 +522,40 @@ router.post('/assign-member', authenticateToken, requireRole('RESPONDER', 'SUPER
 
   try {
     const lookup = await db.query(
-      `SELECT id, incident_reference, landmark_address, current_status
-       FROM incidents WHERE incident_reference = $1 OR id::text = $1 LIMIT 1`,
-      [idOrRef]
+      `SELECT i.id, i.incident_reference, i.landmark_address, i.current_status,
+              EXISTS (
+                SELECT 1
+                FROM incident_assignments a
+                JOIN responder_teams t ON t.id = a.responder_team_id
+                WHERE a.incident_id = i.id AND t.team_type = $2
+                  AND a.assignment_status IN ('DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE')
+              ) AS agency_assignment_exists
+       FROM incidents i
+       WHERE i.incident_reference = $1 OR i.id::text = $1
+       LIMIT 1`,
+      [idOrRef, agencyType]
     );
-    if (lookup.rows.length > 0) {
+    if (lookup.rows.length === 0) {
+      return res.status(404).json({ error: 'Accident report not found' });
+    }
+    {
       const inc = lookup.rows[0];
+      if (!isIncidentAssignedToAgency(inc, agencyType)) {
+        return res.status(403).json({ error: 'This incident is not assigned to your agency' });
+      }
       incidentRef = inc.incident_reference;
       landmarkAddress = inc.landmark_address || landmarkAddress;
+      if (resolvedMember.id) {
+        await db.query(
+          `UPDATE incident_assignments a
+           SET assigned_member_id = $1, assigned_by = $2
+           FROM responder_teams t
+           WHERE a.responder_team_id = t.id AND a.incident_id = $3
+             AND t.team_type = $4
+             AND a.assignment_status IN ('DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE')`,
+          [resolvedMember.id, req.user.id, inc.id, agencyType]
+        );
+      }
       if (['SUBMITTED', 'PENDING', 'VERIFIED'].includes(String(inc.current_status).toUpperCase())) {
         await db.query(`UPDATE incidents SET current_status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [inc.id]);
       }
@@ -384,10 +564,17 @@ router.post('/assign-member', authenticateToken, requireRole('RESPONDER', 'SUPER
         [req.user.id, inc.id, JSON.stringify({ ref: incidentRef, agency_type: agencyType, member: resolvedMember })]
       ).catch(() => {});
     }
-  } catch (_) {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Responder] Incident member assignment failed:', error.message);
+      return res.status(503).json({ error: 'Incident assignment is temporarily unavailable' });
+    }
     const existing = fallbackDataStore.findIncident(idOrRef);
     if (!existing) {
       return res.status(404).json({ error: 'Accident report not found' });
+    }
+    if (!isIncidentAssignedToAgency(existing, agencyType)) {
+      return res.status(403).json({ error: 'This incident is not assigned to your agency' });
     }
     incidentRef = existing.incident_reference;
     landmarkAddress = existing.landmark_address || landmarkAddress;
@@ -480,19 +667,7 @@ async function handleUpdateResponse(req, res) {
   const responderId = req.user.id;
   let agencyName = req.user.agency || 'Responder Unit';
   let agencyType = req.user.agency_type || 'RESPONDER';
-
-  try {
-    const membRes = await db.query(
-      `SELECT t.team_name, t.team_type FROM responder_memberships m
-       JOIN responder_teams t ON m.responder_team_id = t.id
-       WHERE m.responder_profile_id = $1 AND m.is_active = TRUE LIMIT 1`,
-      [responderId]
-    );
-    if (membRes.rows.length > 0) {
-      agencyName = membRes.rows[0].team_name;
-      agencyType = membRes.rows[0].team_type;
-    }
-  } catch (_) {}
+  let responderTeamId = null;
 
   let dbAssignmentStatus = null;
   let incidentNewStatus = null;
@@ -511,21 +686,55 @@ async function handleUpdateResponse(req, res) {
     client = await db.pool.connect();
     await client.query('BEGIN');
 
-    const lookup = await client.query(
-      `SELECT a.id AS assignment_id, a.assignment_status,
-              i.id AS incident_id, i.incident_reference, i.reporter_user_id, i.current_status AS incident_current_status, i.landmark_address
-       FROM incidents i
-       LEFT JOIN incident_assignments a ON a.incident_id = i.id
-       WHERE a.id::text = $1 OR i.incident_reference = $1 OR i.id::text = $1
-       ORDER BY a.assigned_at DESC NULLS LAST
-       LIMIT 1`,
-      [String(idOrRef).trim()]
-    );
+    if (req.user.role === 'RESPONDER') {
+      const membershipResult = await client.query(
+        `SELECT m.responder_team_id, t.team_name, t.team_type
+         FROM responder_memberships m
+         JOIN responder_teams t ON t.id = m.responder_team_id
+         WHERE m.responder_profile_id = $1 AND m.is_active = TRUE
+         LIMIT 1`,
+        [responderId]
+      );
+      if (membershipResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'An active responder team membership is required' });
+      }
+      responderTeamId = membershipResult.rows[0].responder_team_id;
+      agencyName = membershipResult.rows[0].team_name;
+      agencyType = membershipResult.rows[0].team_type;
+    }
+
+    const lookup = req.user.role === 'RESPONDER'
+      ? await client.query(
+        `SELECT a.id AS assignment_id, a.assignment_status, a.assigned_member_id,
+                i.id AS incident_id, i.incident_reference, i.reporter_user_id, i.current_status AS incident_current_status, i.landmark_address
+         FROM incidents i
+         LEFT JOIN incident_assignments a
+           ON a.incident_id = i.id AND a.responder_team_id = $2
+         WHERE a.id::text = $1 OR i.incident_reference = $1 OR i.id::text = $1
+         ORDER BY a.assigned_at DESC NULLS LAST
+         LIMIT 1`,
+        [String(idOrRef).trim(), responderTeamId]
+      )
+      : await client.query(
+        `SELECT a.id AS assignment_id, a.assignment_status, a.assigned_member_id,
+                i.id AS incident_id, i.incident_reference, i.reporter_user_id, i.current_status AS incident_current_status, i.landmark_address
+         FROM incidents i
+         LEFT JOIN incident_assignments a ON a.incident_id = i.id
+         WHERE a.id::text = $1 OR i.incident_reference = $1 OR i.id::text = $1
+         ORDER BY a.assigned_at DESC NULLS LAST
+         LIMIT 1`,
+        [String(idOrRef).trim()]
+      );
     if (lookup.rows.length === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Assignment or incident record not found' });
     }
     row = lookup.rows[0];
+    if (!canAccessIncidentForAgency(req.user, agencyType, row, row.assigned_member_id)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This incident is not assigned to your team or responder account' });
+    }
     if (!incidentNewStatus) incidentNewStatus = row.incident_current_status;
 
     if (normalizedStatus && row.assignment_id && dbAssignmentStatus) {
@@ -556,10 +765,17 @@ async function handleUpdateResponse(req, res) {
     );
 
     await client.query('COMMIT');
-  } catch (_) {
+  } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Responder] Status update failed:', error.message);
+      return res.status(503).json({ error: 'Responder status service is temporarily unavailable' });
+    }
     const existing = fallbackDataStore.findIncident(idOrRef);
     if (!existing) return res.status(404).json({ error: 'Assignment or incident record not found' });
+    if (!canAccessIncidentForAgency(req.user, agencyType, existing, null)) {
+      return res.status(403).json({ error: 'This incident is not assigned to your team or responder account' });
+    }
     if (!incidentNewStatus) incidentNewStatus = existing.current_status;
     const updated = fallbackDataStore.updateIncident(idOrRef, {
       ...(normalizedStatus ? { current_status: incidentNewStatus, assignment_status: dbAssignmentStatus || existing.assignment_status } : {})
@@ -633,32 +849,87 @@ router.post('/status', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'
 router.patch('/:id', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'), handleUpdateResponse);
 
 router.post('/location', authenticateToken, requireRole('RESPONDER'), async (req, res) => {
-  const { incident_reference, latitude, longitude, agency_type } = req.body;
+  const { incident_reference, latitude, longitude } = req.body;
   const lat = parseFloat(latitude);
   const lng = parseFloat(longitude);
   if (!incident_reference || isNaN(lat) || isNaN(lng)) {
     return res.status(400).json({ error: 'incident_reference, latitude, and longitude are required' });
   }
 
-  const safeLat = (lat >= 7.75 && lat <= 8.05) ? lat : 7.9064;
-  const safeLng = (lng >= 124.95 && lng <= 125.25) ? lng : 125.0942;
+  if (lat < 7.75 || lat > 8.05 || lng < 124.95 || lng > 125.25) {
+    return res.status(400).json({ error: 'Location is outside the Valencia City service area' });
+  }
 
-  await db.query(
-    `INSERT INTO responder_live_locations (incident_reference, responder_id, agency_type, latitude, longitude, updated_at)
-     VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
-     ON CONFLICT (incident_reference)
-     DO UPDATE SET responder_id = EXCLUDED.responder_id, agency_type = EXCLUDED.agency_type,
-                   latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, updated_at = CURRENT_TIMESTAMP`,
-    [incident_reference.trim(), req.user.id, agency_type || 'RESPONDER', safeLat, safeLng]
-  ).catch(() => {});
+  const ref = incident_reference.trim();
+  let agencyType = String(req.user.agency_type || '').toUpperCase();
+  let incident;
+  let databaseAvailable = true;
+  try {
+    const membershipResult = await db.query(
+      `SELECT m.responder_team_id, t.team_type
+       FROM responder_memberships m
+       JOIN responder_teams t ON t.id = m.responder_team_id
+       WHERE m.responder_profile_id = $1 AND m.is_active = TRUE
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (membershipResult.rows.length === 0) {
+      return res.status(403).json({ error: 'An active responder team membership is required' });
+    }
+    const membership = membershipResult.rows[0];
+    agencyType = String(membership.team_type || '').toUpperCase();
+    const incidentResult = await db.query(
+      `SELECT i.id, i.incident_reference,
+              a.id AS assignment_id, a.assigned_member_id
+       FROM incidents i
+       LEFT JOIN incident_assignments a
+         ON a.incident_id = i.id AND a.responder_team_id = $2
+       WHERE i.incident_reference = $1
+       LIMIT 1`,
+      [ref, membership.responder_team_id]
+    );
+    incident = incidentResult.rows[0] || null;
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Location] PostgreSQL assignment check failed:', error.message);
+      return res.status(503).json({ error: 'Responder location service is temporarily unavailable' });
+    }
+    databaseAvailable = false;
+    console.warn('[ARMS Location] PostgreSQL assignment check failed; checking fallback data:', error.message);
+    incident = fallbackDataStore.findIncident(ref);
+  }
 
-  fallbackDataStore.saveLiveLocation(incident_reference.trim(), req.user.id, agency_type || 'RESPONDER', safeLat, safeLng);
+  if (!incident) return res.status(404).json({ error: 'Incident not found' });
+  if (!canPublishLocationForAgency(req.user, agencyType, incident, databaseAvailable ? incident.assigned_member_id : null)) {
+    return res.status(403).json({ error: 'This incident is not assigned to your team or responder account' });
+  }
+
+  if (databaseAvailable) {
+    try {
+      await db.query(
+        `INSERT INTO responder_live_locations (incident_reference, responder_id, agency_type, latitude, longitude, updated_at)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+         ON CONFLICT (incident_reference)
+         DO UPDATE SET responder_id = EXCLUDED.responder_id, agency_type = EXCLUDED.agency_type,
+                       latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, updated_at = CURRENT_TIMESTAMP`,
+        [ref, req.user.id, agencyType, lat, lng]
+      );
+    } catch (error) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[ARMS Location] PostgreSQL live-location write failed:', error.message);
+        return res.status(503).json({ error: 'Responder location could not be saved' });
+      }
+      console.warn('[ARMS Location] PostgreSQL live-location write failed; storing fallback location:', error.message);
+    }
+  }
+
+  fallbackDataStore.saveLiveLocation(ref, req.user.id, agencyType, lat, lng);
 
   return res.json({
     message: 'Responder live location updated',
-    incident_reference: incident_reference.trim(),
-    latitude: safeLat,
-    longitude: safeLng
+    incident_reference: ref,
+    latitude: lat,
+    longitude: lng
   });
 });
 

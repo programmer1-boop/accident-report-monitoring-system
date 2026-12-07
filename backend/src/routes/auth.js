@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
-const { JWT_SECRET, authenticateToken } = require('../middleware/auth');
+const { JWT_SECRET, authenticateToken, inferResponderRank } = require('../middleware/auth');
 const { registerFcmToken, setUserExtraMeta, getUserExtraMeta } = require('../services/fcmService');
 const fallbackAuthStore = require('../services/fallbackAuthStore');
 
@@ -108,6 +108,11 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'An account with this email address or mobile number already exists.' });
     }
 
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Auth] Citizen registration failed:', err.message);
+      return res.status(503).json({ error: 'Registration service is temporarily unavailable' });
+    }
+
     // Fallback when PostgreSQL is not yet running/configured
     if (fallbackAuthStore.findByLogin(normalizedEmail) || (normalizedPhone && fallbackAuthStore.findByLogin(normalizedPhone))) {
       return res.status(409).json({ error: 'An account with this email address or mobile number already exists.' });
@@ -167,9 +172,16 @@ router.post('/login', async (req, res) => {
     if (userResult.rows.length > 0) {
       user = userResult.rows[0];
     }
-  } catch (_) {
-    // PostgreSQL unavailable — check runtime fallback store
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Auth] Citizen login database lookup failed:', error.message);
+      return res.status(503).json({ error: 'Authentication service is temporarily unavailable' });
+    }
     user = fallbackAuthStore.findByLogin(loginInput);
+  }
+
+  if (!user && process.env.NODE_ENV === 'production') {
+    return res.status(401).json({ error: 'Invalid email/phone or password' });
   }
 
   if (!user) {
@@ -246,16 +258,24 @@ router.post('/responder/login', async (req, res) => {
     );
     if (userResult.rows.length > 0) {
       user = userResult.rows[0];
-    } else {
+    } else if (process.env.NODE_ENV !== 'production') {
       const fb = fallbackAuthStore.findByLogin(loginInput);
       if (fb) {
         user = fb;
         usedFallback = true;
       }
     }
-  } catch (_) {
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Auth] Responder login database lookup failed:', error.message);
+      return res.status(503).json({ error: 'Authentication service is temporarily unavailable' });
+    }
     user = fallbackAuthStore.findByLogin(loginInput);
     usedFallback = true;
+  }
+
+  if (!user && process.env.NODE_ENV === 'production') {
+    return res.status(401).json({ error: 'Invalid agency email/ID or password' });
   }
 
   if (!user) {
@@ -305,10 +325,7 @@ router.post('/responder/login', async (req, res) => {
   }
 
   const extra = getUserExtraMeta(user.id);
-  const emailLower = String(user.email || '').toLowerCase();
-  const responderRank = user.role === 'RESPONDER'
-    ? String(user.responder_rank || extra.responder_rank || (emailLower.includes('.member@') ? 'MEMBER' : 'HEAD')).toUpperCase()
-    : null;
+  const responderRank = user.role === 'RESPONDER' ? inferResponderRank(user, extra) : null;
 
   const token = jwt.sign(
     { id: user.id, role: user.role, agency_type: agencyType, role_alias: roleAlias, responder_rank: responderRank },
@@ -351,6 +368,10 @@ router.post('/avatar', authenticateToken, async (req, res) => {
 });
 
 router.post('/forgot-password', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(503).json({ error: 'Password recovery is not configured. Contact the system administrator.' });
+  }
+
   const identifier = req.body.email || req.body.username;
   if (!identifier || typeof identifier !== 'string' || !identifier.trim()) {
     return res.status(400).json({ error: 'Email or username is required' });
@@ -383,6 +404,10 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 router.post('/reset-password', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(503).json({ error: 'Password recovery is not configured. Contact the system administrator.' });
+  }
+
   const { reset_token, new_password } = req.body;
   if (!reset_token || !new_password || String(new_password).length < 6) {
     return res.status(400).json({ error: 'Valid reset_token and new_password (min 6 chars) are required' });

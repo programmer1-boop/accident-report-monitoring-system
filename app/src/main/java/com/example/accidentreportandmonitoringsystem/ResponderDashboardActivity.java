@@ -22,6 +22,7 @@ import com.example.accidentreportandmonitoringsystem.fragments.ResponderAssigned
 import com.example.accidentreportandmonitoringsystem.fragments.ResponderHistoryFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.ResponderHomeFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.ResponderProfileFragment;
+import com.example.accidentreportandmonitoringsystem.maps.AccidentMapActivity;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsNotificationHelper;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
@@ -167,8 +168,8 @@ public class ResponderDashboardActivity extends AppCompatActivity {
     }
 
     public void openAccidentMap() {
-        Intent intent = new Intent(this, IncidentLocationActivity.class);
-        intent.putExtra("is_dispatcher_map", true);
+        Intent intent = new Intent(this, AccidentMapActivity.class);
+        intent.putExtra("monitor_all_accidents", true);
         startActivity(intent);
     }
 

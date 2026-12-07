@@ -1,6 +1,7 @@
 package com.example.accidentreportandmonitoringsystem;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -10,6 +11,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.widget.ImageButton;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -19,31 +21,59 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import com.google.android.material.button.MaterialButton;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 
+/**
+ * Emergency Media Capture Activity allowing citizens to choose between capturing photo evidence
+ * or recording video evidence before proceeding to the live GPS incident map.
+ */
 public class CameraCaptureActivity extends AppCompatActivity {
 
     private static final int CAMERA_PERMISSION_CODE = 1001;
     private ActivityResultLauncher<Intent> cameraLauncher;
     private File currentPhotoFile;
+    private boolean isVideoRequest = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().getDecorView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        setContentView(R.layout.activity_camera_capture);
+
+        ImageButton ibBack = findViewById(R.id.ibBack);
+        if (ibBack != null) {
+            ibBack.setOnClickListener(v -> finish());
+        }
+
+        MaterialButton btnPhoto = findViewById(R.id.btnCapturePhotoEvidence);
+        MaterialButton btnVideo = findViewById(R.id.btnCaptureVideoEvidence);
+
+        if (btnPhoto != null) {
+            btnPhoto.setOnClickListener(v -> checkAndLaunchNativeCamera(false));
+        }
+        if (btnVideo != null) {
+            btnVideo.setOnClickListener(v -> checkAndLaunchNativeCamera(true));
+        }
 
         cameraLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == RESULT_OK) {
-                        Toast.makeText(this, "📸 Media captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, isVideoRequest ? "🎥 Video recorded! Opening live GPS map..." : "📸 Photo captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
 
                         String photoBase64 = "";
+                        String videoUriStr = "";
+                        boolean hasVideo = isVideoRequest;
+
                         try {
+                            if (hasVideo && result.getData() != null && result.getData().getData() != null) {
+                                videoUriStr = result.getData().getData().toString();
+                            }
+
                             Bitmap bmp = null;
-                            if (currentPhotoFile != null && currentPhotoFile.exists()) {
+                            if (!hasVideo && currentPhotoFile != null && currentPhotoFile.exists()) {
                                 Bitmap fullBmp = BitmapFactory.decodeFile(currentPhotoFile.getAbsolutePath());
                                 if (fullBmp != null) {
                                     int maxDim = 1024;
@@ -70,7 +100,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
                                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                                             == PackageManager.PERMISSION_GRANTED) {
                                         android.location.LocationManager lm =
-                                                (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                                                (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
                                         if (lm != null) {
                                             android.location.Location g = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
                                             android.location.Location n = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
@@ -91,7 +121,9 @@ public class CameraCaptureActivity extends AppCompatActivity {
                         } catch (Exception ignored) {}
 
                         Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
-                        intent.putExtra("photo_base64", photoBase64);
+                        intent.putExtra("photo_base64", hasVideo ? "" : photoBase64);
+                        intent.putExtra("has_video", hasVideo);
+                        intent.putExtra("video_uri", videoUriStr);
                         attachLastKnownGps(intent);
                         startActivity(intent);
                         finish();
@@ -100,23 +132,21 @@ public class CameraCaptureActivity extends AppCompatActivity {
                     }
                 }
         );
-
-        checkAndLaunchNativeCamera();
     }
 
     private void promptContinueWithoutPhoto() {
         new AlertDialog.Builder(this)
-                .setTitle("Report Without Photo?")
-                .setMessage("No photo was captured. Do you still want to auto-locate and send an emergency GPS report right away?")
+                .setTitle("Report Without Media?")
+                .setMessage("No photo or video was captured. Do you still want to auto-locate and send an emergency GPS report right away?")
                 .setPositiveButton("Auto-Locate & Send Now", (d, w) -> {
                     Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
                     intent.putExtra("photo_base64", "");
+                    intent.putExtra("has_video", false);
                     attachLastKnownGps(intent);
                     startActivity(intent);
                     finish();
                 })
-                .setNegativeButton("Cancel", (d, w) -> finish())
-                .setOnCancelListener(d -> finish())
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
@@ -126,7 +156,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                     == PackageManager.PERMISSION_GRANTED) {
                 android.location.LocationManager lm =
-                        (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                        (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
                 if (lm != null) {
                     android.location.Location gps = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
                     android.location.Location net = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
@@ -145,29 +175,31 @@ public class CameraCaptureActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    private void checkAndLaunchNativeCamera() {
+    private void checkAndLaunchNativeCamera(boolean isVideo) {
+        isVideoRequest = isVideo;
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            launchNativeCameraApp();
+            launchNativeCameraApp(isVideo);
         } else {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
         }
     }
 
-    private void launchNativeCameraApp() {
+    private void launchNativeCameraApp(boolean isVideo) {
         try {
-            Intent cameraIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            File storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-            currentPhotoFile = File.createTempFile("ARMS_EVIDENCE_", ".jpg", storageDir);
-            Uri photoURI = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", currentPhotoFile);
-            cameraIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoURI);
-            cameraIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent cameraIntent = new Intent(isVideo ? MediaStore.ACTION_VIDEO_CAPTURE : MediaStore.ACTION_IMAGE_CAPTURE);
+            if (!isVideo) {
+                File storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                currentPhotoFile = File.createTempFile("ARMS_EVIDENCE_", ".jpg", storageDir);
+                Uri photoURI = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", currentPhotoFile);
+                cameraIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoURI);
+                cameraIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
             cameraLauncher.launch(cameraIntent);
         } catch (Exception e) {
             try {
-                cameraLauncher.launch(new Intent(MediaStore.ACTION_IMAGE_CAPTURE));
+                cameraLauncher.launch(new Intent(isVideo ? MediaStore.ACTION_VIDEO_CAPTURE : MediaStore.ACTION_IMAGE_CAPTURE));
             } catch (Exception ex) {
-                Toast.makeText(this, "Unable to launch native camera: " + ex.getMessage(), Toast.LENGTH_LONG).show();
-                finish();
+                Toast.makeText(this, "Unable to launch camera/video: " + ex.getMessage(), Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -177,7 +209,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == CAMERA_PERMISSION_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                launchNativeCameraApp();
+                launchNativeCameraApp(isVideoRequest);
             } else {
                 promptContinueWithoutPhoto();
             }

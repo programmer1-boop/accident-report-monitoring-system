@@ -29,6 +29,7 @@ import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig
 import com.example.accidentreportandmonitoringsystem.utils.ResponderMemberAssignmentHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import org.json.JSONArray;
@@ -324,7 +325,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                     });
                 }
                 if (btnReject != null) {
-                    btnReject.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    btnReject.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
                             .setTitle("Reject Incident Report")
                             .setMessage("Mark report #" + incidentRef + " as REJECTED (invalid or unverified)?")
                             .setPositiveButton("Reject Report", (d, w) -> {
@@ -357,7 +358,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                             ? "Severe casualty referred to Valencia Medical Center for immediate ER intake."
                             : "Referred to Valencia Medical Center: " + noteText;
 
-                    new AlertDialog.Builder(this)
+                    new MaterialAlertDialogBuilder(this)
                             .setTitle("Refer to Valencia Medical Center")
                             .setMessage("Transfer and alert Valencia Medical Center for incoming patient intake?\n\nNote: " + finalReferralNote)
                             .setPositiveButton("Confirm Referral", (d, w) -> {
@@ -807,7 +808,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                     videoView.setLayoutParams(new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT, 650));
 
-                    new AlertDialog.Builder(this)
+                    new MaterialAlertDialogBuilder(this)
                             .setTitle("Captured Video Evidence")
                             .setView(videoView)
                             .setPositiveButton("Close", (d, w) -> {
@@ -841,7 +842,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         fullIv.setImageBitmap(decodedEvidenceBitmap);
         fullIv.setAdjustViewBounds(true);
         fullIv.setPadding(16, 16, 16, 16);
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Evidence Photo • #" + incidentRef)
                 .setView(fullIv)
                 .setPositiveButton("Close", null)

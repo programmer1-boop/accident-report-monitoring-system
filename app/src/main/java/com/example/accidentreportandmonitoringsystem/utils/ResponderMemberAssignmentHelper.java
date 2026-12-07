@@ -2,12 +2,30 @@ package com.example.accidentreportandmonitoringsystem.utils;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
+import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderMembersActivity;
 import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -105,7 +123,7 @@ public class ResponderMemberAssignmentHelper {
         }
 
         if (merged.isEmpty()) {
-            new AlertDialog.Builder(context)
+            new MaterialAlertDialogBuilder(context)
                     .setTitle("No Agency Members Found")
                     .setMessage("Create a member account for " + cfg.fullAgencyName + " first.")
                     .setPositiveButton("Create Member", (d, w) ->
@@ -115,54 +133,299 @@ public class ResponderMemberAssignmentHelper {
             return;
         }
 
-        String[] labels = new String[merged.size()];
-        for (int i = 0; i < merged.size(); i++) {
-            JSONObject m = merged.get(i);
-            String name = m.optString("full_name", m.optString("name", "Officer"));
-            String rank = m.optString("responder_rank", "MEMBER").toUpperCase(Locale.ROOT);
-            String email = m.optString("email", "");
-            labels[i] = name + " [" + rank + "]\n" + email;
+        JSONObject existingAssignment = sm.getMemberAssignment(reportRef, cfg.agencyCode);
+        String currentAssignedEmail = existingAssignment != null
+                ? existingAssignment.optString("email", "").trim().toLowerCase(Locale.ROOT)
+                : "";
+        String currentAssignedName = existingAssignment != null
+                ? existingAssignment.optString("name", "").trim()
+                : "";
+
+        View dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_assign_member, null);
+        FrameLayout flBadge = dialogView.findViewById(R.id.flAssignDialogBadge);
+        ImageView ivIcon = dialogView.findViewById(R.id.ivAssignDialogIcon);
+        TextView tvTitle = dialogView.findViewById(R.id.tvAssignDialogTitle);
+        TextView tvSubtitle = dialogView.findViewById(R.id.tvAssignDialogSubtitle);
+        View scrollView = dialogView.findViewById(R.id.scrollAssignMembers);
+        LinearLayout listContainer = dialogView.findViewById(R.id.containerAssignMembersList);
+        MaterialButton btnNewMember = dialogView.findViewById(R.id.btnAssignDialogNewMember);
+        MaterialButton btnCancel = dialogView.findViewById(R.id.btnAssignDialogCancel);
+
+        if (flBadge != null) {
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setShape(GradientDrawable.OVAL);
+            badgeBg.setColor(cfg.softSurfaceColor);
+            flBadge.setBackground(badgeBg);
+        }
+        if (ivIcon != null) {
+            ivIcon.setColorFilter(cfg.primaryColor);
+        }
+        if (tvTitle != null) {
+            tvTitle.setText("Assign Member");
+        }
+        if (tvSubtitle != null) {
+            tvSubtitle.setText("Case #" + reportRef + " • " + cfg.agencyCode + " Roster");
+        }
+        if (btnNewMember != null) {
+            btnNewMember.setTextColor(cfg.primaryColor);
+            btnNewMember.setStrokeColor(ColorStateList.valueOf(cfg.softBorderColor));
         }
 
-        new AlertDialog.Builder(context)
-                .setTitle("Assign Member to #" + reportRef)
-                .setItems(labels, (d, which) -> {
-                    JSONObject chosen = merged.get(which);
-                    String mId = chosen.optString("id", "");
-                    String mName = chosen.optString("full_name", chosen.optString("name", "Officer"));
-                    String mEmail = chosen.optString("email", "");
+        AlertDialog dialog = new AlertDialog.Builder(context)
+                .setView(dialogView)
+                .create();
 
-                    sm.saveMemberAssignment(reportRef, cfg.agencyCode, mName, mEmail);
-                    sm.appendResponderNote(
-                            reportRef,
-                            cfg.agencyCode,
-                            sm.getUserName(),
-                            "Head Account assigned " + mName + " to handle this report."
-                    );
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
 
-                    String token = sm.getAuthToken();
-                    if (token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
-                        new IncidentRepository().assignMemberToReport(reportRef, mId, mName, mEmail, token, new ApiClient.ApiCallback() {
-                            @Override
-                            public void onSuccess(JSONObject response) {
-                                Toast.makeText(context, "Assigned " + mName + " to #" + reportRef, Toast.LENGTH_SHORT).show();
-                                if (listener != null) listener.onAssigned(mName, mEmail);
-                            }
+        float density = context.getResources().getDisplayMetrics().density;
+        if (scrollView != null && merged.size() > 4) {
+            ViewGroup.LayoutParams svLp = scrollView.getLayoutParams();
+            svLp.height = Math.round(310 * density);
+            scrollView.setLayoutParams(svLp);
+        }
+        TypedValue rippleVal = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, rippleVal, true);
 
-                            @Override
-                            public void onError(int statusCode, String errorMessage) {
-                                Toast.makeText(context, "Assigned " + mName + " locally (" + errorMessage + ")", Toast.LENGTH_SHORT).show();
-                                if (listener != null) listener.onAssigned(mName, mEmail);
-                            }
-                        });
-                    } else {
-                        Toast.makeText(context, "Assigned " + mName + " to #" + reportRef, Toast.LENGTH_SHORT).show();
-                        if (listener != null) listener.onAssigned(mName, mEmail);
-                    }
-                })
-                .setNeutralButton("+ New Member", (d, w) ->
-                        context.startActivity(new Intent(context, ResponderMembersActivity.class)))
-                .setNegativeButton("Cancel", null)
-                .show();
+        for (int i = 0; i < merged.size(); i++) {
+            final JSONObject member = merged.get(i);
+            final String mId = member.optString("id", "");
+            final String mName = member.optString("full_name", member.optString("name", "Officer"));
+            final String mRank = member.optString("responder_rank", "MEMBER").toUpperCase(Locale.ROOT);
+            final String mEmail = member.optString("email", "");
+            final boolean isHeadRank = "HEAD".equalsIgnoreCase(mRank);
+            final boolean isCurrentlyAssigned = (!currentAssignedEmail.isEmpty() && currentAssignedEmail.equalsIgnoreCase(mEmail))
+                    || (!currentAssignedName.isEmpty() && currentAssignedName.equalsIgnoreCase(mName));
+
+            LinearLayout cardRow = new LinearLayout(context);
+            cardRow.setOrientation(LinearLayout.HORIZONTAL);
+            cardRow.setGravity(Gravity.CENTER_VERTICAL);
+            cardRow.setClickable(true);
+            cardRow.setFocusable(true);
+            int padH = Math.round(14 * density);
+            int padV = Math.round(12 * density);
+            cardRow.setPadding(padH, padV, padH, padV);
+
+            GradientDrawable rowBg = new GradientDrawable();
+            rowBg.setCornerRadius(14 * density);
+            if (isCurrentlyAssigned) {
+                rowBg.setColor(Color.parseColor("#F0FDF4"));
+                rowBg.setStroke(Math.round(1.5f * density), Color.parseColor("#86EFAC"));
+            } else {
+                rowBg.setColor(Color.parseColor("#F8FAFC"));
+                rowBg.setStroke(Math.round(1f * density), Color.parseColor("#E2E8F0"));
+            }
+            cardRow.setBackground(rowBg);
+            if (rippleVal.resourceId != 0) {
+                cardRow.setForeground(context.getDrawable(rippleVal.resourceId));
+            }
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (i < merged.size() - 1) {
+                rowLp.bottomMargin = Math.round(8 * density);
+            }
+            cardRow.setLayoutParams(rowLp);
+
+            // Initials Avatar Circle
+            TextView tvInitials = new TextView(context);
+            int avatarSize = Math.round(42 * density);
+            LinearLayout.LayoutParams avatarLp = new LinearLayout.LayoutParams(avatarSize, avatarSize);
+            tvInitials.setLayoutParams(avatarLp);
+            tvInitials.setGravity(Gravity.CENTER);
+            tvInitials.setText(extractInitials(mName));
+            tvInitials.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            tvInitials.setTypeface(null, Typeface.BOLD);
+
+            GradientDrawable avatarCircle = new GradientDrawable();
+            avatarCircle.setShape(GradientDrawable.OVAL);
+            if (isHeadRank) {
+                avatarCircle.setColor(cfg.primaryColor);
+                tvInitials.setTextColor(Color.WHITE);
+            } else {
+                avatarCircle.setColor(cfg.softSurfaceColor);
+                avatarCircle.setStroke(Math.round(1f * density), cfg.softBorderColor);
+                tvInitials.setTextColor(cfg.primaryColor);
+            }
+            tvInitials.setBackground(avatarCircle);
+            cardRow.addView(tvInitials);
+
+            // Middle Text & Badges Column
+            LinearLayout midCol = new LinearLayout(context);
+            midCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams midLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            midLp.setMarginStart(Math.round(12 * density));
+            midLp.setMarginEnd(Math.round(8 * density));
+            midCol.setLayoutParams(midLp);
+
+            TextView tvMemberName = new TextView(context);
+            tvMemberName.setText(mName);
+            tvMemberName.setTextColor(Color.parseColor("#0F172A"));
+            tvMemberName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            tvMemberName.setTypeface(null, Typeface.BOLD);
+            tvMemberName.setMaxLines(2);
+            tvMemberName.setEllipsize(TextUtils.TruncateAt.END);
+            midCol.addView(tvMemberName);
+
+            LinearLayout pillsRow = new LinearLayout(context);
+            pillsRow.setOrientation(LinearLayout.HORIZONTAL);
+            pillsRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams pillsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            pillsLp.topMargin = Math.round(4 * density);
+            pillsRow.setLayoutParams(pillsLp);
+
+            TextView tvRankBadge = new TextView(context);
+            tvRankBadge.setText(isHeadRank ? "HEAD COMMAND" : "FIELD MEMBER");
+            tvRankBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            tvRankBadge.setTypeface(null, Typeface.BOLD);
+            tvRankBadge.setPadding(
+                    Math.round(8 * density),
+                    Math.round(2 * density),
+                    Math.round(8 * density),
+                    Math.round(2 * density)
+            );
+            GradientDrawable rankPillBg = new GradientDrawable();
+            rankPillBg.setCornerRadius(999 * density);
+            if (isHeadRank) {
+                rankPillBg.setColor(Color.parseColor("#FEF3C7"));
+                tvRankBadge.setTextColor(Color.parseColor("#92400E"));
+            } else {
+                rankPillBg.setColor(cfg.softSurfaceColor);
+                tvRankBadge.setTextColor(cfg.primaryColor);
+            }
+            tvRankBadge.setBackground(rankPillBg);
+            pillsRow.addView(tvRankBadge);
+
+            if (isCurrentlyAssigned) {
+                TextView tvAssignedBadge = new TextView(context);
+                tvAssignedBadge.setText("✓ ASSIGNED");
+                tvAssignedBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+                tvAssignedBadge.setTypeface(null, Typeface.BOLD);
+                tvAssignedBadge.setTextColor(Color.parseColor("#166534"));
+                tvAssignedBadge.setPadding(
+                        Math.round(8 * density),
+                        Math.round(2 * density),
+                        Math.round(8 * density),
+                        Math.round(2 * density)
+                );
+                GradientDrawable assignedPillBg = new GradientDrawable();
+                assignedPillBg.setCornerRadius(999 * density);
+                assignedPillBg.setColor(Color.parseColor("#DCFCE7"));
+                tvAssignedBadge.setBackground(assignedPillBg);
+                LinearLayout.LayoutParams assignedLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                assignedLp.setMarginStart(Math.round(6 * density));
+                tvAssignedBadge.setLayoutParams(assignedLp);
+                pillsRow.addView(tvAssignedBadge);
+            }
+
+            midCol.addView(pillsRow);
+
+            if (!mEmail.isEmpty()) {
+                TextView tvEmail = new TextView(context);
+                tvEmail.setText(mEmail);
+                tvEmail.setTextColor(Color.parseColor("#64748B"));
+                tvEmail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                tvEmail.setMaxLines(1);
+                tvEmail.setEllipsize(TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams emailLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                emailLp.topMargin = Math.round(3 * density);
+                tvEmail.setLayoutParams(emailLp);
+                midCol.addView(tvEmail);
+            }
+
+            cardRow.addView(midCol);
+
+            // Right Arrow / Checkmark
+            ImageView ivTrailing = new ImageView(context);
+            int iconSize = Math.round(20 * density);
+            ivTrailing.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
+            ivTrailing.setImageResource(isCurrentlyAssigned ? R.drawable.ic_responder_check : R.drawable.ic_responder_arrow_right);
+            ivTrailing.setColorFilter(Color.parseColor(isCurrentlyAssigned ? "#16A34A" : "#94A3B8"));
+            cardRow.addView(ivTrailing);
+
+            cardRow.setOnClickListener(v -> {
+                dialog.dismiss();
+                performMemberAssignment(context, sm, cfg, reportRef, mId, mName, mEmail, listener);
+            });
+
+            if (listContainer != null) {
+                listContainer.addView(cardRow);
+            }
+        }
+
+        if (btnNewMember != null) {
+            btnNewMember.setOnClickListener(v -> {
+                dialog.dismiss();
+                context.startActivity(new Intent(context, ResponderMembersActivity.class));
+            });
+        }
+        if (btnCancel != null) {
+            btnCancel.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        dialog.show();
+    }
+
+    private static void performMemberAssignment(
+            Context context,
+            SessionManager sm,
+            ResponderAgencyConfig cfg,
+            String reportRef,
+            String mId,
+            String mName,
+            String mEmail,
+            AssignmentCompleteListener listener
+    ) {
+        sm.saveMemberAssignment(reportRef, cfg.agencyCode, mName, mEmail);
+        sm.appendResponderNote(
+                reportRef,
+                cfg.agencyCode,
+                sm.getUserName(),
+                "Head Account assigned " + mName + " to handle this report."
+        );
+
+        String token = sm.getAuthToken();
+        if (token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
+            new IncidentRepository().assignMemberToReport(reportRef, mId, mName, mEmail, token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    Toast.makeText(context, "Assigned " + mName + " to #" + reportRef, Toast.LENGTH_SHORT).show();
+                    if (listener != null) listener.onAssigned(mName, mEmail);
+                }
+
+                @Override
+                public void onError(int statusCode, String errorMessage) {
+                    Toast.makeText(context, "Assigned " + mName + " locally (" + errorMessage + ")", Toast.LENGTH_SHORT).show();
+                    if (listener != null) listener.onAssigned(mName, mEmail);
+                }
+            });
+        } else {
+            Toast.makeText(context, "Assigned " + mName + " to #" + reportRef, Toast.LENGTH_SHORT).show();
+            if (listener != null) listener.onAssigned(mName, mEmail);
+        }
+    }
+
+    private static String extractInitials(String name) {
+        if (name == null || name.trim().isEmpty()) return "OF";
+        String cleaned = name.replaceAll("\\(.*?\\)", "").trim();
+        String[] parts = cleaned.split("\\s+");
+        if (parts.length >= 2) {
+            char first = parts[0].charAt(0);
+            char last = parts[parts.length - 1].charAt(0);
+            return ("" + first + last).toUpperCase(Locale.ROOT);
+        }
+        return cleaned.substring(0, Math.min(2, cleaned.length())).toUpperCase(Locale.ROOT);
     }
 }
