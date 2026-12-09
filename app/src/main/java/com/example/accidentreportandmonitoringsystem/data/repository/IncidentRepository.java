@@ -17,7 +17,34 @@ public class IncidentRepository {
     }
 
     public void getResponderDispatches(String authToken, ApiClient.ApiCallback callback) {
-        ApiClient.get("/responder/dispatches", authToken, callback);
+        getResponderDispatches(authToken, false, callback);
+    }
+
+    public void getResponderDispatches(String authToken, boolean includeHistory, ApiClient.ApiCallback callback) {
+        String path = includeHistory ? "/responder/dispatches?include_history=true" : "/responder/dispatches";
+        ApiClient.get(path, authToken, callback);
+    }
+
+    public void cancelCitizenReport(String reportId, String reason, String authToken, ApiClient.ApiCallback callback) {
+        try {
+            JSONObject payload = new JSONObject();
+            if (reason != null && !reason.trim().isEmpty()) {
+                payload.put("reason", reason.trim());
+            }
+            ApiClient.patch("/reports/" + reportId + "/cancel", payload, authToken, callback);
+        } catch (Exception e) {
+            callback.onError(400, e.getMessage());
+        }
+    }
+
+    public void addIncidentNote(String reportId, String note, String authToken, ApiClient.ApiCallback callback) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("note", note != null ? note.trim() : "");
+            ApiClient.post("/reports/" + reportId + "/notes", payload, authToken, callback);
+        } catch (Exception e) {
+            callback.onError(400, e.getMessage());
+        }
     }
 
     public void getAgencyMembers(String authToken, ApiClient.ApiCallback callback) {

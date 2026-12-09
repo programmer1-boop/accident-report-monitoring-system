@@ -83,11 +83,20 @@ public class AdminUsersFragment extends Fragment {
                             JSONObject u = arr.getJSONObject(i);
                             String role = u.optString("role", "CITIZEN");
                             String type = "CITIZEN".equalsIgnoreCase(role) ? "CITIZEN" : "STAFF";
+                            String rawStatus = u.optString("status", u.optString("account_status", "ACTIVE"));
+                            String prettyStatus = "ACTIVE".equalsIgnoreCase(rawStatus)
+                                    ? "Active"
+                                    : ("SUSPENDED".equalsIgnoreCase(rawStatus) ? "Suspended" : "Deactivated");
                             JSONObject userObj = new JSONObject();
-                            userObj.put("name", u.optString("name", "User"));
+                            userObj.put("id", u.optString("id", ""));
+                            userObj.put("name", u.optString("name", u.optString("full_name", "User")));
                             userObj.put("email", u.optString("email", ""));
+                            userObj.put("phone", u.optString("phone_number", u.optString("phone", "")));
                             userObj.put("role", role);
-                            userObj.put("status", u.optString("status", "Active"));
+                            userObj.put("responder_rank", u.optString("responder_rank", ""));
+                            userObj.put("office_name", u.optString("agency", ""));
+                            userObj.put("agency_type", u.optString("agency_type", ""));
+                            userObj.put("status", prettyStatus);
                             userObj.put("type", type);
                             sessionManager.saveRegisteredUser(userObj);
                         }
@@ -213,11 +222,15 @@ public class AdminUsersFragment extends Fragment {
             int displayedCount = 0;
             for (int i = 0; i < users.length(); i++) {
                 JSONObject u = users.getJSONObject(i);
-                String name = u.optString("name", "");
-                String role = u.optString("role", "");
-                String email = u.optString("email", "");
-                String status = u.optString("status", "Active");
-                String type = u.optString("type", "CITIZEN");
+                final String userId = u.optString("id", "");
+                final String name = u.optString("name", u.optString("full_name", ""));
+                final String role = u.optString("role", "");
+                final String rank = u.optString("responder_rank", "");
+                final String agency = u.optString("office_name", u.optString("agency_type", ""));
+                final String phone = u.optString("phone", u.optString("phone_number", ""));
+                final String email = u.optString("email", "");
+                final String status = u.optString("status", "Active");
+                final String type = u.optString("type", "CITIZEN");
 
                 boolean matchesCategory = currentCategory.equals("ALL") ||
                         (currentCategory.equals("CITIZENS") && type.equals("CITIZEN")) ||
@@ -237,7 +250,13 @@ public class AdminUsersFragment extends Fragment {
                     TextView tvStatus = cardView.findViewById(R.id.tvUserStatus);
 
                     if (tvName != null) tvName.setText(name);
-                    if (tvRole != null) tvRole.setText(role);
+                    if (tvRole != null) {
+                        String roleDisplay = role;
+                        if (!agency.isEmpty() && !"CITIZEN".equalsIgnoreCase(role) && !"SUPER_ADMIN".equalsIgnoreCase(role)) {
+                            roleDisplay = agency + (!rank.isEmpty() ? " (" + rank + ")" : "");
+                        }
+                        tvRole.setText(roleDisplay);
+                    }
                     if (tvEmail != null) tvEmail.setText(email);
                     if (tvStatus != null) {
                         tvStatus.setText(status);
@@ -278,13 +297,15 @@ public class AdminUsersFragment extends Fragment {
                         if (btnStatusToggle != null) {
                             btnStatusToggle.setText(isActive ? "Deactivate Account" : "Reactivate Account");
                             btnStatusToggle.setOnClickListener(btView -> {
+                                final String targetApiStatus = isActive ? "DEACTIVATED" : "ACTIVE";
+                                final String targetUiStatus = isActive ? "Deactivated" : "Active";
                                 new AlertDialog.Builder(requireContext())
                                         .setTitle(isActive ? "Deactivate Account" : "Reactivate Account")
                                         .setMessage("Are you sure you want to " + (isActive ? "deactivate" : "reactivate") + " " + name + "?")
                                         .setPositiveButton("Confirm", (dialog, which) -> {
-                                            Toast.makeText(requireContext(), "✅ Account " + (isActive ? "deactivated" : "reactivated"), Toast.LENGTH_SHORT).show();
                                             sheetDialog.dismiss();
-                                            loadUsers();
+                                            applyAccountStatusChange(userId, email, targetApiStatus, targetUiStatus,
+                                                    "Account " + (isActive ? "deactivated" : "reactivated"));
                                         })
                                         .setNegativeButton("Cancel", null)
                                         .show();
@@ -293,33 +314,82 @@ public class AdminUsersFragment extends Fragment {
 
                         if (btnView != null) {
                             btnView.setOnClickListener(btView -> {
-                                Toast.makeText(requireContext(), "📋 Viewing details for " + name, Toast.LENGTH_SHORT).show();
                                 sheetDialog.dismiss();
+                                StringBuilder details = new StringBuilder();
+                                details.append("• Name: ").append(name).append("\n");
+                                details.append("• Email: ").append(email.isEmpty() ? "N/A" : email).append("\n");
+                                details.append("• Phone: ").append(phone.isEmpty() ? "N/A" : phone).append("\n");
+                                details.append("• Role: ").append(role).append("\n");
+                                if (!agency.isEmpty()) details.append("• Agency: ").append(agency).append("\n");
+                                if (!rank.isEmpty()) details.append("• Rank: ").append(rank).append("\n");
+                                details.append("• Status: ").append(status);
+                                new AlertDialog.Builder(requireContext())
+                                        .setTitle("User Account Details")
+                                        .setMessage(details.toString())
+                                        .setPositiveButton("Close", null)
+                                        .show();
                             });
                         }
 
                         if (btnEdit != null) {
                             btnEdit.setOnClickListener(btView -> {
-                                Toast.makeText(requireContext(), "✏️ Edit account for " + name, Toast.LENGTH_SHORT).show();
                                 sheetDialog.dismiss();
+                                final String[] statusLabels = new String[]{"Active", "Suspended", "Deactivated"};
+                                final String[] statusCodes = new String[]{"ACTIVE", "SUSPENDED", "DEACTIVATED"};
+                                new AlertDialog.Builder(requireContext())
+                                        .setTitle("Update Account Status — " + name)
+                                        .setItems(statusLabels, (d, which) -> applyAccountStatusChange(
+                                                userId, email, statusCodes[which], statusLabels[which],
+                                                "Updated " + name + " to " + statusLabels[which]))
+                                        .setNegativeButton("Cancel", null)
+                                        .show();
                             });
                         }
 
                         if (btnResetPassword != null) {
                             btnResetPassword.setOnClickListener(btView -> {
-                                Toast.makeText(requireContext(), "🔑 Password reset instructions sent to " + email, Toast.LENGTH_SHORT).show();
                                 sheetDialog.dismiss();
+                                try {
+                                    JSONObject payload = new JSONObject();
+                                    payload.put("email", email);
+                                    ApiClient.post("/auth/forgot-password", payload, sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                                        @Override
+                                        public void onSuccess(JSONObject response) {
+                                            if (!isAdded()) return;
+                                            Toast.makeText(requireContext(), "🔑 Password reset token issued for " + email, Toast.LENGTH_SHORT).show();
+                                        }
+
+                                        @Override
+                                        public void onError(int statusCode, String errorMessage) {
+                                            if (!isAdded()) return;
+                                            Toast.makeText(requireContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
+                                } catch (Exception ignored) {}
                             });
                         }
 
                         if (btnDelete != null) {
                             btnDelete.setOnClickListener(btView -> {
                                 new AlertDialog.Builder(requireContext())
-                                        .setTitle("⚠️ Delete Account")
-                                        .setMessage("Warning: Are you sure you want to delete " + name + "? This action cannot be undone.")
-                                        .setPositiveButton("Delete", (dialog, which) -> {
-                                            Toast.makeText(requireContext(), "🗑️ Account deleted successfully.", Toast.LENGTH_SHORT).show();
+                                        .setTitle("⚠️ Deactivate & Remove Account")
+                                        .setMessage("Are you sure you want to deactivate and remove " + name + "?")
+                                        .setPositiveButton("Confirm", (dialog, which) -> {
                                             sheetDialog.dismiss();
+                                            if (!userId.isEmpty()) {
+                                                try {
+                                                    JSONObject body = new JSONObject();
+                                                    body.put("account_status", "DEACTIVATED");
+                                                    ApiClient.patch("/users/" + userId, body, sessionManager.getAuthToken(), new ApiClient.ApiCallback() {
+                                                        @Override
+                                                        public void onSuccess(JSONObject response) {}
+                                                        @Override
+                                                        public void onError(int statusCode, String errorMessage) {}
+                                                    });
+                                                } catch (Exception ignored) {}
+                                            }
+                                            sessionManager.removeRegisteredUser(email);
+                                            Toast.makeText(requireContext(), "🗑️ Account deactivated & removed.", Toast.LENGTH_SHORT).show();
                                             loadUsers();
                                         })
                                         .setNegativeButton("Cancel", null)
@@ -346,5 +416,33 @@ public class AdminUsersFragment extends Fragment {
                 tvUserCountBadge.setText("Showing " + displayedCount + " users");
             }
         } catch (Exception ignored) {}
+    }
+
+    private void applyAccountStatusChange(String userId, String email, String apiStatus, String uiStatus, String successMsg) {
+        sessionManager.updateRegisteredUserStatus(email, uiStatus);
+        loadUsers();
+        String token = sessionManager.getAuthToken();
+        if (userId != null && !userId.trim().isEmpty() && token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("account_status", apiStatus);
+                ApiClient.patch("/users/" + userId.trim(), body, token, new ApiClient.ApiCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), "✅ " + successMsg, Toast.LENGTH_SHORT).show();
+                        fetchBackendUsers();
+                    }
+
+                    @Override
+                    public void onError(int statusCode, String errorMessage) {
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                });
+                return;
+            } catch (Exception ignored) {}
+        }
+        Toast.makeText(requireContext(), "✅ " + successMsg, Toast.LENGTH_SHORT).show();
     }
 }

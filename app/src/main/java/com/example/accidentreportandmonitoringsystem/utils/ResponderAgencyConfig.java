@@ -501,7 +501,10 @@ public class ResponderAgencyConfig {
                 long ts = rep.optLong("timestamp_millis", now);
                 if (!includeHistory && (now - ts > oneMonthMillis)) continue;
 
-                if (belongsToAgency(rep, apiDispatches != null && arr == apiDispatches)) {
+                boolean fromDirectApi = apiDispatches != null && arr == apiDispatches;
+                boolean isHeadAccount = sessionManager == null || sessionManager.isAgencyHead();
+                if (belongsToAgency(rep, fromDirectApi)
+                        && (isHeadAccount || ResponderMemberAssignmentHelper.isAssignedToCurrentMember(rep, sessionManager, agencyCode))) {
                     seenRefs.add(ref);
                     result.add(rep);
                 }
@@ -742,6 +745,16 @@ public class ResponderAgencyConfig {
         if ("ACCEPTED".equals(s) || "VERIFIED".equals(s)) return Color.parseColor("#4338CA");
         if ("REJECTED".equals(s) || "DECLINED".equals(s)) return Color.parseColor("#64748B");
         return Color.parseColor("#D97706");
+    }
+
+    public static String extractFirstImageUrl(@Nullable JSONObject report) {
+        if (report == null) return "";
+        JSONArray urls = report.optJSONArray("image_urls");
+        if (urls != null && urls.length() > 0) {
+            String first = urls.optString(0, "").trim();
+            if (!first.isEmpty()) return first;
+        }
+        return report.optString("photo_url", "").trim();
     }
 
     public static String formatIncidentType(@Nullable String rawType) {

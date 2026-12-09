@@ -468,7 +468,7 @@ public class ResponderHomeFragment extends Fragment {
         }
 
         if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
-            new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
+            new IncidentRepository().getResponderDispatches(token, true, new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
                     if (!isAdded()) return;
@@ -590,7 +590,7 @@ public class ResponderHomeFragment extends Fragment {
                 badgeCount = sessionManager.getAgencyMembersWithSeeds(agencyConfig.agencyCode).length();
                 showBadge = badgeCount > 0;
             } else if (ResponderAgencyConfig.ACTION_MAP.equals(item.actionOrFilter)) {
-                badgeCount = totalCityAccidentsCount;
+                badgeCount = sessionManager.isAgencyHead() ? totalCityAccidentsCount : allWithHistory.size();
                 showBadge = badgeCount > 0;
             } else if (ResponderAgencyConfig.ACTION_HISTORY.equals(item.actionOrFilter)) {
                 badgeCount = agencyConfig.countForFilter(allWithHistory, ResponderAgencyConfig.FILTER_COMPLETED)
@@ -642,9 +642,15 @@ public class ResponderHomeFragment extends Fragment {
             View emptyCard = inflater.inflate(R.layout.layout_empty_state, containerResponderActiveIncidents, false);
             TextView tvEmptyTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
             TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
-            if (tvEmptyTitle != null) tvEmptyTitle.setText("All Clear • No Active Dispatches");
+            if (tvEmptyTitle != null) {
+                tvEmptyTitle.setText(sessionManager.isAgencyHead()
+                        ? "All Clear • No Active Dispatches"
+                        : "No Assigned Reports Yet");
+            }
             if (tvEmptySub != null) {
-                tvEmptySub.setText("No pending or ongoing incidents for " + agencyConfig.fullAgencyName + " right now.");
+                tvEmptySub.setText(sessionManager.isAgencyHead()
+                        ? "No pending or ongoing incidents for " + agencyConfig.fullAgencyName + " right now."
+                        : "Only accident reports assigned to your responder account appear here.");
             }
             containerResponderActiveIncidents.addView(emptyCard);
             return;

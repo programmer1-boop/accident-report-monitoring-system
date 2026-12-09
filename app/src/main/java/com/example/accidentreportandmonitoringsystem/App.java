@@ -43,7 +43,8 @@ public class App extends Application {
         com.example.accidentreportandmonitoringsystem.network.RetrofitClient.init(this);
         com.example.accidentreportandmonitoringsystem.notifications.ArmsNotificationHelper.ensureChannel(this);
 
-        // Global crash handler to catch unhandled exceptions, log them, and show toast instead of silent exit
+        // Global crash handler to catch unhandled exceptions, log them, show toast, and delegate to default handler
+        final Thread.UncaughtExceptionHandler existingHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             @Override
             public void uncaughtException(Thread t, Throwable e) {
@@ -53,6 +54,9 @@ public class App extends Application {
                         Toast.makeText(getApplicationContext(), "ARMS Error: " + e.getClass().getSimpleName() + " - " + e.getMessage(), Toast.LENGTH_LONG).show();
                     });
                 } catch (Exception ignored) {
+                }
+                if (existingHandler != null) {
+                    existingHandler.uncaughtException(t, e);
                 }
             }
         });

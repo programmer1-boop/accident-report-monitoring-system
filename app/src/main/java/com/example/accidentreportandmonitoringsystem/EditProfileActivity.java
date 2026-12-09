@@ -4,9 +4,11 @@ import android.os.Bundle;
 import android.widget.ImageButton;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import org.json.JSONObject;
 
 public class EditProfileActivity extends AppCompatActivity {
 
@@ -63,6 +65,22 @@ public class EditProfileActivity extends AppCompatActivity {
                     sessionManager.saveUserAddress(address);
                     sessionManager.saveEmergencyContact(iceName, icePhone);
                     sessionManager.saveMedicalInfo(bloodType, medNotes);
+
+                    String token = sessionManager.getAuthToken();
+                    if (token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("full_name", name);
+                            body.put("phone_number", phone);
+                            body.put("address", address);
+                            ApiClient.patch("/users/me", body, token, new ApiClient.ApiCallback() {
+                                @Override
+                                public void onSuccess(JSONObject response) {}
+                                @Override
+                                public void onError(int statusCode, String errorMessage) {}
+                            });
+                        } catch (Exception ignored) {}
+                    }
 
                     Toast.makeText(this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
                     finish();

@@ -100,17 +100,28 @@ app.get('/uploads/:filename', authenticateToken, async (req, res) => {
       const assignmentStatus = String(incident.assignment_status || '').toUpperCase();
       const hasTeamAssignment = String(incident.assignment_agency || '').toUpperCase() === agency;
       if (!assignedAgencies.includes(agency) && !hasTeamAssignment) return false;
-      if (hasTeamAssignment && !['DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'].includes(assignmentStatus)) {
+      if (hasTeamAssignment && !['DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE', 'RESOLVED'].includes(assignmentStatus)) {
         return false;
       }
 
+      const callerIsHead = String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+      if (callerIsHead) return true;
+
       const agencyAssignment = memberMap[agency];
-      const assignedMemberId = hasTeamAssignment
+      const hasAnyAgencyMap = Object.keys(memberMap).length > 0;
+      const assignedMemberId = (hasTeamAssignment && incident.assigned_member_id)
         ? incident.assigned_member_id
-        : (agencyAssignment ? agencyAssignment.id : (assignedAgencies.length === 1 ? extra.assigned_member_id : null));
-      return !assignedMemberId
-        || String(assignedMemberId) === String(req.user.id)
-        || String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+        : (agencyAssignment ? agencyAssignment.id : (!hasAnyAgencyMap ? extra.assigned_member_id : null));
+      const assignedMemberEmail = agencyAssignment
+        ? agencyAssignment.email
+        : (!hasAnyAgencyMap ? extra.assigned_member_email : null);
+
+      if (assignedMemberId && String(assignedMemberId) === String(req.user.id)) return true;
+      if (assignedMemberEmail && req.user.email
+          && String(assignedMemberEmail).trim().toLowerCase() === String(req.user.email).trim().toLowerCase()) {
+        return true;
+      }
+      return false;
     });
   }
 
@@ -249,12 +260,12 @@ async function seedDefaultUsers() {
     const passwordHash = await bcrypt.hash('password123', 12);
 
     for (const acc of defaultAccounts) {
-      const existing = await db.query('SELECT id FROM profiles WHERE LOWER(email) = LOWER($1)', [acc.email]);
+      const existing = await db.query('SELECT id, responder_rank FROM profiles WHERE LOWER(email) = LOWER($1)', [acc.email]);
       let userId;
       if (existing.rows.length === 0) {
         const pRes = await db.query(
-          `INSERT INTO profiles (full_name, email, role, account_status) VALUES ($1, $2, $3, 'ACTIVE') RETURNING id`,
-          [acc.name, acc.email, acc.role]
+          `INSERT INTO profiles (full_name, email, role, responder_rank, account_status) VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
+          [acc.name, acc.email, acc.role, acc.rank]
         );
         userId = pRes.rows[0].id;
         await db.query(
@@ -264,6 +275,9 @@ async function seedDefaultUsers() {
         console.log(`[ARMS Seed] Created account: ${acc.email} (${acc.role} - ${acc.agency || 'N/A'})`);
       } else {
         userId = existing.rows[0].id;
+        if (acc.rank && !existing.rows[0].responder_rank) {
+          await db.query('UPDATE profiles SET responder_rank = $1 WHERE id = $2', [acc.rank, userId]);
+        }
       }
 
       if (acc.role === 'RESPONDER' && acc.agency && teamIds[acc.agency]) {

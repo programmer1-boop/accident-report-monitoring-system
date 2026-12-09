@@ -2,10 +2,14 @@ package com.example.accidentreportandmonitoringsystem.remote;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Environment;
 import com.example.accidentreportandmonitoringsystem.BuildConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -14,6 +18,7 @@ public class SessionManager {
 
     private static final String PREF_NAME = "arms_secure_session";
     private static final String KEY_AUTH_TOKEN = "jwt_auth_token";
+    private static final String KEY_USER_ID = "user_id";
     private static final String KEY_USER_ROLE = "user_role";
     private static final String KEY_USER_NAME = "user_full_name";
     private static final String KEY_USER_EMAIL = "user_email";
@@ -60,17 +65,62 @@ public class SessionManager {
             String email = safeUser.optString("email", "").toLowerCase();
             boolean exists = false;
             for (int i = 0; i < users.length(); i++) {
-                if (users.getJSONObject(i).optString("email", "").toLowerCase().equals(email)) {
+                JSONObject existing = users.getJSONObject(i);
+                if (!email.isEmpty() && existing.optString("email", "").toLowerCase().equals(email)) {
+                    java.util.Iterator<String> keys = safeUser.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        Object val = safeUser.opt(k);
+                        if (val != null && !String.valueOf(val).isEmpty()) {
+                            existing.put(k, val);
+                        }
+                    }
                     exists = true;
                     break;
                 }
             }
             if (!exists) {
                 users.put(safeUser);
-                editor.putString(KEY_REGISTERED_USERS_JSON, users.toString());
-                editor.apply();
-                ValenciaGlobalUserStore.addUser(safeUser);
             }
+            editor.putString(KEY_REGISTERED_USERS_JSON, users.toString());
+            editor.apply();
+            ValenciaGlobalUserStore.addUser(safeUser);
+        } catch (Exception ignored) {}
+    }
+
+    public void updateRegisteredUserStatus(String email, String newStatus) {
+        if (email == null || email.trim().isEmpty() || newStatus == null) return;
+        try {
+            String lower = email.trim().toLowerCase(Locale.ROOT);
+            JSONArray users = getRegisteredUsers();
+            for (int i = 0; i < users.length(); i++) {
+                JSONObject u = users.optJSONObject(i);
+                if (u != null && u.optString("email", "").toLowerCase(Locale.ROOT).equals(lower)) {
+                    u.put("status", newStatus);
+                    u.put("account_status", newStatus.toUpperCase(Locale.ROOT));
+                }
+            }
+            editor.putString(KEY_REGISTERED_USERS_JSON, users.toString());
+            editor.apply();
+            ValenciaGlobalUserStore.updateUserStatus(email, newStatus);
+        } catch (Exception ignored) {}
+    }
+
+    public void removeRegisteredUser(String email) {
+        if (email == null || email.trim().isEmpty()) return;
+        try {
+            String lower = email.trim().toLowerCase(Locale.ROOT);
+            JSONArray users = getRegisteredUsers();
+            JSONArray updated = new JSONArray();
+            for (int i = 0; i < users.length(); i++) {
+                JSONObject u = users.optJSONObject(i);
+                if (u != null && !u.optString("email", "").toLowerCase(Locale.ROOT).equals(lower)) {
+                    updated.put(u);
+                }
+            }
+            editor.putString(KEY_REGISTERED_USERS_JSON, updated.toString());
+            editor.apply();
+            ValenciaGlobalUserStore.removeUser(email);
         } catch (Exception ignored) {}
     }
 
@@ -119,6 +169,15 @@ public class SessionManager {
             return null;
         }
         return token;
+    }
+
+    public void saveUserId(String userId) {
+        editor.putString(KEY_USER_ID, userId != null ? userId.trim() : "");
+        editor.apply();
+    }
+
+    public String getUserId() {
+        return pref.getString(KEY_USER_ID, "");
     }
 
     public void saveUserRole(String role) {
@@ -268,6 +327,10 @@ public class SessionManager {
     }
 
     public void saveLocalReportWithFullDetails(String type, String ref, String location, String desc, String status, double lat, double lng, String photoB64, boolean hasVideo, String videoUri, int vehicles, int people, int injured) {
+        saveLocalReportWithFullDetails(type, ref, location, desc, status, lat, lng, photoB64, hasVideo, videoUri, vehicles, people, injured, new JSONArray());
+    }
+
+    public void saveLocalReportWithFullDetails(String type, String ref, String location, String desc, String status, double lat, double lng, String photoB64, boolean hasVideo, String videoUri, int vehicles, int people, int injured, JSONArray evidenceMedia) {
         try {
             JSONObject rep = new JSONObject();
             rep.put("incident_type", type);
@@ -286,6 +349,7 @@ public class SessionManager {
             rep.put("photo_base64", photoB64);
             rep.put("has_video", hasVideo);
             rep.put("video_uri", videoUri);
+            rep.put("evidence_media", evidenceMedia != null ? new JSONArray(evidenceMedia.toString()) : new JSONArray());
             rep.put("timestamp_millis", System.currentTimeMillis());
             rep.put("created_at", new SimpleDateFormat("hh:mm a", Locale.getDefault()).format(new Date()));
             saveLocalReport(rep);
@@ -304,6 +368,53 @@ public class SessionManager {
 
     public JSONArray getLocalReportsForCurrentUser() {
         return filterReportsByReporterEmail(getLocalReports(), getUserEmail());
+    }
+
+    public void clearLocalReportsAndPendingSync() {
+        JSONArray localReports = getLocalReports();
+        for (int i = 0; i < localReports.length(); i++) {
+            JSONObject report = localReports.optJSONObject(i);
+            if (report == null) continue;
+            JSONArray media = report.optJSONArray("evidence_media");
+            if (media != null) {
+                for (int j = 0; j < media.length(); j++) {
+                    JSONObject item = media.optJSONObject(j);
+                    if (item != null) deleteOwnedReportMedia(item.optString("uri", ""));
+                }
+            }
+            deleteOwnedReportMedia(report.optString("video_uri", ""));
+        }
+        editor.putString(KEY_LOCAL_REPORTS, "[]");
+        editor.putString(KEY_PENDING_SYNC_REPORTS, "[]");
+        editor.apply();
+        ValenciaGlobalIncidentStore.clearReports();
+    }
+
+    private void deleteOwnedReportMedia(String uriValue) {
+        Uri uri = Uri.parse(uriValue);
+        if (!"file".equalsIgnoreCase(uri.getScheme()) || uri.getPath() == null) return;
+        File file = new File(uri.getPath());
+        File[] ownedDirectories = new File[]{
+                context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+                context.getExternalFilesDir(Environment.DIRECTORY_MOVIES),
+                new File(context.getFilesDir(), "pictures"),
+                new File(context.getFilesDir(), "movies")
+        };
+        try {
+            String filePath = file.getCanonicalPath();
+            for (File directory : ownedDirectories) {
+                if (directory == null) continue;
+                String directoryPath = directory.getCanonicalPath() + File.separator;
+                if (filePath.startsWith(directoryPath)) {
+                    if (file.exists() && !file.delete()) {
+                        android.util.Log.w("SessionManager", "Could not delete report media file: " + filePath);
+                    }
+                    return;
+                }
+            }
+        } catch (IOException e) {
+            android.util.Log.w("SessionManager", "Could not validate report media file before clearing.", e);
+        }
     }
 
     static JSONArray filterReportsByReporterEmail(JSONArray reports, String email) {
@@ -612,11 +723,16 @@ public class SessionManager {
     }
 
     public void saveMemberAssignment(String ref, String agencyCode, String memberName, String memberEmail) {
+        saveMemberAssignment(ref, agencyCode, "", memberName, memberEmail);
+    }
+
+    public void saveMemberAssignment(String ref, String agencyCode, String memberId, String memberName, String memberEmail) {
         if (ref == null || ref.trim().isEmpty()) return;
         try {
             String ag = agencyCode != null ? agencyCode.trim().toUpperCase(Locale.ROOT) : "PNP";
             JSONObject map = new JSONObject(pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}"));
             JSONObject entry = new JSONObject();
+            entry.put("id", memberId != null ? memberId.trim() : "");
             entry.put("name", memberName != null ? memberName : "Assigned Member");
             entry.put("email", memberEmail != null ? memberEmail : "");
             entry.put("agency", ag);
@@ -758,6 +874,7 @@ public class SessionManager {
         String checklistMapJson = pref.getString(KEY_RESPONDER_CHECKLIST_MAP, "{}");
         String memberAssignJson = pref.getString(KEY_MEMBER_ASSIGNMENTS_MAP, "{}");
         String localReportsJson = pref.getString(KEY_LOCAL_REPORTS, "[]");
+        String resolvedHistoryJson = pref.getString(KEY_RESOLVED_HISTORY, "[]");
         String resPhotosJson = pref.getString("resolution_photos_map_json", "{}");
         boolean pushPref = isPrefPushNotifications();
         boolean soundPref = isPrefSoundAlerts();
@@ -770,6 +887,7 @@ public class SessionManager {
         editor.putString(KEY_RESPONDER_CHECKLIST_MAP, checklistMapJson);
         editor.putString(KEY_MEMBER_ASSIGNMENTS_MAP, memberAssignJson);
         editor.putString(KEY_LOCAL_REPORTS, localReportsJson);
+        editor.putString(KEY_RESOLVED_HISTORY, resolvedHistoryJson);
         editor.putString("resolution_photos_map_json", resPhotosJson);
         editor.putBoolean("pref_push_notifications", pushPref);
         editor.putBoolean("pref_sound_alerts", soundPref);

@@ -45,17 +45,29 @@ public class ResponderMemberAssignmentHelper {
         void onAssigned(String memberName, String memberEmail);
     }
 
+    private static JSONObject findAgencyAssignmentObject(JSONObject byAgency, String agencyCode) {
+        if (byAgency == null || agencyCode == null) return null;
+        String key = agencyCode.trim().toUpperCase(Locale.ROOT);
+        JSONObject direct = byAgency.optJSONObject(key);
+        if (direct != null) return direct;
+        if ("BFP".equals(key) || "FIRE".equals(key)) return byAgency.optJSONObject("FIRE_STATION");
+        if ("FIRE_STATION".equals(key)) return byAgency.optJSONObject("BFP");
+        if ("MEDICAL_EMS".equals(key) || "HOSPITAL".equals(key)) return byAgency.optJSONObject("MEDICAL_CENTER");
+        if ("MEDICAL_CENTER".equals(key)) return byAgency.optJSONObject("MEDICAL_EMS");
+        return null;
+    }
+
     public static String extractAssignedMemberName(JSONObject report, SessionManager sm, String agencyCode) {
         if (report != null) {
             JSONObject byAgency = report.optJSONObject("assigned_members_by_agency");
-            if (byAgency != null && agencyCode != null) {
-                JSONObject agObj = byAgency.optJSONObject(agencyCode.toUpperCase(Locale.ROOT));
-                if (agObj != null && !agObj.optString("name", "").trim().isEmpty()) {
-                    return agObj.optString("name", "").trim();
-                }
+            JSONObject agObj = findAgencyAssignmentObject(byAgency, agencyCode);
+            if (agObj != null && !agObj.optString("name", "").trim().isEmpty()) {
+                return agObj.optString("name", "").trim();
             }
-            String direct = report.optString("assigned_member_name", "").trim();
-            if (!direct.isEmpty()) return direct;
+            if (byAgency == null || byAgency.length() == 0) {
+                String direct = report.optString("assigned_member_name", "").trim();
+                if (!direct.isEmpty()) return direct;
+            }
         }
         if (sm != null && report != null) {
             String ref = report.optString("incident_reference", report.optString("report_id", ""));
@@ -65,6 +77,74 @@ public class ResponderMemberAssignmentHelper {
             }
         }
         return "";
+    }
+
+    public static boolean isAssignedToCurrentMember(JSONObject report, SessionManager sm, String agencyCode) {
+        if (report == null || sm == null) return false;
+        String ref = report.optString("incident_reference", report.optString("report_id", ""));
+        JSONObject local = sm.getMemberAssignment(ref, agencyCode);
+        return isAssignedToMemberIdentity(
+                report,
+                local,
+                agencyCode,
+                sm.getUserId(),
+                sm.getUserEmail(),
+                sm.getUserName()
+        );
+    }
+
+    public static boolean isAssignedToMemberIdentity(
+            JSONObject report,
+            JSONObject localAssignment,
+            String agencyCode,
+            String memberId,
+            String memberEmail,
+            String memberName
+    ) {
+        if (report == null) return false;
+
+        String assignedId = "";
+        String assignedEmail = "";
+        String assignedName = "";
+
+        JSONObject byAgency = report.optJSONObject("assigned_members_by_agency");
+        JSONObject agObj = findAgencyAssignmentObject(byAgency, agencyCode);
+        if (agObj != null) {
+            assignedId = agObj.optString("id", "").trim();
+            assignedEmail = agObj.optString("email", "").trim();
+            assignedName = agObj.optString("name", "").trim();
+        } else if (byAgency == null || byAgency.length() == 0) {
+            assignedId = report.optString("assigned_member_id", "").trim();
+            assignedEmail = report.optString("assigned_member_email", "").trim();
+            assignedName = report.optString("assigned_member_name", "").trim();
+        }
+
+        if (assignedId.isEmpty() && assignedEmail.isEmpty() && assignedName.isEmpty() && localAssignment != null) {
+            assignedId = localAssignment.optString("id", "").trim();
+            assignedEmail = localAssignment.optString("email", "").trim();
+            assignedName = localAssignment.optString("name", "").trim();
+        }
+
+        if (assignedId.isEmpty() && assignedEmail.isEmpty() && assignedName.isEmpty()) {
+            return false;
+        }
+
+        String myId = memberId != null ? memberId.trim() : "";
+        String myEmail = memberEmail != null ? memberEmail.trim() : "";
+        String myName = memberName != null ? memberName.trim() : "";
+
+        if (!assignedId.isEmpty() && !myId.isEmpty() && assignedId.equals(myId)) {
+            return true;
+        }
+        if (!assignedEmail.isEmpty() && !myEmail.isEmpty() && assignedEmail.equalsIgnoreCase(myEmail)) {
+            return true;
+        }
+        if (assignedId.isEmpty() && assignedEmail.isEmpty()
+                && !assignedName.isEmpty() && !myName.isEmpty()
+                && assignedName.equalsIgnoreCase(myName)) {
+            return true;
+        }
+        return false;
     }
 
     public static void showAssignMemberDialog(
@@ -388,7 +468,7 @@ public class ResponderMemberAssignmentHelper {
             String mEmail,
             AssignmentCompleteListener listener
     ) {
-        sm.saveMemberAssignment(reportRef, cfg.agencyCode, mName, mEmail);
+        sm.saveMemberAssignment(reportRef, cfg.agencyCode, mId, mName, mEmail);
         sm.appendResponderNote(
                 reportRef,
                 cfg.agencyCode,

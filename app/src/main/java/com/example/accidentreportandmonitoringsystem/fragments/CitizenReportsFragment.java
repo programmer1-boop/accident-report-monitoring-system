@@ -46,11 +46,30 @@ public class CitizenReportsFragment extends Fragment {
         tabResolved = view.findViewById(R.id.tabResolved);
 
         setupFilterTabs();
+        setupClearLocalReports(view);
 
         // Load local persistent reports immediately
         loadAndDisplayReports();
 
         return view;
+    }
+
+    private void setupClearLocalReports(View view) {
+        com.google.android.material.button.MaterialButton btnClearLocalReports =
+                view.findViewById(R.id.btnClearLocalReports);
+        if (btnClearLocalReports == null) return;
+
+        btnClearLocalReports.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle("Reset Local Reports?")
+                .setMessage("This deletes reports saved on this device and pending unsent reports. Reports already saved on the server are not deleted and may appear again.")
+                .setPositiveButton("Reset Local Reports", (dialog, which) -> {
+                    sessionManager.clearLocalReportsAndPendingSync();
+                    allReportsCache = new JSONArray();
+                    displayReports(allReportsCache, currentFilter);
+                    android.widget.Toast.makeText(requireContext(), "Local reports were reset.", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show());
     }
 
     @Override
@@ -105,7 +124,9 @@ public class CitizenReportsFragment extends Fragment {
                 for (int i = 0; i < local.length(); i++) {
                     JSONObject r = local.getJSONObject(i);
                     String ref = r.optString("incident_reference", "");
-                    if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                    if (!ref.isEmpty() && seenRefs.contains(ref)) {
+                        mergeLocalEvidenceIntoApiReport(merged, ref, r);
+                    } else if (!ref.isEmpty()) {
                         seenRefs.add(ref);
                         merged.put(r);
                     }
@@ -117,6 +138,35 @@ public class CitizenReportsFragment extends Fragment {
         } catch (Exception e) {
             allReportsCache = sessionManager.getLocalReportsForCurrentUser();
             displayReports(allReportsCache, currentFilter);
+        }
+    }
+
+    private void mergeLocalEvidenceIntoApiReport(JSONArray merged, String reference, JSONObject localReport) {
+        for (int i = 0; i < merged.length(); i++) {
+            JSONObject apiReport = merged.optJSONObject(i);
+            if (apiReport == null || !reference.equals(apiReport.optString("incident_reference", ""))) continue;
+            try {
+                JSONArray localMedia = localReport.optJSONArray("evidence_media");
+                if (localMedia != null && localMedia.length() > 0
+                        && (apiReport.optJSONArray("evidence_media") == null
+                        || apiReport.optJSONArray("evidence_media").length() == 0)) {
+                    apiReport.put("evidence_media", new JSONArray(localMedia.toString()));
+                }
+                String localPhoto = localReport.optString("photo_base64", "");
+                if (apiReport.optString("photo_base64", "").isEmpty() && !localPhoto.isEmpty()) {
+                    apiReport.put("photo_base64", localPhoto);
+                }
+                if (localReport.optBoolean("has_video", false)) {
+                    apiReport.put("has_video", true);
+                }
+                String localVideoUri = localReport.optString("video_uri", "");
+                if (apiReport.optString("video_uri", "").isEmpty() && !localVideoUri.isEmpty()) {
+                    apiReport.put("video_uri", localVideoUri);
+                }
+            } catch (Exception e) {
+                android.util.Log.e("CitizenReportsFragment", "Could not merge saved local report evidence.", e);
+            }
+            return;
         }
     }
 
@@ -207,6 +257,7 @@ public class CitizenReportsFragment extends Fragment {
                 String desc = rep.optString("description", "");
                 String date = rep.optString("created_at", "Just now");
                 String photoBase64 = rep.optString("photo_base64", "");
+                String imageUrl = ResponderAgencyConfig.extractFirstImageUrl(rep);
 
                 View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_recent_report, containerReports, false);
 
@@ -222,16 +273,38 @@ public class CitizenReportsFragment extends Fragment {
                 if (tvTime != null) tvTime.setText(date.isEmpty() ? "Recent" : date);
 
                 if (ivThumb != null && photoBase64 != null && !photoBase64.trim().isEmpty()) {
-                    try {
-                        byte[] decoded = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
-                        Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
-                        if (bmp != null) {
-                            ivThumb.setPadding(0, 0, 0, 0);
-                            ivThumb.setImageTintList(null);
-                            ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                            ivThumb.setImageBitmap(bmp);
-                        }
-                    } catch (Exception ignored) {}
+                    new Thread(() -> {
+                        try {
+                            byte[] decoded = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
+                            Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
+                            if (bmp != null && isAdded() && getActivity() != null) {
+                                requireActivity().runOnUiThread(() -> {
+                                    ivThumb.setPadding(0, 0, 0, 0);
+                                    ivThumb.setImageTintList(null);
+                                    ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                    ivThumb.setImageBitmap(bmp);
+                                });
+                            }
+                        } catch (Exception ignored) {}
+                    }).start();
+                } else if (ivThumb != null && !imageUrl.isEmpty()) {
+                    com.example.accidentreportandmonitoringsystem.remote.ApiClient.fetchAuthenticatedBitmap(
+                            imageUrl,
+                            sessionManager.getAuthToken(),
+                            new com.example.accidentreportandmonitoringsystem.remote.ApiClient.BitmapCallback() {
+                                @Override
+                                public void onBitmapLoaded(Bitmap bmp) {
+                                    if (!isAdded()) return;
+                                    ivThumb.setPadding(0, 0, 0, 0);
+                                    ivThumb.setImageTintList(null);
+                                    ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                    ivThumb.setImageBitmap(bmp);
+                                }
+
+                                @Override
+                                public void onError(String errorMessage) {}
+                            }
+                    );
                 }
 
                 cardView.setOnClickListener(v -> {
@@ -244,6 +317,13 @@ public class CitizenReportsFragment extends Fragment {
                     intent.putExtra("status", status);
                     intent.putExtra("location", address);
                     intent.putExtra("description", desc);
+                    intent.putExtra("image_url", imageUrl);
+                    JSONArray evidenceMedia = rep.optJSONArray("evidence_media");
+                    intent.putExtra("evidence_media_json", evidenceMedia != null ? evidenceMedia.toString() : "");
+                    intent.putExtra("has_video", rep.optBoolean("has_video", false));
+                    intent.putExtra("video_uri", rep.optString("video_uri", ""));
+                    intent.putExtra("incident_lat", rep.optDouble("latitude", 7.9064));
+                    intent.putExtra("incident_lng", rep.optDouble("longitude", 125.0942));
                     startActivity(intent);
                 });
 

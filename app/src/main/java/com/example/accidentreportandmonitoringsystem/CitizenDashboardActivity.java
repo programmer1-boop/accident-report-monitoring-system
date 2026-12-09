@@ -104,10 +104,10 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         if (navNotifications != null) navNotifications.setOnClickListener(v -> openTab(2));
         if (navProfile != null) navProfile.setOnClickListener(v -> openTab(3));
 
-        View.OnClickListener launchCamera = v ->
-                startActivity(new Intent(CitizenDashboardActivity.this, CameraCaptureActivity.class));
-        if (fabCameraReport != null) fabCameraReport.setOnClickListener(launchCamera);
-        if (navCenterReportSlot != null) navCenterReportSlot.setOnClickListener(launchCamera);
+        View.OnClickListener launchReportCapture = v ->
+                startActivity(new Intent(CitizenDashboardActivity.this, ReportAccidentActivity.class));
+        if (fabCameraReport != null) fabCameraReport.setOnClickListener(launchReportCapture);
+        if (navCenterReportSlot != null) navCenterReportSlot.setOnClickListener(launchReportCapture);
     }
 
     private void switchFragment(Fragment target) {

@@ -153,7 +153,7 @@ The Citizen or Reporter is the end-user reporting road incidents.
 * Register an account & login
 * Report an accident with:
   * Accident details (type, description, vehicles involved, injured count)
-  * Photo attachments
+  * Multiple live camera photo/video attachments, each reviewed and added before submission (gallery selection is not used)
   * Real-time GPS location capture
 * Track report status (Pending, Verified, Resolved, Rejected)
 * View personal report history
@@ -377,7 +377,11 @@ Citizen Reports Accident
           ↓
      Enter Details
           ↓
-     Upload Photos
+ Choose Live Photo or Video
+          ↓
+ Review and Add Evidence
+          ↓
+ Repeat as Needed
           ↓
      Get GPS Location
           ↓
@@ -587,8 +591,10 @@ CREATE TABLE audit_logs (
 Image assets (photographic proof of incidents) are uploaded to the Node.js server using `multipart/form-data` and saved by the **Multer** middleware in server-side storage, while the resulting file paths/URLs are stored in the PostgreSQL `accident_reports.image_urls` column.
 
 ```text
-Citizen ──> Select/Capture Photo ──> Upload to Node.js API (Multer) ──> Save file in /uploads ──> Generate Image URL ──> Store URL in PostgreSQL (`accident_reports.image_urls`)
+Citizen ──> Capture Photo ──> Upload to Node.js API (Multer) ──> Save file in /uploads ──> Generate Image URL ──> Store URL in PostgreSQL (`accident_reports.image_urls`)
 ```
+
+The mobile report flow also supports repeated live camera photo/video captures. Each item must be reviewed and explicitly added to the report; gallery selection is not offered. Captured items are retained on the reporting device for the citizen's report details. The current backend upload flow remains photo-only and does not make videos or additional local items available to other devices.
 
 ---
 
@@ -630,6 +636,8 @@ Report Accident ──> Acquire Device GPS ──> Lat/Lng Coordinates ──> S
 ```
 
 Authorized personnel and Super Admins can interactively view live incident coordinates, track active cases geographically, and plan optimal route responses.
+
+The responder map uses a distinct agency symbol for each PNP, Red Cross, BFP, and Medical Center station, and applies the signed-in responder's agency symbol to their own location marker.
 
 ---
 

@@ -39,62 +39,70 @@ public class CameraCaptureActivity extends AppCompatActivity {
                 result -> {
                     if (result.getResultCode() == RESULT_OK) {
                         Toast.makeText(this, "📸 Media captured! Opening live GPS map...", Toast.LENGTH_SHORT).show();
-
-                        String photoBase64 = "";
+                        final Intent resultData = result.getData();
+                        final File photoFileSnap = currentPhotoFile;
+                        double initLat = 7.9064;
+                        double initLng = 125.0942;
                         try {
-                            Bitmap bmp = null;
-                            if (currentPhotoFile != null && currentPhotoFile.exists()) {
-                                Bitmap fullBmp = BitmapFactory.decodeFile(currentPhotoFile.getAbsolutePath());
-                                if (fullBmp != null) {
-                                    int maxDim = 1024;
-                                    int w = fullBmp.getWidth();
-                                    int h = fullBmp.getHeight();
-                                    bmp = (w > maxDim || h > maxDim)
-                                            ? Bitmap.createScaledBitmap(fullBmp,
-                                                    Math.round(w * Math.min((float) maxDim / w, (float) maxDim / h)),
-                                                    Math.round(h * Math.min((float) maxDim / w, (float) maxDim / h)),
-                                                    true)
-                                            : fullBmp;
-                                }
-                            }
-                            if (bmp == null && result.getData() != null && result.getData().getExtras() != null) {
-                                Object obj = result.getData().getExtras().get("data");
-                                if (obj instanceof Bitmap) {
-                                    bmp = (Bitmap) obj;
-                                }
-                            }
-                            if (bmp != null) {
-                                double sLat = 7.9064;
-                                double sLng = 125.0942;
-                                try {
-                                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                                            == PackageManager.PERMISSION_GRANTED) {
-                                        android.location.LocationManager lm =
-                                                (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
-                                        if (lm != null) {
-                                            android.location.Location g = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
-                                            android.location.Location n = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
-                                            android.location.Location best = g != null ? g : n;
-                                            if (best != null && best.getLatitude() >= 4.5 && best.getLatitude() <= 21.5) {
-                                                sLat = best.getLatitude();
-                                                sLng = best.getLongitude();
-                                            }
-                                        }
+                            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                                    == PackageManager.PERMISSION_GRANTED) {
+                                android.location.LocationManager lm =
+                                        (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                                if (lm != null) {
+                                    android.location.Location g = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
+                                    android.location.Location n = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
+                                    android.location.Location best = g != null ? g : n;
+                                    if (best != null && best.getLatitude() >= 4.5 && best.getLatitude() <= 21.5) {
+                                        initLat = best.getLatitude();
+                                        initLng = best.getLongitude();
                                     }
-                                } catch (Exception ignored) {}
-                                Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
-                                        .stampLiveEvidence(bmp, "ARMS LIVE CAPTURE", sLat, sLng, "Valencia City, Bukidnon");
-                                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
-                                photoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                }
                             }
                         } catch (Exception ignored) {}
+                        final double sLat = initLat;
+                        final double sLng = initLng;
 
-                        Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
-                        intent.putExtra("photo_base64", photoBase64);
-                        attachLastKnownGps(intent);
-                        startActivity(intent);
-                        finish();
+                        new Thread(() -> {
+                            String encodedPhoto = "";
+                            try {
+                                Bitmap bmp = null;
+                                if (photoFileSnap != null && photoFileSnap.exists()) {
+                                    Bitmap fullBmp = BitmapFactory.decodeFile(photoFileSnap.getAbsolutePath());
+                                    if (fullBmp != null) {
+                                        int maxDim = 1024;
+                                        int w = fullBmp.getWidth();
+                                        int h = fullBmp.getHeight();
+                                        bmp = (w > maxDim || h > maxDim)
+                                                ? Bitmap.createScaledBitmap(fullBmp,
+                                                        Math.round(w * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                        Math.round(h * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                        true)
+                                                : fullBmp;
+                                    }
+                                }
+                                if (bmp == null && resultData != null && resultData.getExtras() != null) {
+                                    Object obj = resultData.getExtras().get("data");
+                                    if (obj instanceof Bitmap) {
+                                        bmp = (Bitmap) obj;
+                                    }
+                                }
+                                if (bmp != null) {
+                                    Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
+                                            .stampLiveEvidence(bmp, "ARMS LIVE CAPTURE", sLat, sLng, "Valencia City, Bukidnon");
+                                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                    stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+                                    encodedPhoto = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                }
+                            } catch (Exception ignored) {}
+                            final String finalPhotoB64 = encodedPhoto;
+                            runOnUiThread(() -> {
+                                Intent intent = new Intent(CameraCaptureActivity.this, IncidentLocationActivity.class);
+                                intent.putExtra("photo_base64", finalPhotoB64);
+                                attachLastKnownGps(intent);
+                                startActivity(intent);
+                                finish();
+                            });
+                        }).start();
                     } else {
                         promptContinueWithoutPhoto();
                     }

@@ -48,8 +48,12 @@ public class WelcomeActivity extends AppCompatActivity {
     }
 
     private void showQuickEmergencyHelpDialog() {
+        final SessionManager sm = new SessionManager(this);
+        final boolean isCitizenLoggedIn = sm.isLoggedIn() && "CITIZEN".equalsIgnoreCase(sm.getUserRole());
         final String[] options = new String[]{
-                "🚨 Send Quick GPS SOS Report (No Login Needed)",
+                isCitizenLoggedIn
+                        ? "🚨 Send GPS Accident Report Now"
+                        : "🚨 Sign In as Citizen to Send GPS Accident Report",
                 "🚓 Call PNP Valencia Police — (088) 828-1221",
                 "🚑 Call Philippine Red Cross — (088) 828-1234",
                 "🚒 Call Valencia Fire Station (BFP) — (088) 828-1119",
@@ -67,7 +71,11 @@ public class WelcomeActivity extends AppCompatActivity {
                 .setTitle("24/7 Valencia Emergency Help")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        startActivity(new Intent(this, ReportAccidentActivity.class));
+                        if (isCitizenLoggedIn) {
+                            startActivity(new Intent(this, ReportAccidentActivity.class));
+                        } else {
+                            startActivity(new Intent(this, CitizenLoginActivity.class));
+                        }
                     } else if (which > 0 && which < numbers.length) {
                         try {
                             startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(numbers[which])));
@@ -90,11 +98,17 @@ public class WelcomeActivity extends AppCompatActivity {
         int pendingCount = sm.getPendingSyncReports().length();
         if (tvPendingSync != null) {
             if (pendingCount > 0) {
-                tvPendingSync.setText("Pending offline upload: " + pendingCount + " report(s) — Tap to retry sync");
+                boolean hasToken = sm.isLoggedIn() && "CITIZEN".equalsIgnoreCase(sm.getUserRole());
+                tvPendingSync.setText(hasToken
+                        ? "Pending offline upload: " + pendingCount + " report(s) — Tap to retry sync"
+                        : "Pending offline upload: " + pendingCount + " report(s) — Sign in as Citizen to upload");
                 tvPendingSync.setVisibility(View.VISIBLE);
             } else {
                 tvPendingSync.setVisibility(View.GONE);
             }
+        }
+        if (pendingCount > 0 && !(sm.isLoggedIn() && "CITIZEN".equalsIgnoreCase(sm.getUserRole()))) {
+            return;
         }
         if (pendingCount > 0) {
             OfflineReportSyncManager.syncPendingReports(this, remaining -> {

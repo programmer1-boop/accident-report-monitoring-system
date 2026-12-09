@@ -210,6 +210,11 @@ public class ResponderDashboardActivity extends AppCompatActivity {
         intent.putExtra("number_of_injured", ResponderAgencyConfig.extractInjuredCount(rep));
         intent.putExtra("referred_from", rep.optString("referred_from", ""));
         intent.putExtra("photo_base64", rep.optString("photo_base64", ""));
+        intent.putExtra("image_url", ResponderAgencyConfig.extractFirstImageUrl(rep));
+        JSONArray remoteNotes = rep.optJSONArray("notes");
+        if (remoteNotes != null) {
+            intent.putExtra("remote_notes_json", remoteNotes.toString());
+        }
         intent.putExtra("has_video", rep.optBoolean("has_video", false));
         intent.putExtra("video_uri", rep.optString("video_uri", ""));
         intent.putExtra("assignment_id", rep.optString("assignment_id", ""));
@@ -272,7 +277,9 @@ public class ResponderDashboardActivity extends AppCompatActivity {
 
             if (shown == 0) {
                 TextView tvEmpty = new TextView(this);
-                tvEmpty.setText("No active emergency dispatches for " + cfg.fullAgencyName + ".");
+                tvEmpty.setText(sessionManager.isAgencyHead()
+                        ? "No active emergency dispatches for " + cfg.fullAgencyName + "."
+                        : "No active emergency reports assigned to your account.");
                 tvEmpty.setTextColor(Color.parseColor("#64748B"));
                 tvEmpty.setPadding(8, 24, 8, 24);
                 tvEmpty.setTextSize(13f);
@@ -323,11 +330,18 @@ public class ResponderDashboardActivity extends AppCompatActivity {
             @Override
             public void onSuccess(JSONObject response) {
                 JSONArray dispatches = response.optJSONArray("dispatches");
-                int count = dispatches != null ? dispatches.length() : 0;
+                ResponderAgencyConfig cfg = getAgencyConfig();
+                List<JSONObject> visible = cfg.collectVisibleReports(sessionManager, dispatches, false);
+                int count = 0;
+                for (JSONObject r : visible) {
+                    if (cfg.isActiveStatus(r.optString("current_status", "DISPATCHED"))) {
+                        count++;
+                    }
+                }
                 if (lastKnownDispatchCount >= 0 && count > lastKnownDispatchCount) {
                     ArmsNotificationHelper.triggerUrgentResponderAlarm(
                             ResponderDashboardActivity.this,
-                            "🚨 " + getAgencyConfig().dashboardTitle + " Urgent Dispatch",
+                            "🚨 " + cfg.dashboardTitle + " Urgent Dispatch",
                             "New emergency incident assigned! You have " + count + " active case(s)."
                     );
                 }

@@ -252,6 +252,25 @@ function updateStatus(userId, newStatus) {
   return u;
 }
 
+function updateProfile(userId, patch = {}) {
+  const u = findById(userId);
+  if (!u) return null;
+  if (patch.full_name !== undefined && patch.full_name !== null && String(patch.full_name).trim()) {
+    u.full_name = String(patch.full_name).trim();
+  }
+  if (patch.phone_number !== undefined && patch.phone_number !== null) {
+    u.phone_number = String(patch.phone_number).trim();
+  }
+  if (patch.address !== undefined && patch.address !== null) {
+    u.address = String(patch.address).trim();
+  }
+  if (patch.avatar_url !== undefined && patch.avatar_url !== null) {
+    u.avatar_url = String(patch.avatar_url).trim();
+  }
+  saveUsers(users);
+  return u;
+}
+
 function listAllPublic() {
   return users.map(({ password_hash, ...rest }) => rest);
 }
@@ -263,5 +282,6 @@ module.exports = {
   listByAgency,
   updatePassword,
   updateStatus,
+  updateProfile,
   listAllPublic
 };

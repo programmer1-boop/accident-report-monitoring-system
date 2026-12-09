@@ -114,6 +114,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private final android.os.Handler trackingPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable trackingPollRunnable;
     private String photoBase64 = "";
+    private JSONArray evidenceMedia = new JSONArray();
 
     // Free OSRM Turn-by-Turn Navigation State
     private static class NavStep {
@@ -170,27 +171,30 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 
         photoBase64 = getIntent().getStringExtra("photo_base64");
-        if (photoBase64 == null || photoBase64.trim().isEmpty()) {
-            try {
-                Bitmap defaultBmp = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(defaultBmp);
-                canvas.drawColor(Color.parseColor("#142B4A"));
-                Paint paint = new Paint();
-                paint.setColor(Color.WHITE);
-                paint.setTextSize(32f);
-                canvas.drawText("ARMS EMERGENCY", 40f, 150f, paint);
-
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                defaultBmp.compress(Bitmap.CompressFormat.JPEG, 90, baos);
-                photoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-            } catch (Exception ignored) {
-                photoBase64 = "";
-            }
+        if (photoBase64 == null) {
+            photoBase64 = "";
         }
 
         hasVideo = getIntent().getBooleanExtra("has_video", false);
         videoUri = getIntent().getStringExtra("video_uri");
         if (videoUri == null) videoUri = "";
+        String evidenceMediaJson = getIntent().getStringExtra("evidence_media_json");
+        if (evidenceMediaJson != null && !evidenceMediaJson.trim().isEmpty()) {
+            try {
+                evidenceMedia = new JSONArray(evidenceMediaJson);
+                for (int i = 0; i < evidenceMedia.length(); i++) {
+                    JSONObject item = evidenceMedia.optJSONObject(i);
+                    if (item == null) continue;
+                    if ("VIDEO".equals(item.optString("media_type", ""))) {
+                        hasVideo = true;
+                        if (videoUri.isEmpty()) videoUri = item.optString("uri", "");
+                    }
+                }
+            } catch (Exception e) {
+                android.util.Log.e("IncidentLocationActivity", "Invalid attached evidence data.", e);
+                evidenceMedia = new JSONArray();
+            }
+        }
 
         isResponderMode = getIntent().hasExtra("incident_lat") && getIntent().hasExtra("station_lat");
         isCitizenTrackingMode = getIntent().getBooleanExtra("is_citizen_tracking", false);
@@ -1082,6 +1086,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 "Disaster / Rescue Operation"
         };
 
+        final TextView tvICount = findViewById(R.id.tvInjuredCount);
+
         for (int i = 0; i < allChips.length; i++) {
             final int idx = i;
             if (allChips[i] != null) {
@@ -1096,8 +1102,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     }
                     if (idx == 1 && selectedInjuredCount == 0) {
                         selectedInjuredCount = 1;
-                        TextView tvInj = findViewById(R.id.tvInjuredCount);
-                        if (tvInj != null) tvInj.setText("1");
+                        if (tvICount != null) tvICount.setText("1");
                     }
                 });
             }
@@ -1121,7 +1126,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         TextView btnIMinus = findViewById(R.id.btnInjuredMinus);
         TextView btnIPlus = findViewById(R.id.btnInjuredPlus);
-        TextView tvICount = findViewById(R.id.tvInjuredCount);
         if (btnIMinus != null) {
             btnIMinus.setOnClickListener(v -> {
                 selectedInjuredCount = Math.max(0, selectedInjuredCount - 1);
@@ -1159,7 +1163,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         String extraNotes = etQuickDetails != null && etQuickDetails.getText() != null
                 ? etQuickDetails.getText().toString().trim() : "";
         boolean hasPhotoEvidence = photoBase64 != null && !photoBase64.isEmpty();
-        String mediaSummary = hasVideo ? "Video" : (hasPhotoEvidence ? "Photo" : "GPS Only");
+        String mediaSummary = evidenceMedia.length() > 0
+                ? evidenceMedia.length() + " item(s)"
+                : (hasVideo ? "Video" : (hasPhotoEvidence ? "Photo" : "GPS Only"));
 
         String icePhone = sessionManager.getEmergencyContactPhone();
         String iceName = sessionManager.getEmergencyContactName();
@@ -1285,7 +1291,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         String incidentRef = "RPT-" + (10000 + (System.currentTimeMillis() % 89999));
 
-        sessionManager.saveLocalReportWithFullDetails(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri, vehiclesCount, peopleCount, injuredCount);
+        sessionManager.saveLocalReportWithFullDetails(incidentType, incidentRef, location, description, "PENDING", currentLatitude, currentLongitude, photoBase64, hasVideo, videoUri, vehiclesCount, peopleCount, injuredCount, evidenceMedia);
 
         try {
             JSONObject globalObj = new JSONObject();
@@ -1305,6 +1311,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             globalObj.put("photo_base64", photoBase64);
             globalObj.put("has_video", hasVideo);
             globalObj.put("video_uri", videoUri);
+            globalObj.put("evidence_media", evidenceMedia);
             globalObj.put("created_at", new SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(new Date()));
             ValenciaGlobalIncidentStore.addReport(globalObj);
 
@@ -1321,7 +1328,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             );
         } catch (Exception ignored) {}
 
-        Toast.makeText(this, "🚨 Report Sent with Photo & GPS! Ref: " + incidentRef, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "🚨 Accident report sent! Ref: " + incidentRef, Toast.LENGTH_LONG).show();
 
         String authToken = sessionManager.getAuthToken();
         boolean isLoggedInCitizen = (authToken != null && !authToken.trim().isEmpty());
@@ -1380,6 +1387,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             payload.put("photo_base64", photoBase64);
             payload.put("has_video", hasVideo);
             payload.put("video_uri", videoUri);
+            payload.put("evidence_media", evidenceMedia);
             payload.put("selected_responders", selResponders);
 
             final String fallbackEndpoint = "/reports";

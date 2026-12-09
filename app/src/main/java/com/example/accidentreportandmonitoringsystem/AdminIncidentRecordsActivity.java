@@ -85,7 +85,7 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
             String status = r.optString("current_status", "PENDING").replace(",", " ");
             String addr = r.optString("landmark_address", "Valencia City").replace("\"", "'");
             String brgy = addr.contains(",") ? addr.substring(0, addr.indexOf(",")).trim() : addr;
-            brgyCounts.put(brgy, brgyCounts.getOrDefault(brgy, 0) + 1);
+            incrementCount(brgyCounts, brgy);
 
             double lat = r.optDouble("latitude", 7.9064);
             double lng = r.optDouble("longitude", 125.0942);
@@ -218,14 +218,19 @@ public class AdminIncidentRecordsActivity extends AppCompatActivity {
             String addr = rep.optString("landmark_address", "Barangay Poblacion");
             String barangay = addr.contains(",") ? addr.substring(0, addr.indexOf(",")).trim() : addr.trim();
             if (barangay.isEmpty()) barangay = "Barangay Poblacion";
-            barangayCounts.put(barangay, barangayCounts.getOrDefault(barangay, 0) + 1);
+            incrementCount(barangayCounts, barangay);
 
             String type = rep.optString("incident_type", "OTHER_EMERGENCY").replace("_", " ");
-            typeCounts.put(type, typeCounts.getOrDefault(type, 0) + 1);
+            incrementCount(typeCounts, type);
         }
 
         populateBarChart(containerBarangayBars, barangayCounts, cachedIncidents.size(), Color.parseColor("#D92D35"), "No barangay hotspot data yet.");
         populateBarChart(containerTypeBars, typeCounts, cachedIncidents.size(), Color.parseColor("#142B4A"), "No incident breakdown data yet.");
+    }
+
+    private static void incrementCount(Map<String, Integer> map, String key) {
+        Integer current = map.get(key);
+        map.put(key, (current != null ? current : 0) + 1);
     }
 
     private void populateBarChart(LinearLayout container, Map<String, Integer> counts, int total, int barColor, String emptyText) {

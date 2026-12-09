@@ -11,20 +11,28 @@ const router = express.Router();
  */
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    let agencyType = null;
+    let agencyType = req.user.agency_type || null;
     if (req.user.role === 'RESPONDER') {
-      const m = await db.query(
-        `SELECT t.team_type FROM responder_memberships rm
-         JOIN responder_teams t ON rm.responder_team_id = t.id
-         WHERE rm.responder_profile_id = $1 AND rm.is_active = TRUE LIMIT 1`,
-        [req.user.id]
-      );
-      if (m.rows.length > 0) {
-        agencyType = m.rows[0].team_type;
-      }
+      try {
+        const m = await db.query(
+          `SELECT t.team_type FROM responder_memberships rm
+           JOIN responder_teams t ON rm.responder_team_id = t.id
+           WHERE rm.responder_profile_id = $1 AND rm.is_active = TRUE LIMIT 1`,
+          [req.user.id]
+        );
+        if (m.rows.length > 0) {
+          agencyType = m.rows[0].team_type;
+        }
+      } catch (_) {}
     }
 
-    const notifications = getNotificationsForUser(req.user.id, req.user.role, agencyType);
+    const notifications = getNotificationsForUser(
+      req.user.id,
+      req.user.role,
+      agencyType,
+      req.user.responder_rank,
+      req.user.email
+    );
     return res.json({
       total: notifications.length,
       notifications
@@ -53,7 +61,7 @@ router.post('/fcm-token', authenticateToken, (req, res) => {
   if (!fcm_token) {
     return res.status(400).json({ error: 'fcm_token is required' });
   }
-  registerFcmToken(req.user.id, fcm_token, req.user.role, agency_type || null);
+  registerFcmToken(req.user.id, fcm_token, req.user.role, agency_type || req.user.agency_type || null, req.user.responder_rank || null);
   return res.json({ message: 'FCM token saved' });
 });
 

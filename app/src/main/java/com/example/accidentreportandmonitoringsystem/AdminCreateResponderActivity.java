@@ -21,7 +21,7 @@ import org.json.JSONObject;
 public class AdminCreateResponderActivity extends AppCompatActivity {
 
     private TextInputEditText etOfficeEmail, etContactNumber, etUsername, etPassword, etConfirmPassword;
-    private Spinner spinnerOfficeName;
+    private Spinner spinnerOfficeName, spinnerResponderRank;
     private MaterialButton btnSubmitOfficeAccount;
 
     @Override
@@ -30,7 +30,11 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#F8FAFC"));
         setContentView(R.layout.activity_admin_create_responder);
 
+        android.view.View ibBack = findViewById(R.id.ibBack);
+        if (ibBack != null) ibBack.setOnClickListener(v -> finish());
+
         spinnerOfficeName = findViewById(R.id.spinnerOfficeName);
+        spinnerResponderRank = findViewById(R.id.spinnerResponderRank);
         etOfficeEmail = findViewById(R.id.etOfficeEmail);
         etContactNumber = findViewById(R.id.etContactNumber);
         etUsername = findViewById(R.id.etUsername);
@@ -55,6 +59,15 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, offices);
         if (spinnerOfficeName != null) {
             spinnerOfficeName.setAdapter(adapter);
+        }
+
+        String[] ranks = {
+                "HEAD — Agency Head Account",
+                "MEMBER — Field Responder Account"
+        };
+        ArrayAdapter<String> rankAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, ranks);
+        if (spinnerResponderRank != null) {
+            spinnerResponderRank.setAdapter(rankAdapter);
         }
     }
 
@@ -91,6 +104,10 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         }
 
         String roleCode = resolveRoleCode(office);
+        String selectedRankStr = spinnerResponderRank != null && spinnerResponderRank.getSelectedItem() != null
+                ? spinnerResponderRank.getSelectedItem().toString()
+                : "HEAD";
+        final String rankCode = selectedRankStr.toUpperCase().startsWith("MEMBER") ? "MEMBER" : "HEAD";
         SessionManager sm = new SessionManager(this);
         String token = sm.getAuthToken();
 
@@ -105,7 +122,7 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
             apiPayload.put("email", email);
             apiPayload.put("phone_number", phone);
             apiPayload.put("role", roleCode);
-            apiPayload.put("responder_rank", "HEAD");
+            apiPayload.put("responder_rank", rankCode);
             apiPayload.put("agency", office);
             apiPayload.put("password", password);
 
@@ -113,16 +130,16 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
                 @Override
                 public void onSuccess(JSONObject response) {
                     resetButton();
-                    cacheLocally(responderName, office, roleCode, email, phone);
-                    showSuccessDialog(office, email);
+                    cacheLocally(responderName, office, roleCode, rankCode, email, phone);
+                    showSuccessDialog(office, email, rankCode);
                 }
 
                 @Override
                 public void onError(int statusCode, String errorMessage) {
                     resetButton();
                     if (BuildConfig.DEBUG && (statusCode == 503 || statusCode >= 500)) {
-                        cacheLocally(responderName, office, roleCode, email, phone);
-                        showSuccessDialog(office, email + " (Saved Locally)");
+                        cacheLocally(responderName, office, roleCode, rankCode, email, phone);
+                        showSuccessDialog(office, email + " (Saved Locally)", rankCode);
                     } else {
                         Toast.makeText(AdminCreateResponderActivity.this, errorMessage, Toast.LENGTH_LONG).show();
                     }
@@ -141,7 +158,7 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         }
     }
 
-    private void cacheLocally(String responderName, String office, String roleCode, String email, String phone) {
+    private void cacheLocally(String responderName, String office, String roleCode, String rankCode, String email, String phone) {
         try {
             JSONObject officeAccount = new JSONObject();
             officeAccount.put("name", responderName);
@@ -151,7 +168,7 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
             officeAccount.put("email", email);
             officeAccount.put("phone", phone);
             officeAccount.put("role", "RESPONDER");
-            officeAccount.put("responder_rank", "HEAD");
+            officeAccount.put("responder_rank", rankCode);
             officeAccount.put("status", "Active");
             officeAccount.put("type", "STAFF");
             new SessionManager(this).saveRegisteredUser(officeAccount);
@@ -159,10 +176,14 @@ public class AdminCreateResponderActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    private void showSuccessDialog(String office, String email) {
+    private void showSuccessDialog(String office, String email, String rankCode) {
+        boolean isHead = "HEAD".equalsIgnoreCase(rankCode);
         new AlertDialog.Builder(this)
-                .setTitle("Agency Head Account Created")
-                .setMessage("Verified Head Account for " + office + " (" + email + ") is now ACTIVE.\n\nThis Head Account can sign in at the Responder Portal to create Member accounts and assign members to any report.")
+                .setTitle(isHead ? "Agency Head Account Created" : "Agency Member Account Created")
+                .setMessage("Verified " + rankCode + " Account for " + office + " (" + email + ") is now ACTIVE.\n\n"
+                        + (isHead
+                        ? "This Head Account can sign in at the Responder Portal to create Member accounts and assign members to any report."
+                        : "This Member Account can sign in at the Responder Portal to receive assigned reports and update field status."))
                 .setPositiveButton("Done", (dialog, which) -> finish())
                 .setCancelable(false)
                 .show();

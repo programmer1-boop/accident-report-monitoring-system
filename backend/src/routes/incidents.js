@@ -104,9 +104,48 @@ function collectUploadedPhotoUrls(req, incidentRef) {
   return urls;
 }
 
-function enrichIncidentRow(row) {
+function isAssignedToResponderMember(row, user, callerAgencyType) {
+  if (!row || !user) return false;
+  const extra = getIncidentExtraMeta(row.incident_reference);
+  const membersMap = extra.assigned_members_by_agency || row.assigned_members_by_agency || {};
+  const agencyKey = callerAgencyType ? String(callerAgencyType).toUpperCase() : null;
+  const agencyAssigned = (agencyKey && membersMap[agencyKey]) ? membersMap[agencyKey] : null;
+  const hasAnyAgencyMap = Object.keys(membersMap).length > 0;
+
+  const id = row.db_assigned_member_id
+    || (agencyAssigned ? agencyAssigned.id : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_id || row.assigned_member_id || null) : null);
+  const email = row.db_assigned_member_email
+    || (agencyAssigned ? agencyAssigned.email : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_email || row.assigned_member_email || null) : null);
+  const name = row.db_assigned_member_name
+    || (agencyAssigned ? agencyAssigned.name : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_name || row.assigned_member_name || null) : null);
+
+  if (!id && !email && !name) return false;
+  if (id && user.id && String(id) === String(user.id)) return true;
+  if (email && user.email && String(email).trim().toLowerCase() === String(user.email).trim().toLowerCase()) return true;
+  if (!id && !email && name && user.full_name
+      && String(name).trim().toLowerCase() === String(user.full_name).trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+function enrichIncidentRow(row, callerAgencyType) {
   if (!row) return row;
   const extra = getIncidentExtraMeta(row.incident_reference);
+  const membersMap = extra.assigned_members_by_agency || row.assigned_members_by_agency || {};
+  const agencyKey = callerAgencyType ? String(callerAgencyType).toUpperCase() : null;
+  const agencyAssigned = (agencyKey && membersMap[agencyKey]) ? membersMap[agencyKey] : null;
+  const hasAnyAgencyMap = Object.keys(membersMap).length > 0;
+  const dbMediaUrls = Array.isArray(row.db_image_urls) ? row.db_image_urls.filter(Boolean) : [];
+  const extraUrls = Array.isArray(extra.image_urls) ? extra.image_urls.filter(Boolean) : [];
+  const mergedImageUrls = Array.from(new Set([...extraUrls, ...dbMediaUrls]));
+  const dbAgencies = Array.isArray(row.db_assigned_agencies) ? row.db_assigned_agencies.filter(Boolean) : [];
+  const extraAgencies = Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies.filter(Boolean) : [];
+  const rowAgencies = Array.isArray(row.assigned_agencies) ? row.assigned_agencies.filter(Boolean) : [];
+  const mergedAgencies = Array.from(new Set([...extraAgencies, ...dbAgencies, ...rowAgencies]));
   return {
     ...row,
     report_id: row.incident_reference,
@@ -116,16 +155,18 @@ function enrichIncidentRow(row) {
     number_of_vehicles: extra.number_of_vehicles ?? 1,
     number_of_people: extra.number_of_people ?? 1,
     number_of_injured: extra.number_of_injured ?? 0,
-    image_urls: Array.isArray(extra.image_urls) ? extra.image_urls : [],
-    assigned_agencies: Array.isArray(extra.assigned_agencies) && extra.assigned_agencies.length > 0
-      ? extra.assigned_agencies
-      : (Array.isArray(row.assigned_agencies) ? row.assigned_agencies : []),
+    image_urls: mergedImageUrls,
+    assigned_agencies: mergedAgencies,
     requested_agencies: Array.isArray(extra.requested_agencies) ? extra.requested_agencies : [],
     referred_to: extra.referred_to || null,
     referred_from: extra.referred_from || null,
-    assigned_members_by_agency: extra.assigned_members_by_agency || row.assigned_members_by_agency || {},
-    assigned_member_name: extra.assigned_member_name || row.assigned_member_name || null,
-    assigned_member_email: extra.assigned_member_email || row.assigned_member_email || null,
+    assigned_members_by_agency: membersMap,
+    assigned_member_id: row.db_assigned_member_id
+      || (agencyAssigned ? agencyAssigned.id : (!hasAnyAgencyMap ? (extra.assigned_member_id || row.assigned_member_id || null) : null)),
+    assigned_member_name: row.db_assigned_member_name
+      || (agencyAssigned ? agencyAssigned.name : (!hasAnyAgencyMap ? (extra.assigned_member_name || row.assigned_member_name || null) : null)),
+    assigned_member_email: row.db_assigned_member_email
+      || (agencyAssigned ? agencyAssigned.email : (!hasAnyAgencyMap ? (extra.assigned_member_email || row.assigned_member_email || null) : null)),
     notes: Array.isArray(extra.notes) ? extra.notes : [],
     status: row.current_status
   };
@@ -308,14 +349,30 @@ async function handleMyReports(req, res) {
   const userId = req.user.id;
 
   try {
-    const reportsResult = await db.query(
-      `SELECT id, incident_reference, incident_type, description, latitude, longitude, landmark_address, current_status, captured_at, submitted_at, created_at
-       FROM incidents
-       WHERE reporter_user_id = $1 OR linked_by_user_id = $1
-       ORDER BY created_at DESC
-       LIMIT $2 OFFSET $3`,
-      [userId, limit, offset]
-    );
+    let reportsResult;
+    try {
+      reportsResult = await db.query(
+        `SELECT i.id, i.incident_reference, i.incident_type, i.description, i.latitude, i.longitude,
+                i.landmark_address, i.current_status, i.captured_at, i.submitted_at, i.created_at,
+                COALESCE((SELECT array_agg(m.storage_path) FROM incident_media m WHERE m.incident_id = i.id), '{}') AS db_image_urls
+         FROM incidents i
+         WHERE i.reporter_user_id = $1 OR i.linked_by_user_id = $1
+         ORDER BY i.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit, offset]
+      );
+    } catch (colErr) {
+      reportsResult = await db.query(
+        `SELECT i.id, i.incident_reference, i.incident_type, i.description, i.latitude, i.longitude,
+                i.landmark_address, i.current_status, i.captured_at, i.submitted_at, i.created_at,
+                COALESCE((SELECT array_agg(m.storage_path) FROM incident_media m WHERE m.incident_id = i.id), '{}') AS db_image_urls
+         FROM incidents i
+         WHERE i.reporter_user_id = $1
+         ORDER BY i.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit, offset]
+      );
+    }
     const enriched = reportsResult.rows.map(enrichIncidentRow);
     return res.json({ page, limit, total: enriched.length, reports: enriched });
   } catch (_) {
@@ -330,16 +387,29 @@ async function handlePublicMap(req, res) {
   let rows;
 
   try {
-    const result = await db.query(
-      `SELECT incident_reference, incident_type, latitude, longitude, current_status,
-              created_at, submitted_at, reporter_user_id, linked_by_user_id
-       FROM incidents
-       WHERE UPPER(current_status) = ANY($2::text[])
-          OR reporter_user_id = $1
-          OR linked_by_user_id = $1
-       ORDER BY created_at DESC`,
-      [userId, statuses]
-    );
+    let result;
+    try {
+      result = await db.query(
+        `SELECT incident_reference, incident_type, latitude, longitude, current_status,
+                created_at, submitted_at, reporter_user_id, linked_by_user_id
+         FROM incidents
+         WHERE UPPER(current_status) = ANY($2::text[])
+            OR reporter_user_id = $1
+            OR linked_by_user_id = $1
+         ORDER BY created_at DESC`,
+        [userId, statuses]
+      );
+    } catch (colErr) {
+      result = await db.query(
+        `SELECT incident_reference, incident_type, latitude, longitude, current_status,
+                created_at, submitted_at, reporter_user_id
+         FROM incidents
+         WHERE UPPER(current_status) = ANY($2::text[])
+            OR reporter_user_id = $1
+         ORDER BY created_at DESC`,
+        [userId, statuses]
+      );
+    }
     rows = result.rows;
   } catch (_) {
     rows = fallbackDataStore.listAllIncidents().filter((row) => {
@@ -362,7 +432,8 @@ router.get('/', authenticateToken, requireRole('SUPER_ADMIN', 'RESPONDER'), asyn
       const allRes = await db.query(
         `SELECT i.id, i.incident_reference, i.incident_type, i.description, i.latitude, i.longitude,
                 i.landmark_address, i.current_status, i.submitted_at, i.created_at,
-                p.full_name AS reporter_name
+                p.full_name AS reporter_name, p.phone_number AS reporter_phone,
+                COALESCE((SELECT array_agg(m.storage_path) FROM incident_media m WHERE m.incident_id = i.id), '{}') AS db_image_urls
          FROM incidents i
          LEFT JOIN profiles p ON i.reporter_user_id = p.id
          ORDER BY i.created_at DESC
@@ -383,12 +454,18 @@ router.get('/', authenticateToken, requireRole('SUPER_ADMIN', 'RESPONDER'), asyn
     if (memb.rows.length === 0) return res.json({ total: 0, reports: [] });
 
     const { responder_team_id: teamId, team_type: teamType } = memb.rows[0];
+    const callerIsHead = String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
     const allRes = await db.query(
       `SELECT DISTINCT i.id, i.incident_reference, i.incident_type, i.description, i.latitude, i.longitude,
               i.landmark_address, i.current_status, i.submitted_at, i.created_at,
-              p.full_name AS reporter_name, a.id AS assignment_id, a.assignment_status
+              p.full_name AS reporter_name, p.phone_number AS reporter_phone,
+              a.id AS assignment_id, a.assignment_status,
+              a.assigned_member_id AS db_assigned_member_id,
+              pm.full_name AS db_assigned_member_name, pm.email AS db_assigned_member_email,
+              COALESCE((SELECT array_agg(m.storage_path) FROM incident_media m WHERE m.incident_id = i.id), '{}') AS db_image_urls
        FROM incidents i
        LEFT JOIN incident_assignments a ON a.incident_id = i.id AND a.responder_team_id = $1
+       LEFT JOIN profiles pm ON a.assigned_member_id = pm.id
        LEFT JOIN profiles p ON i.reporter_user_id = p.id
        ORDER BY i.created_at DESC
        LIMIT 100`,
@@ -396,16 +473,31 @@ router.get('/', authenticateToken, requireRole('SUPER_ADMIN', 'RESPONDER'), asyn
     );
 
     const filtered = allRes.rows
-      .map(enrichIncidentRow)
-      .filter((r) => r.assignment_id || (Array.isArray(r.assigned_agencies) && r.assigned_agencies.includes(teamType)) || (teamType === 'MEDICAL_EMS' && r.referred_to === 'MEDICAL_CENTER'));
+      .map((r) => enrichIncidentRow(r, teamType))
+      .filter((r) => {
+        const belongs = r.assignment_id
+          || (Array.isArray(r.assigned_agencies) && r.assigned_agencies.includes(teamType))
+          || (teamType === 'MEDICAL_EMS' && r.referred_to === 'MEDICAL_CENTER');
+        if (!belongs) return false;
+        if (!callerIsHead && !isAssignedToResponderMember(r, req.user, teamType)) return false;
+        return true;
+      });
     return res.json({ total: filtered.length, agency_type: teamType, reports: filtered });
   } catch (_) {
-    const all = fallbackDataStore.listAllIncidents().map(enrichIncidentRow);
     if (req.user.role === 'SUPER_ADMIN') {
+      const all = fallbackDataStore.listAllIncidents().map((r) => enrichIncidentRow(r, null));
       return res.json({ total: all.length, reports: all });
     }
     const teamType = String(req.user.agency_type || 'PNP').toUpperCase();
-    const filtered = all.filter((r) => (Array.isArray(r.assigned_agencies) && r.assigned_agencies.includes(teamType)) || (teamType === 'MEDICAL_EMS' && r.referred_to === 'MEDICAL_CENTER'));
+    const callerIsHead = String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+    const all = fallbackDataStore.listAllIncidents().map((r) => enrichIncidentRow(r, teamType));
+    const filtered = all.filter((r) => {
+      const belongs = (Array.isArray(r.assigned_agencies) && r.assigned_agencies.includes(teamType))
+        || (teamType === 'MEDICAL_EMS' && r.referred_to === 'MEDICAL_CENTER');
+      if (!belongs) return false;
+      if (!callerIsHead && !isAssignedToResponderMember(r, req.user, teamType)) return false;
+      return true;
+    });
     return res.json({ total: filtered.length, agency_type: teamType, reports: filtered });
   }
 });
@@ -458,6 +550,21 @@ router.patch('/:id/verify', authenticateToken, requireRole('SUPER_ADMIN', 'RESPO
     }
 
     inc = lookup.rows[0];
+    if (req.user.role === 'RESPONDER' && String(req.user.responder_rank || '').toUpperCase() !== 'HEAD') {
+      const assignRes = await client.query(
+        `SELECT a.assigned_member_id AS db_assigned_member_id
+         FROM incident_assignments a
+         JOIN responder_teams t ON t.id = a.responder_team_id
+         WHERE a.incident_id = $1 AND t.team_type = 'PNP'
+         ORDER BY a.assigned_at DESC NULLS LAST LIMIT 1`,
+        [inc.id]
+      );
+      const dbMemberId = assignRes.rows[0] ? assignRes.rows[0].db_assigned_member_id : null;
+      if (!isAssignedToResponderMember({ ...inc, db_assigned_member_id: dbMemberId }, req.user, 'PNP')) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'This report is not assigned to your responder account' });
+      }
+    }
     await client.query(`UPDATE incidents SET current_status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [newStatus, inc.id]);
     await client.query(
       `INSERT INTO incident_status_history (incident_id, previous_status, new_status, changed_by, change_reason) VALUES ($1, $2, $3, $4, $5)`,
@@ -474,8 +581,14 @@ router.patch('/:id/verify', authenticateToken, requireRole('SUPER_ADMIN', 'RESPO
       console.error('[ARMS Reports] Verification update failed:', error.message);
       return res.status(503).json({ error: 'Report verification is temporarily unavailable' });
     }
+    const existingVerify = fallbackDataStore.findIncident(idOrRef);
+    if (!existingVerify) return res.status(404).json({ error: 'Accident report not found' });
+    if (req.user.role === 'RESPONDER'
+      && String(req.user.responder_rank || '').toUpperCase() !== 'HEAD'
+      && !isAssignedToResponderMember(existingVerify, req.user, 'PNP')) {
+      return res.status(403).json({ error: 'This report is not assigned to your responder account' });
+    }
     inc = fallbackDataStore.updateIncident(idOrRef, { current_status: newStatus });
-    if (!inc) return res.status(404).json({ error: 'Accident report not found' });
     fallbackDataStore.addAuditLog({
       actor_profile_id: req.user.id,
       actor_name: req.user.full_name,
@@ -548,20 +661,26 @@ router.post('/:id/dispatch', authenticateToken, requireRole('SUPER_ADMIN'), asyn
       return res.status(400).json({ error: 'Cannot dispatch a rejected report' });
     }
 
-    const primaryTeamRes = await client.query(
-      `SELECT id FROM responder_teams WHERE team_type = $1 LIMIT 1`,
-      [normalizedAgencies[0]]
+    const teamsRes = await client.query(
+      `SELECT id, team_type FROM responder_teams WHERE team_type = ANY($1::text[])`,
+      [normalizedAgencies]
     );
-    if (primaryTeamRes.rows.length > 0) {
+    if (teamsRes.rows.length > 0) {
+      const dispatchedTeamIds = teamsRes.rows.map((r) => r.id);
       await client.query(
         `UPDATE incident_assignments SET assignment_status = 'REASSIGNED'
-         WHERE incident_id = $1 AND assignment_status IN ('DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE')`,
-        [inc.id]
+         WHERE incident_id = $1
+           AND responder_team_id = ANY($2::uuid[])
+           AND assignment_status IN ('DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE')`,
+        [inc.id, dispatchedTeamIds]
       );
-      await client.query(
-        `INSERT INTO incident_assignments (incident_id, responder_team_id, assigned_by, assignment_status) VALUES ($1, $2, $3, 'DISPATCHED')`,
-        [inc.id, primaryTeamRes.rows[0].id, req.user.id]
-      );
+      for (const teamRow of teamsRes.rows) {
+        await client.query(
+          `INSERT INTO incident_assignments (incident_id, responder_team_id, assigned_by, assignment_status)
+           VALUES ($1, $2, $3, 'DISPATCHED')`,
+          [inc.id, teamRow.id, req.user.id]
+        );
+      }
     }
 
     await client.query(`UPDATE incidents SET current_status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [inc.id]);
@@ -628,6 +747,185 @@ router.post('/:id/dispatch', authenticateToken, requireRole('SUPER_ADMIN'), asyn
     report_id: inc.incident_reference,
     assigned_agencies: normalizedAgencies,
     status: 'ASSIGNED'
+  });
+});
+
+router.patch('/:id/cancel', authenticateToken, requireRole('CITIZEN'), async (req, res) => {
+  const idOrRef = String(req.params.id || '').trim();
+  const reason = req.body && req.body.reason ? String(req.body.reason).trim() : 'Cancelled by reporting citizen';
+  const cancellableStatuses = new Set(['SUBMITTED', 'PENDING', 'UNDER_REVIEW']);
+
+  let inc = null;
+  let client;
+  try {
+    client = await db.pool.connect();
+    await client.query('BEGIN');
+    const lookup = await client.query(
+      `SELECT id, incident_reference, reporter_user_id, current_status
+       FROM incidents
+       WHERE incident_reference = $1 OR id::text = $1
+       FOR UPDATE`,
+      [idOrRef]
+    );
+    if (lookup.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Accident report not found' });
+    }
+    inc = lookup.rows[0];
+    if (String(inc.reporter_user_id || '') !== String(req.user.id)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'You can only cancel your own report' });
+    }
+    if (!cancellableStatuses.has(String(inc.current_status || '').toUpperCase())) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Report cannot be cancelled once verified or dispatched' });
+    }
+    await client.query(
+      `UPDATE incidents SET current_status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [inc.id]
+    );
+    await client.query(
+      `INSERT INTO incident_status_history (incident_id, previous_status, new_status, changed_by, change_reason)
+       VALUES ($1, $2, 'CANCELLED', $3, $4)`,
+      [inc.id, inc.current_status, req.user.id, reason]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_profile_id, action, entity_type, entity_id, metadata)
+       VALUES ($1, 'REPORT_CANCELLED', 'INCIDENT', $2, $3)`,
+      [req.user.id, inc.id, JSON.stringify({ ref: inc.incident_reference, reason })]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[ARMS Reports] Citizen cancellation failed:', error.message);
+      return res.status(503).json({ error: 'Report cancellation is temporarily unavailable' });
+    }
+    const existing = fallbackDataStore.findIncident(idOrRef);
+    if (!existing) return res.status(404).json({ error: 'Accident report not found' });
+    if (String(existing.reporter_user_id || '') !== String(req.user.id)) {
+      return res.status(403).json({ error: 'You can only cancel your own report' });
+    }
+    if (!cancellableStatuses.has(String(existing.current_status || '').toUpperCase())) {
+      return res.status(400).json({ error: 'Report cannot be cancelled once verified or dispatched' });
+    }
+    inc = fallbackDataStore.updateIncident(idOrRef, { current_status: 'CANCELLED' });
+    fallbackDataStore.addAuditLog({
+      actor_profile_id: req.user.id,
+      actor_name: req.user.full_name,
+      actor_role: req.user.role,
+      action: 'REPORT_CANCELLED',
+      entity_type: 'INCIDENT',
+      entity_id: inc.id,
+      metadata: { ref: inc.incident_reference, reason }
+    });
+  } finally {
+    if (client) client.release();
+  }
+
+  appendIncidentNote(inc.incident_reference, {
+    agency: 'CITIZEN',
+    author: req.user.full_name,
+    note: reason,
+    timestamp: new Date().toISOString()
+  });
+
+  return res.json({
+    message: `Report #${inc.incident_reference} cancelled`,
+    report_id: inc.incident_reference,
+    status: 'CANCELLED'
+  });
+});
+
+router.post('/:id/notes', authenticateToken, async (req, res) => {
+  const idOrRef = String(req.params.id || '').trim();
+  const noteText = req.body && (req.body.note || req.body.notes) ? String(req.body.note || req.body.notes).trim() : '';
+  if (!idOrRef || !noteText) {
+    return res.status(400).json({ error: 'Report ID and note are required' });
+  }
+
+  let incident = null;
+  try {
+    const result = await db.query(
+      `SELECT id, incident_reference, reporter_user_id FROM incidents
+       WHERE incident_reference = $1 OR id::text = $1 LIMIT 1`,
+      [idOrRef]
+    );
+    incident = result.rows[0] || null;
+  } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ error: 'Incident note service is temporarily unavailable' });
+    }
+    incident = fallbackDataStore.findIncident(idOrRef);
+  }
+  if (!incident) return res.status(404).json({ error: 'Accident report not found' });
+
+  const extra = getIncidentExtraMeta(incident.incident_reference);
+  let authorized = req.user.role === 'SUPER_ADMIN';
+  let authorAgency = 'SUPER_ADMIN';
+
+  if (req.user.role === 'CITIZEN') {
+    authorized = String(incident.reporter_user_id || '') === String(req.user.id);
+    authorAgency = 'CITIZEN UPDATE';
+  } else if (req.user.role === 'RESPONDER') {
+    authorAgency = String(req.user.agency_type || 'RESPONDER').toUpperCase();
+    const callerIsHead = String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+    const assignedAgencies = [
+      ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
+      ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
+    ].map((a) => String(a).toUpperCase());
+    let dbAssignedMemberId = null;
+    let hasDbAgencyAssignment = false;
+    try {
+      const assignCheck = await db.query(
+        `SELECT a.assigned_member_id, t.team_type FROM incident_assignments a
+         JOIN responder_memberships m ON m.responder_team_id = a.responder_team_id
+         JOIN responder_teams t ON t.id = a.responder_team_id
+         WHERE a.incident_id = $1 AND m.responder_profile_id = $2 AND m.is_active = TRUE LIMIT 1`,
+        [incident.id, req.user.id]
+      );
+      if (assignCheck.rows.length > 0) {
+        hasDbAgencyAssignment = true;
+        dbAssignedMemberId = assignCheck.rows[0].assigned_member_id;
+        authorAgency = String(assignCheck.rows[0].team_type || authorAgency).toUpperCase();
+      }
+    } catch (_) {}
+    const belongsToAgency = assignedAgencies.includes(authorAgency) || hasDbAgencyAssignment;
+    authorized = belongsToAgency && (
+      callerIsHead
+      || isAssignedToResponderMember({ ...incident, db_assigned_member_id: dbAssignedMemberId }, req.user, authorAgency)
+    );
+  }
+
+  if (!authorized) {
+    return res.status(403).json({ error: 'Not authorized to add notes to this report' });
+  }
+
+  const entry = {
+    agency: authorAgency,
+    author: req.user.full_name,
+    note: noteText,
+    timestamp: new Date().toISOString()
+  };
+  appendIncidentNote(incident.incident_reference, entry);
+
+  const notifyAgencies = Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [];
+  if (req.user.role === 'CITIZEN') {
+    for (const ag of notifyAgencies) {
+      notify({
+        targetAgency: ag,
+        title: `Scene Update on #${incident.incident_reference}`,
+        message: `${req.user.full_name}: ${noteText}`,
+        type: 'status_update',
+        relatedId: incident.incident_reference
+      }).catch(() => {});
+    }
+  }
+
+  return res.status(201).json({
+    message: 'Note added to incident log',
+    report_id: incident.incident_reference,
+    note: entry
   });
 });
 
@@ -701,13 +999,13 @@ router.get('/:ref/responder-location', authenticateToken, async (req, res) => {
         return false;
       }
 
-      const agencyAssignment = assignedMembers[agencyType];
-      const assignedMemberId = membership.assigned_member_id
-        || (agencyAssignment ? agencyAssignment.id : null)
-        || (assignedAgencies.length === 1 ? extra.assigned_member_id : null);
-      return !assignedMemberId
-        || String(assignedMemberId) === String(req.user.id)
-        || String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+      const callerIsHead = String(req.user.responder_rank || '').toUpperCase() === 'HEAD';
+      if (callerIsHead) return true;
+      return isAssignedToResponderMember(
+        { ...incident, db_assigned_member_id: membership.assigned_member_id },
+        req.user,
+        agencyType
+      );
     });
   }
 

@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Base application theme forced to Light Mode for consistent civic emergency readability -->
     <style name="Base.Theme.ACCIDENTREPORTANDMONITORINGSYSTEM" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/arms_navy</item>
@@ -8,7 +8,7 @@
         <item name="colorSurface">@color/arms_card_bg</item>
         <item name="colorOnSurface">@color/arms_ink</item>
         <item name="android:statusBarColor">@color/arms_navy</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowBackground">@color/arms_background</item>
     </style>
 

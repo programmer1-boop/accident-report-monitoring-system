@@ -62,10 +62,10 @@ router.post('/register', async (req, res) => {
       await client.query('BEGIN');
 
       const profileResult = await client.query(
-        `INSERT INTO profiles (full_name, email, phone_number, role, account_status)
-         VALUES ($1, $2, $3, 'CITIZEN', 'ACTIVE')
-         RETURNING id, full_name, email, phone_number, role, account_status, created_at`,
-        [fullName.trim(), normalizedEmail, normalizedPhone]
+        `INSERT INTO profiles (full_name, email, phone_number, address, role, account_status)
+         VALUES ($1, $2, $3, $4, 'CITIZEN', 'ACTIVE')
+         RETURNING id, full_name, email, phone_number, address, role, account_status, created_at`,
+        [fullName.trim(), normalizedEmail, normalizedPhone, normalizedAddress || null]
       );
 
       const newProfile = profileResult.rows[0];
@@ -163,7 +163,7 @@ router.post('/login', async (req, res) => {
   let user = null;
   try {
     const userResult = await db.query(
-      `SELECT p.id, p.full_name, p.email, p.phone_number, p.role, p.account_status, c.password_hash
+      `SELECT p.id, p.full_name, p.email, p.phone_number, p.address, p.avatar_url, p.role, p.account_status, c.password_hash
        FROM profiles p
        JOIN user_credentials c ON p.id = c.user_id
        WHERE LOWER(p.email) = LOWER($1) OR p.phone_number = $2`,
@@ -223,7 +223,7 @@ router.post('/login', async (req, res) => {
       email: user.email,
       phone_number: user.phone_number,
       address: user.address || extra.address || '',
-      avatar_url: extra.avatar_url || null,
+      avatar_url: user.avatar_url || extra.avatar_url || null,
       role: user.role,
       role_alias: 'citizen',
       account_status: user.account_status,
@@ -250,7 +250,7 @@ router.post('/responder/login', async (req, res) => {
   let usedFallback = false;
   try {
     const userResult = await db.query(
-      `SELECT p.id, p.full_name, p.email, p.phone_number, p.role, p.account_status, c.password_hash
+      `SELECT p.id, p.full_name, p.email, p.phone_number, p.address, p.avatar_url, p.role, p.responder_rank, p.account_status, c.password_hash
        FROM profiles p
        JOIN user_credentials c ON p.id = c.user_id
        WHERE LOWER(p.email) = LOWER($1) OR p.phone_number = $2`,
@@ -341,7 +341,8 @@ router.post('/responder/login', async (req, res) => {
       full_name: user.full_name,
       email: user.email,
       phone_number: user.phone_number,
-      avatar_url: extra.avatar_url || null,
+      address: user.address || extra.address || '',
+      avatar_url: user.avatar_url || extra.avatar_url || null,
       role: user.role,
       responder_rank: responderRank,
       is_agency_head: responderRank === 'HEAD',
@@ -360,6 +361,7 @@ router.post('/avatar', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'Valid avatar data is required' });
   }
   setUserExtraMeta(userId, { avatar_url });
+  fallbackAuthStore.updateProfile(userId, { avatar_url });
   await db.query(
     `UPDATE profiles SET avatar_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
     [avatar_url, userId]

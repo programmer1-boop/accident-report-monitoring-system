@@ -131,11 +131,12 @@
                         android:textColor="@color/arms_secondary_text"
                         android:textSize="11sp" />
                     <TextView
+                        android:id="@+id/tvAdminProfilePhone"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:layout_marginBottom="12dp"
-                        android:text="0912 345 6789"
+                        android:text="0917 000 0999"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -234,6 +235,7 @@
                     android:padding="16dp">
 
                     <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchAdminPushNotif"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
@@ -243,6 +245,7 @@
                         android:textSize="14sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchAdminEmailNotif"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
@@ -252,6 +255,7 @@
                         android:textSize="14sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchAdminSoundAlerts"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:checked="true"

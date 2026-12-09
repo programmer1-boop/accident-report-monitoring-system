@@ -47,7 +47,7 @@ async function authenticateToken(req, res, next) {
 
   try {
     const userResult = await db.query(
-      'SELECT id, full_name, email, phone_number, role, account_status FROM profiles WHERE id = $1',
+      'SELECT id, full_name, email, phone_number, address, avatar_url, role, responder_rank, account_status FROM profiles WHERE id = $1',
       [decoded.id]
     );
 
@@ -62,8 +62,8 @@ async function authenticateToken(req, res, next) {
         ...user,
         agency_type: decoded.agency_type || extra.agency_type || null,
         responder_rank: inferredRank,
-        avatar_url: extra.avatar_url || null,
-        address: extra.address || ''
+        avatar_url: user.avatar_url || extra.avatar_url || null,
+        address: user.address || extra.address || ''
       };
       return next();
     }

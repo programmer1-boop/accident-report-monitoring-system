@@ -1,8 +1,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { authenticateToken, requireRole } = require('../middleware/auth');
-const { getIncidentExtraMeta } = require('../services/fcmService');
+const { authenticateToken, requireRole, inferResponderRank } = require('../middleware/auth');
+const { getIncidentExtraMeta, getUserExtraMeta } = require('../services/fcmService');
 const fallbackAuthStore = require('../services/fallbackAuthStore');
 const fallbackDataStore = require('../services/fallbackDataStore');
 
@@ -263,18 +263,35 @@ router.post('/teams', authenticateToken, requireRole('SUPER_ADMIN'), async (req,
 router.get('/users', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res) => {
   try {
     const usersResult = await db.query(
-      `SELECT id, full_name AS name, email, phone_number, role, account_status AS status, created_at
-       FROM profiles ORDER BY created_at DESC`
+      `SELECT p.id, p.full_name AS name, p.full_name, p.email, p.phone_number, p.role, p.responder_rank,
+              p.account_status AS status, p.account_status, p.created_at,
+              t.team_name AS agency, t.team_type AS agency_type
+       FROM profiles p
+       LEFT JOIN responder_memberships rm ON rm.responder_profile_id = p.id AND rm.is_active = TRUE
+       LEFT JOIN responder_teams t ON rm.responder_team_id = t.id
+       ORDER BY p.created_at DESC`
     );
-    return res.json({ users: usersResult.rows });
+    const enriched = usersResult.rows.map((u) => {
+      const extra = getUserExtraMeta(u.id);
+      return {
+        ...u,
+        responder_rank: u.role === 'RESPONDER' ? inferResponderRank(u, extra) : null
+      };
+    });
+    return res.json({ users: enriched });
   } catch (_) {
     const mapped = fallbackAuthStore.listAllPublic().map((u) => ({
       id: u.id,
       name: u.full_name,
+      full_name: u.full_name,
       email: u.email,
       phone_number: u.phone_number,
       role: u.role,
+      responder_rank: u.responder_rank || null,
+      agency: u.agency || null,
+      agency_type: u.agency_type || null,
       status: u.account_status,
+      account_status: u.account_status,
       created_at: u.created_at
     }));
     return res.json({ users: mapped });

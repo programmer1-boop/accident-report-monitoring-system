@@ -31,6 +31,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -205,7 +206,7 @@ public class ResponderAssignedFragment extends Fragment {
 
         String token = sessionManager.getAuthToken();
         if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
-            new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
+            new IncidentRepository().getResponderDispatches(token, true, new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
                     if (!isAdded()) return;
@@ -255,7 +256,7 @@ public class ResponderAssignedFragment extends Fragment {
 
         // Pin incidents assigned directly to the signed-in field responder at the very top
         final String myName = sessionManager.getUserName();
-        filtered.sort((a, b) -> {
+        Collections.sort(filtered, (a, b) -> {
             String mA = ResponderMemberAssignmentHelper.extractAssignedMemberName(a, sessionManager, agencyConfig.agencyCode);
             String mB = ResponderMemberAssignmentHelper.extractAssignedMemberName(b, sessionManager, agencyConfig.agencyCode);
             boolean aMine = !mA.isEmpty() && mA.equalsIgnoreCase(myName);
@@ -273,11 +274,17 @@ public class ResponderAssignedFragment extends Fragment {
             View emptyCard = inflater.inflate(R.layout.layout_empty_state, containerAssigned, false);
             TextView tvTitle = emptyCard.findViewById(R.id.tvEmptyTitle);
             TextView tvSub = emptyCard.findViewById(R.id.tvEmptySubtitle);
-            if (tvTitle != null) tvTitle.setText("No Matching Incidents");
+            if (tvTitle != null) {
+                tvTitle.setText(sessionManager.isAgencyHead() ? "No Matching Incidents" : "No Assigned Reports");
+            }
             if (tvSub != null) {
-                tvSub.setText(searchQuery.isEmpty()
-                        ? "No cases currently match this filter for " + agencyConfig.fullAgencyName + "."
-                        : "No incidents matched \"" + searchQuery + "\".");
+                if (!searchQuery.isEmpty()) {
+                    tvSub.setText("No incidents matched \"" + searchQuery + "\".");
+                } else if (sessionManager.isAgencyHead()) {
+                    tvSub.setText("No cases currently match this filter for " + agencyConfig.fullAgencyName + ".");
+                } else {
+                    tvSub.setText("Only reports assigned to your responder account are visible here.");
+                }
             }
             containerAssigned.addView(emptyCard);
             return;
@@ -447,6 +454,11 @@ public class ResponderAssignedFragment extends Fragment {
         intent.putExtra("number_of_injured", ResponderAgencyConfig.extractInjuredCount(rep));
         intent.putExtra("referred_from", rep.optString("referred_from", ""));
         intent.putExtra("photo_base64", rep.optString("photo_base64", ""));
+        intent.putExtra("image_url", ResponderAgencyConfig.extractFirstImageUrl(rep));
+        JSONArray remoteNotes = rep.optJSONArray("notes");
+        if (remoteNotes != null) {
+            intent.putExtra("remote_notes_json", remoteNotes.toString());
+        }
         intent.putExtra("has_video", rep.optBoolean("has_video", false));
         intent.putExtra("video_uri", rep.optString("video_uri", ""));
         intent.putExtra("assignment_id", rep.optString("assignment_id", ""));

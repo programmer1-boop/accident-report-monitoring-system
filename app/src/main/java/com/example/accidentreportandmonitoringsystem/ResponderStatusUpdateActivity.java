@@ -582,8 +582,55 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         if (containerSavedNotes == null) return;
         containerSavedNotes.removeAllViews();
 
-        JSONArray notes = sessionManager.getResponderNotes(incidentRef);
-        if (notes == null || notes.length() == 0) {
+        JSONArray mergedNotes = new JSONArray();
+        java.util.Set<String> seenNotes = new java.util.HashSet<>();
+
+        JSONArray localNotes = sessionManager.getResponderNotes(incidentRef);
+        if (localNotes != null) {
+            for (int i = 0; i < localNotes.length(); i++) {
+                JSONObject n = localNotes.optJSONObject(i);
+                if (n == null) continue;
+                String key = n.optString("author", "") + "|" + n.optString("note", "").trim();
+                if (!seenNotes.contains(key)) {
+                    seenNotes.add(key);
+                    mergedNotes.put(n);
+                }
+            }
+        }
+
+        String remoteNotesStr = getIntent().getStringExtra("remote_notes_json");
+        if (remoteNotesStr != null && !remoteNotesStr.trim().isEmpty()) {
+            try {
+                JSONArray remoteArr = new JSONArray(remoteNotesStr);
+                for (int i = 0; i < remoteArr.length(); i++) {
+                    JSONObject n = remoteArr.optJSONObject(i);
+                    if (n == null) continue;
+                    String key = n.optString("author", "") + "|" + n.optString("note", "").trim();
+                    if (!seenNotes.contains(key)) {
+                        seenNotes.add(key);
+                        mergedNotes.put(n);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        JSONObject stored = findStoredIncident(incidentRef);
+        if (stored != null) {
+            JSONArray storedNotes = stored.optJSONArray("notes");
+            if (storedNotes != null) {
+                for (int i = 0; i < storedNotes.length(); i++) {
+                    JSONObject n = storedNotes.optJSONObject(i);
+                    if (n == null) continue;
+                    String key = n.optString("author", "") + "|" + n.optString("note", "").trim();
+                    if (!seenNotes.contains(key)) {
+                        seenNotes.add(key);
+                        mergedNotes.put(n);
+                    }
+                }
+            }
+        }
+
+        if (mergedNotes.length() == 0) {
             TextView tvNone = new TextView(this);
             tvNone.setText("No field notes recorded yet for this case.");
             tvNone.setTextColor(Color.parseColor("#94A3B8"));
@@ -593,8 +640,8 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         }
 
         float d = getResources().getDisplayMetrics().density;
-        for (int i = 0; i < notes.length(); i++) {
-            JSONObject entry = notes.optJSONObject(i);
+        for (int i = 0; i < mergedNotes.length(); i++) {
+            JSONObject entry = mergedNotes.optJSONObject(i);
             if (entry == null) continue;
 
             LinearLayout noteBox = new LinearLayout(this);
@@ -759,13 +806,19 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         MaterialButton btnPlayVideo = findViewById(R.id.btnPlayResponderVideo);
 
         String photoBase64 = getIntent().getStringExtra("photo_base64");
+        String imageUrl = getIntent().getStringExtra("image_url");
         boolean hasVideo = getIntent().getBooleanExtra("has_video", false);
         String videoUri = getIntent().getStringExtra("video_uri");
 
-        if ((photoBase64 == null || photoBase64.isEmpty()) && incidentRef != null) {
+        if (incidentRef != null) {
             JSONObject stored = findStoredIncident(incidentRef);
             if (stored != null) {
-                photoBase64 = stored.optString("photo_base64", "");
+                if (photoBase64 == null || photoBase64.isEmpty()) {
+                    photoBase64 = stored.optString("photo_base64", "");
+                }
+                if (imageUrl == null || imageUrl.isEmpty()) {
+                    imageUrl = ResponderAgencyConfig.extractFirstImageUrl(stored);
+                }
                 if (!hasVideo) {
                     hasVideo = stored.optBoolean("has_video", false);
                     videoUri = stored.optString("video_uri", "");
@@ -793,6 +846,25 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         if (!hasPhoto) {
             if (ivPhoto != null) ivPhoto.setVisibility(View.GONE);
             if (photoFrame != null) photoFrame.setVisibility(View.GONE);
+            if (imageUrl != null && !imageUrl.trim().isEmpty()) {
+                ApiClient.fetchAuthenticatedBitmap(imageUrl, sessionManager.getAuthToken(), new ApiClient.BitmapCallback() {
+                    @Override
+                    public void onBitmapLoaded(Bitmap bmp) {
+                        if (isFinishing() || isDestroyed()) return;
+                        decodedEvidenceBitmap = bmp;
+                        if (ivPhoto != null) {
+                            ivPhoto.setImageBitmap(bmp);
+                            ivPhoto.setVisibility(View.VISIBLE);
+                            ivPhoto.setOnClickListener(v -> showFullPhotoDialog());
+                        }
+                        if (photoFrame != null) photoFrame.setVisibility(View.VISIBLE);
+                        if (tvNoMedia != null) tvNoMedia.setVisibility(View.GONE);
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {}
+                });
+            }
         }
 
         if (btnPlayVideo != null && hasVideo && videoUri != null && !videoUri.trim().isEmpty()) {
@@ -954,44 +1026,52 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                 new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == RESULT_OK) {
-                        Bitmap bmp = null;
-                        if (resolutionPhotoFile != null && resolutionPhotoFile.exists()) {
-                            Bitmap full = BitmapFactory.decodeFile(resolutionPhotoFile.getAbsolutePath());
-                            if (full != null) {
-                                int maxDim = 1024;
-                                int w = full.getWidth();
-                                int h = full.getHeight();
-                                bmp = (w > maxDim || h > maxDim)
-                                        ? Bitmap.createScaledBitmap(full,
-                                                Math.round(w * Math.min((float) maxDim / w, (float) maxDim / h)),
-                                                Math.round(h * Math.min((float) maxDim / w, (float) maxDim / h)),
-                                                true)
-                                        : full;
+                        final Intent resultData = result.getData();
+                        final java.io.File photoFileSnap = resolutionPhotoFile;
+                        new Thread(() -> {
+                            Bitmap bmp = null;
+                            if (photoFileSnap != null && photoFileSnap.exists()) {
+                                Bitmap full = BitmapFactory.decodeFile(photoFileSnap.getAbsolutePath());
+                                if (full != null) {
+                                    int maxDim = 1024;
+                                    int w = full.getWidth();
+                                    int h = full.getHeight();
+                                    bmp = (w > maxDim || h > maxDim)
+                                            ? Bitmap.createScaledBitmap(full,
+                                                    Math.round(w * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                    Math.round(h * Math.min((float) maxDim / w, (float) maxDim / h)),
+                                                    true)
+                                            : full;
+                                }
                             }
-                        }
-                        if (bmp == null && result.getData() != null && result.getData().getExtras() != null) {
-                            Object d = result.getData().getExtras().get("data");
-                            if (d instanceof Bitmap) bmp = (Bitmap) d;
-                        }
-                        if (bmp != null && incidentRef != null) {
-                            Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
-                                    .stampLiveEvidence(bmp, agencyConfig.agencyCode + " RESOLUTION PROOF", lat, lng, address);
-                            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                            stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
-                            String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-                            sessionManager.saveResolutionPhoto(incidentRef, b64);
-                            sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(),
-                                    "📸 Attached live watermarked Proof-of-Resolution scene photo.");
-                            renderSavedNotes();
-                            if (ivResPreview != null) {
-                                ivResPreview.setImageBitmap(stamped);
-                                ivResPreview.setVisibility(View.VISIBLE);
+                            if (bmp == null && resultData != null && resultData.getExtras() != null) {
+                                Object d = resultData.getExtras().get("data");
+                                if (d instanceof Bitmap) bmp = (Bitmap) d;
                             }
-                            if (btnAttachRes != null) {
-                                btnAttachRes.setText("✓ Proof-of-Resolution Photo Attached");
+                            if (bmp != null && incidentRef != null) {
+                                final Bitmap stamped = com.example.accidentreportandmonitoringsystem.utils.EvidenceWatermarkHelper
+                                        .stampLiveEvidence(bmp, agencyConfig.agencyCode + " RESOLUTION PROOF", lat, lng, address);
+                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                stamped.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+                                String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                sessionManager.saveResolutionPhoto(incidentRef, b64);
+                                sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(),
+                                        "📸 Attached live watermarked Proof-of-Resolution scene photo.");
+                                syncResponseOrNoteToBackend(null, "Attached Proof-of-Resolution scene photo.", null);
+                                runOnUiThread(() -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    renderSavedNotes();
+                                    if (ivResPreview != null) {
+                                        ivResPreview.setImageBitmap(stamped);
+                                        ivResPreview.setVisibility(View.VISIBLE);
+                                    }
+                                    if (btnAttachRes != null) {
+                                        btnAttachRes.setText("✓ Proof-of-Resolution Photo Attached");
+                                    }
+                                    Toast.makeText(this, "✓ Proof-of-Resolution photo stamped & saved!", Toast.LENGTH_SHORT).show();
+                                });
                             }
-                            Toast.makeText(this, "✓ Proof-of-Resolution photo stamped & saved!", Toast.LENGTH_SHORT).show();
-                        }
+                        }).start();
                     }
                 }
         );

@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { authenticateToken, requireRole } = require('../middleware/auth');
+const { authenticateToken, requireRole, inferResponderRank } = require('../middleware/auth');
 const {
   getIncidentExtraMeta,
   setIncidentExtraMeta,
@@ -29,11 +29,45 @@ const ALLOWED_RESPONDER_STATUSES = [
 const ACTIVE_ASSIGNMENT_STATUSES = new Set(['DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE']);
 const TERMINAL_INCIDENT_STATUSES = new Set(['RESOLVED', 'REJECTED', 'CANCELLED']);
 
-function enrichDispatchRow(row, callerAgencyType) {
+function extractAgencyAssignedMember(row, callerAgencyType) {
   const extra = getIncidentExtraMeta(row.incident_reference);
   const membersMap = extra.assigned_members_by_agency || row.assigned_members_by_agency || {};
   const agencyKey = callerAgencyType ? String(callerAgencyType).toUpperCase() : null;
   const agencyAssigned = (agencyKey && membersMap[agencyKey]) ? membersMap[agencyKey] : null;
+  const hasAnyAgencyMap = Object.keys(membersMap).length > 0;
+
+  const id = row.db_assigned_member_id
+    || (agencyAssigned ? agencyAssigned.id : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_id || row.assigned_member_id || null) : null);
+  const name = row.db_assigned_member_name
+    || (agencyAssigned ? agencyAssigned.name : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_name || row.assigned_member_name || null) : null);
+  const email = row.db_assigned_member_email
+    || (agencyAssigned ? agencyAssigned.email : null)
+    || (!hasAnyAgencyMap ? (extra.assigned_member_email || row.assigned_member_email || null) : null);
+
+  return { id, name, email, membersMap, extra };
+}
+
+function isAssignedToResponderMember(row, user, callerAgencyType) {
+  if (!row || !user) return false;
+  const { id, email, name } = extractAgencyAssignedMember(row, callerAgencyType);
+  if (!id && !email && !name) return false;
+  if (id && user.id && String(id) === String(user.id)) return true;
+  if (email && user.email && String(email).trim().toLowerCase() === String(user.email).trim().toLowerCase()) return true;
+  if (!id && !email && name && user.full_name
+      && String(name).trim().toLowerCase() === String(user.full_name).trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+function enrichDispatchRow(row, callerAgencyType) {
+  const { id: assignedMemberId, name: assignedMemberName, email: assignedMemberEmail, membersMap, extra } =
+    extractAgencyAssignedMember(row, callerAgencyType);
+  const dbMediaUrls = Array.isArray(row.db_image_urls) ? row.db_image_urls.filter(Boolean) : [];
+  const extraUrls = Array.isArray(extra.image_urls) ? extra.image_urls.filter(Boolean) : [];
+  const mergedImageUrls = Array.from(new Set([...extraUrls, ...dbMediaUrls]));
   return {
     ...row,
     incident_id: row.incident_id || row.id,
@@ -41,14 +75,14 @@ function enrichDispatchRow(row, callerAgencyType) {
     number_of_vehicles: extra.number_of_vehicles ?? 1,
     number_of_people: extra.number_of_people ?? 1,
     number_of_injured: extra.number_of_injured ?? 0,
-    image_urls: Array.isArray(extra.image_urls) ? extra.image_urls : [],
+    image_urls: mergedImageUrls,
     assigned_agencies: Array.isArray(extra.assigned_agencies) && extra.assigned_agencies.length > 0
       ? extra.assigned_agencies
       : (Array.isArray(row.assigned_agencies) ? row.assigned_agencies : []),
     assigned_members_by_agency: membersMap,
-    assigned_member_id: agencyAssigned ? agencyAssigned.id : (extra.assigned_member_id || row.assigned_member_id || null),
-    assigned_member_name: agencyAssigned ? agencyAssigned.name : (extra.assigned_member_name || row.assigned_member_name || null),
-    assigned_member_email: agencyAssigned ? agencyAssigned.email : (extra.assigned_member_email || row.assigned_member_email || null),
+    assigned_member_id: assignedMemberId,
+    assigned_member_name: assignedMemberName,
+    assigned_member_email: assignedMemberEmail,
     referred_to: extra.referred_to || null,
     referred_from: extra.referred_from || null,
     notes: Array.isArray(extra.notes) ? extra.notes : []
@@ -83,16 +117,22 @@ router.get('/dispatches', authenticateToken, requireRole('RESPONDER'), async (re
 
     const dispatchesResult = await db.query(
       `SELECT a.id AS assignment_id, a.assignment_status, a.assigned_at, a.accepted_at, a.en_route_at, a.on_scene_at, a.completed_at,
+              a.assigned_member_id AS db_assigned_member_id,
+              pm.full_name AS db_assigned_member_name, pm.email AS db_assigned_member_email,
               i.id AS incident_id, i.incident_reference, i.incident_type, i.description, i.latitude, i.longitude,
-              i.landmark_address, i.current_status, i.created_at, p.full_name AS reporter_name
+              i.landmark_address, i.current_status, i.created_at,
+              p.full_name AS reporter_name, p.phone_number AS reporter_phone,
+              COALESCE((SELECT array_agg(m.storage_path) FROM incident_media m WHERE m.incident_id = i.id), '{}') AS db_image_urls
        FROM incidents i
        LEFT JOIN incident_assignments a ON a.incident_id = i.id AND a.responder_team_id = $1
+       LEFT JOIN profiles pm ON a.assigned_member_id = pm.id
        LEFT JOIN profiles p ON i.reporter_user_id = p.id
        ORDER BY i.created_at DESC
        LIMIT 100`,
       [teamId]
     );
 
+    const callerIsHead = isHeadOrSuperAdmin(req.user);
     const visible = dispatchesResult.rows
       .map((r) => enrichDispatchRow(r, agencyType))
       .filter((row) => {
@@ -100,6 +140,7 @@ router.get('/dispatches', authenticateToken, requireRole('RESPONDER'), async (re
           || (Array.isArray(row.assigned_agencies) && row.assigned_agencies.includes(agencyType))
           || (agencyType === 'MEDICAL_EMS' && row.referred_to === 'MEDICAL_CENTER');
         if (!belongs) return false;
+        if (!callerIsHead && !isAssignedToResponderMember(row, req.user, agencyType)) return false;
         if (!includeHistory && ['RESOLVED', 'REJECTED', 'CANCELLED'].includes(String(row.current_status).toUpperCase())) return false;
         return true;
       });
@@ -117,12 +158,14 @@ router.get('/dispatches', authenticateToken, requireRole('RESPONDER'), async (re
       return res.status(503).json({ error: 'Responder dispatches are temporarily unavailable' });
     }
     const agencyType = String(req.user.agency_type || 'RED_CROSS').toUpperCase();
+    const callerIsHead = isHeadOrSuperAdmin(req.user);
     const visible = fallbackDataStore.listAllIncidents()
       .map((r) => enrichDispatchRow(r, agencyType))
       .filter((row) => {
         const belongs = (Array.isArray(row.assigned_agencies) && row.assigned_agencies.includes(agencyType))
           || (agencyType === 'MEDICAL_EMS' && row.referred_to === 'MEDICAL_CENTER');
         if (!belongs) return false;
+        if (!callerIsHead && !isAssignedToResponderMember(row, req.user, agencyType)) return false;
         if (!includeHistory && ['RESOLVED', 'REJECTED', 'CANCELLED'].includes(String(row.current_status).toUpperCase())) return false;
         return true;
       });
@@ -220,17 +263,10 @@ function canAccessIncidentForAgency(user, agencyType, incident, assignmentMember
   const hasAssignment = hasTeamAssignment || assignedAgencies.includes(agency);
   if (!hasAssignment) return false;
 
-  const agencyMember = extra.assigned_members_by_agency
-    && extra.assigned_members_by_agency[agency]
-    ? extra.assigned_members_by_agency[agency].id
-    : null;
-  const legacyMember = assignedAgencies.length === 1
-    ? (extra.assigned_member_id || incident.assigned_member_id)
-    : null;
-  const assignedMember = assignmentMemberId || agencyMember || legacyMember || null;
-  if (assignedMember
-    && String(assignedMember) !== String(user.id)
-    && !isHeadOrSuperAdmin(user)) {
+  const rowWithDbMember = assignmentMemberId
+    ? { ...incident, db_assigned_member_id: assignmentMemberId }
+    : incident;
+  if (!isHeadOrSuperAdmin(user) && !isAssignedToResponderMember(rowWithDbMember, user, agency)) {
     return false;
   }
   return true;
@@ -255,20 +291,14 @@ function canPublishLocationForAgency(user, agencyType, incident, assignmentMembe
   if (!canAccessIncidentForAgency(user, agencyType, incident, assignmentMemberId)) return false;
 
   const agency = String(agencyType || '').toUpperCase();
-  const extra = getIncidentExtraMeta(incident.incident_reference);
-  const assignedAgencies = [
-    ...(Array.isArray(incident.assigned_agencies) ? incident.assigned_agencies : []),
-    ...(Array.isArray(extra.assigned_agencies) ? extra.assigned_agencies : [])
-  ].map((value) => String(value).toUpperCase());
-  const agencyMember = extra.assigned_members_by_agency
-    && extra.assigned_members_by_agency[agency]
-    ? extra.assigned_members_by_agency[agency].id
-    : null;
-  const legacyMember = assignedAgencies.length === 1
-    ? (extra.assigned_member_id || incident.assigned_member_id)
-    : null;
-  const assignedMember = assignmentMemberId || agencyMember || legacyMember || null;
-  return !assignedMember || String(assignedMember) === String(user.id);
+  const rowWithDbMember = assignmentMemberId
+    ? { ...incident, db_assigned_member_id: assignmentMemberId }
+    : incident;
+  const { id, email, name } = extractAgencyAssignedMember(rowWithDbMember, agency);
+  if (!id && !email && !name) {
+    return isHeadOrSuperAdmin(user);
+  }
+  return isAssignedToResponderMember(rowWithDbMember, user, agency);
 }
 
 /**
@@ -286,7 +316,7 @@ router.get('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'
 
   try {
     const result = await db.query(
-      `SELECT p.id, p.full_name, p.email, p.phone_number, p.account_status, p.created_at, t.team_type AS agency_type, t.team_name AS agency
+      `SELECT p.id, p.full_name, p.email, p.phone_number, p.responder_rank, p.account_status, p.created_at, t.team_type AS agency_type, t.team_name AS agency
        FROM profiles p
        JOIN responder_memberships rm ON rm.responder_profile_id = p.id AND rm.is_active = TRUE
        JOIN responder_teams t ON rm.responder_team_id = t.id
@@ -296,18 +326,17 @@ router.get('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN'
     );
     const members = result.rows.map((u) => {
       const extra = getUserExtraMeta(u.id);
-      const emailLower = String(u.email || '').toLowerCase();
-      const rank = extra.responder_rank || (emailLower.includes('.member@') ? 'MEMBER' : 'HEAD');
+      const rank = inferResponderRank(u, extra);
       return { ...u, responder_rank: rank };
     });
-    return res.json({ agency_type: requestedAgency, agency_name: agencyName, members });
+    return res.json({ agency_type: requestedAgency, agency_name: agencyName, total: members.length, members });
   } catch (error) {
     if (process.env.NODE_ENV === 'production') {
       console.error('[ARMS Responder] Member list lookup failed:', error.message);
       return res.status(503).json({ error: 'Responder member list is temporarily unavailable' });
     }
     const members = fallbackAuthStore.listByAgency(requestedAgency);
-    return res.json({ agency_type: requestedAgency, agency_name: agencyName, members });
+    return res.json({ agency_type: requestedAgency, agency_name: agencyName, total: members.length, members });
   }
 });
 
@@ -355,10 +384,10 @@ router.post('/members', authenticateToken, requireRole('RESPONDER', 'SUPER_ADMIN
     }
 
     const pRes = await client.query(
-      `INSERT INTO profiles (full_name, email, phone_number, role, account_status)
-       VALUES ($1, $2, $3, 'RESPONDER', 'ACTIVE')
-       RETURNING id, full_name, email, phone_number, role, account_status, created_at`,
-      [String(full_name).trim(), normalizedEmail, normalizedPhone]
+      `INSERT INTO profiles (full_name, email, phone_number, role, responder_rank, account_status)
+       VALUES ($1, $2, $3, 'RESPONDER', $4, 'ACTIVE')
+       RETURNING id, full_name, email, phone_number, role, responder_rank, account_status, created_at`,
+      [String(full_name).trim(), normalizedEmail, normalizedPhone, targetRank]
     );
     const created = pRes.rows[0];
 
@@ -751,6 +780,29 @@ async function handleUpdateResponse(req, res) {
       }
     }
 
+    if (normalizedStatus === 'REFERRED') {
+      const medTeamRes = await client.query(
+        `SELECT id FROM responder_teams WHERE team_type = 'MEDICAL_EMS' LIMIT 1`
+      );
+      if (medTeamRes.rows.length > 0) {
+        const medTeamId = medTeamRes.rows[0].id;
+        const existingMedAssign = await client.query(
+          `SELECT id FROM incident_assignments
+           WHERE incident_id = $1 AND responder_team_id = $2
+             AND assignment_status IN ('DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE')
+           LIMIT 1`,
+          [row.incident_id, medTeamId]
+        );
+        if (existingMedAssign.rows.length === 0) {
+          await client.query(
+            `INSERT INTO incident_assignments (incident_id, responder_team_id, assigned_by, assignment_status)
+             VALUES ($1, $2, $3, 'DISPATCHED')`,
+            [row.incident_id, medTeamId, responderId]
+          );
+        }
+      }
+    }
+
     if (normalizedStatus) {
       await client.query(`UPDATE incidents SET current_status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, [incidentNewStatus, row.incident_id]);
       await client.query(
@@ -777,8 +829,15 @@ async function handleUpdateResponse(req, res) {
       return res.status(403).json({ error: 'This incident is not assigned to your team or responder account' });
     }
     if (!incidentNewStatus) incidentNewStatus = existing.current_status;
+    const nextAgencies = normalizedStatus === 'REFERRED'
+      ? Array.from(new Set([...(existing.assigned_agencies || []), 'MEDICAL_EMS']))
+      : existing.assigned_agencies;
     const updated = fallbackDataStore.updateIncident(idOrRef, {
-      ...(normalizedStatus ? { current_status: incidentNewStatus, assignment_status: dbAssignmentStatus || existing.assignment_status } : {})
+      ...(normalizedStatus ? {
+        current_status: incidentNewStatus,
+        assignment_status: dbAssignmentStatus || existing.assignment_status,
+        assigned_agencies: nextAgencies
+      } : {})
     });
     row = {
       assignment_id: updated.assignment_id,

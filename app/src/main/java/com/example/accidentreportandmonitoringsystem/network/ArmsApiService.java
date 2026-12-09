@@ -44,6 +44,9 @@ public interface ArmsApiService {
     @PATCH("users/me")
     Call<String> updateMyProfile(@Body RequestBody jsonBody);
 
+    @POST("users/me/password")
+    Call<String> changeMyPassword(@Body RequestBody jsonBody);
+
     @POST("users/fcm-token")
     Call<String> updateFcmToken(@Body RequestBody jsonBody);
 
@@ -67,16 +70,43 @@ public interface ArmsApiService {
     @GET("reports/mine")
     Call<String> getMyReports(@Query("page") int page, @Query("limit") int limit);
 
+    @GET("reports/public-map")
+    Call<String> getPublicMapReports();
+
     @GET("reports")
     Call<String> getReports();
 
     @PATCH("reports/{id}/verify")
     Call<String> verifyOrRejectReport(@Path("id") String reportId, @Body RequestBody jsonBody);
 
+    @PATCH("reports/{id}/cancel")
+    Call<String> cancelReport(@Path("id") String reportId, @Body RequestBody jsonBody);
+
+    @POST("reports/{id}/notes")
+    Call<String> addReportNote(@Path("id") String reportId, @Body RequestBody jsonBody);
+
     @POST("reports/{id}/dispatch")
     Call<String> dispatchReport(@Path("id") String reportId, @Body RequestBody jsonBody);
 
-    // Emergency Agency Responses
+    @GET("incidents/{ref}/responder-location")
+    Call<String> getResponderLiveLocation(@Path("ref") String incidentRef);
+
+    // Emergency Agency Roster, Assignments & Responses
+    @GET("responder/dispatches")
+    Call<String> getResponderDispatches(@Query("include_history") boolean includeHistory);
+
+    @GET("responder/members")
+    Call<String> getAgencyMembers();
+
+    @POST("responder/members")
+    Call<String> createAgencyMember(@Body RequestBody jsonBody);
+
+    @POST("responder/assign-member")
+    Call<String> assignAgencyMember(@Body RequestBody jsonBody);
+
+    @POST("responder/location")
+    Call<String> publishResponderLocation(@Body RequestBody jsonBody);
+
     @PATCH("responses/{id}")
     Call<String> updateResponse(@Path("id") String responseOrReportId, @Body RequestBody jsonBody);
 

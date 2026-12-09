@@ -16,6 +16,7 @@ local.properties
 .env
 *.env
 *.properties
+!gradle.properties
 !gradle-wrapper.properties
 secrets.properties
 node_modules/

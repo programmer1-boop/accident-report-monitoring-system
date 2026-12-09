@@ -161,24 +161,38 @@ public class ResponderProfileFragment extends Fragment {
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                        Uri imageUri = result.getData().getData();
-                        if (imageUri != null) {
-                            try (InputStream is = requireContext().getContentResolver().openInputStream(imageUri)) {
-                                Bitmap bmp = BitmapFactory.decodeStream(is);
-                                if (bmp != null) {
-                                    Bitmap scaled = scaleBitmap(bmp, 300);
-                                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                    scaled.compress(Bitmap.CompressFormat.JPEG, 90, baos);
-                                    sessionManager.saveProfileImageUri(Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT));
-                                    if (ivResponderAvatar != null) {
-                                        ivResponderAvatar.setImageTintList(null);
-                                        ivResponderAvatar.setImageBitmap(scaled);
+                        final Uri imageUri = result.getData().getData();
+                        if (imageUri != null && isAdded()) {
+                            final android.content.Context appCtx = requireContext().getApplicationContext();
+                            new Thread(() -> {
+                                try (InputStream is = appCtx.getContentResolver().openInputStream(imageUri)) {
+                                    Bitmap bmp = BitmapFactory.decodeStream(is);
+                                    if (bmp != null) {
+                                        final Bitmap scaled = scaleBitmap(bmp, 300);
+                                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                        scaled.compress(Bitmap.CompressFormat.JPEG, 90, baos);
+                                        final String encoded = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                        sessionManager.saveProfileImageUri(encoded);
+                                        syncAvatarToBackend(encoded);
+                                        Activity host = getActivity();
+                                        if (host != null && isAdded()) {
+                                            host.runOnUiThread(() -> {
+                                                if (!isAdded()) return;
+                                                if (ivResponderAvatar != null) {
+                                                    ivResponderAvatar.setImageTintList(null);
+                                                    ivResponderAvatar.setImageBitmap(scaled);
+                                                }
+                                                Toast.makeText(appCtx, "Profile photo updated.", Toast.LENGTH_SHORT).show();
+                                            });
+                                        }
                                     }
-                                    Toast.makeText(requireContext(), "Profile photo updated.", Toast.LENGTH_SHORT).show();
+                                } catch (Exception e) {
+                                    Activity host = getActivity();
+                                    if (host != null && isAdded()) {
+                                        host.runOnUiThread(() -> Toast.makeText(appCtx, "Unable to update photo.", Toast.LENGTH_SHORT).show());
+                                    }
                                 }
-                            } catch (Exception e) {
-                                Toast.makeText(requireContext(), "Unable to update photo.", Toast.LENGTH_SHORT).show();
-                            }
+                            }).start();
                         }
                     }
                 }
@@ -239,6 +253,22 @@ public class ResponderProfileFragment extends Fragment {
                     ivResponderAvatar.setImageBitmap(bmp);
                 }
             }
+        } catch (Exception ignored) {}
+    }
+
+    private void syncAvatarToBackend(String base64Avatar) {
+        String token = sessionManager.getAuthToken();
+        if (token == null || token.trim().isEmpty() || token.startsWith("arms_offline_")) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("avatar_url", base64Avatar);
+            com.example.accidentreportandmonitoringsystem.remote.ApiClient.post("/auth/avatar", body, token,
+                    new com.example.accidentreportandmonitoringsystem.remote.ApiClient.ApiCallback() {
+                        @Override
+                        public void onSuccess(JSONObject response) {}
+                        @Override
+                        public void onError(int statusCode, String errorMessage) {}
+                    });
         } catch (Exception ignored) {}
     }
 

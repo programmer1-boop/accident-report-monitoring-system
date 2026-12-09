@@ -77,7 +77,6 @@ public class ResponderLoginActivity extends AppCompatActivity {
         bindQuickAccount(R.id.btnQuickRedCross, "redcross@arms.gov.ph", "Red Cross Chapter Head", "RESPONDER", "RED_CROSS", "HEAD");
         bindQuickAccount(R.id.btnQuickFire, "fire@arms.gov.ph", "Valencia Fire Marshal (Head)", "RESPONDER", "BFP", "HEAD");
         bindQuickAccount(R.id.btnQuickMedical, "medical@arms.gov.ph", "Medical Center ER Head", "RESPONDER", "MEDICAL_EMS", "HEAD");
-        bindQuickAccount(R.id.btnQuickPnpMember, "pnp.member@arms.gov.ph", "Patrolman Marco Reyes (PNP)", "RESPONDER", "PNP", "MEMBER");
         bindQuickAccount(R.id.btnQuickSuperAdmin, "admin@arms.gov.ph", "System Super Admin", "SUPER_ADMIN", "SUPER_ADMIN", "HEAD");
     }
 
@@ -136,11 +135,12 @@ public class ResponderLoginActivity extends AppCompatActivity {
                                 promptSwitchToCitizenLogin(rawUser);
                                 return;
                             }
+                            String userId = userObj != null ? userObj.optString("id", "") : "";
                             String fullName = userObj != null ? userObj.optString("full_name", loginEmail) : loginEmail;
                             String email = userObj != null ? userObj.optString("email", loginEmail) : loginEmail;
                             String agencyType = userObj != null ? userObj.optString("agency_type", role) : role;
                             String responderRank = userObj != null ? userObj.optString("responder_rank", "HEAD") : "HEAD";
-                            routeToAgencyDashboard(token, email, fullName, role, agencyType, responderRank);
+                            routeToAgencyDashboard(token, userId, email, fullName, role, agencyType, responderRank);
                         } catch (Exception e) {
                             Toast.makeText(ResponderLoginActivity.this, "Login error: " + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
@@ -188,7 +188,7 @@ public class ResponderLoginActivity extends AppCompatActivity {
                     }
                     String agency = u.optString("agency_type", u.optString("office_name", role));
                     String rank = u.optString("responder_rank", "HEAD");
-                    routeToAgencyDashboard("arms_offline_responder_jwt", loginEmail, u.optString("full_name", u.optString("name", rawUser)), role, agency, rank);
+                    routeToAgencyDashboard("arms_offline_responder_jwt", u.optString("id", ""), email.isEmpty() ? loginEmail : email, u.optString("full_name", u.optString("name", rawUser)), role, agency, rank);
                     return;
                 }
             }
@@ -240,8 +240,13 @@ public class ResponderLoginActivity extends AppCompatActivity {
     }
 
     private void routeToAgencyDashboard(String token, String email, String fullName, String role, String agencyType, String responderRank) {
+        routeToAgencyDashboard(token, "", email, fullName, role, agencyType, responderRank);
+    }
+
+    private void routeToAgencyDashboard(String token, String userId, String email, String fullName, String role, String agencyType, String responderRank) {
         sessionManager.clearSession();
         sessionManager.saveAuthToken(token);
+        sessionManager.saveUserId(userId);
         sessionManager.saveUserRole(role);
         sessionManager.saveUserName(fullName);
         sessionManager.saveUserEmail(email);

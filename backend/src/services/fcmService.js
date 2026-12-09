@@ -73,12 +73,13 @@ function persistRuntimeData() {
   } catch (_) {}
 }
 
-function registerFcmToken(userId, token, role, agency) {
+function registerFcmToken(userId, token, role, agency, responderRank) {
   if (!userId || !token) return;
   state.fcmTokensByUser[userId] = {
     token: String(token).trim(),
     role: role || 'CITIZEN',
     agency: agency || null,
+    responderRank: responderRank || null,
     updatedAt: new Date().toISOString()
   };
   persistRuntimeData();
@@ -187,6 +188,16 @@ async function notify({
       continue;
     }
     if (targetAgency && entry.agency && entry.agency.toUpperCase().includes(targetAgency.toUpperCase())) {
+      const rank = String(entry.responderRank || '').toUpperCase();
+      if (rank === 'MEMBER' && relatedId) {
+        const extra = getIncidentExtraMeta(relatedId);
+        const map = extra.assigned_members_by_agency || {};
+        const agencyKey = String(targetAgency).toUpperCase();
+        const assigned = map[agencyKey];
+        if (!assigned || String(assigned.id || '') !== String(uid)) {
+          continue;
+        }
+      }
       tokens.push(entry.token);
       continue;
     }
@@ -204,17 +215,37 @@ async function notify({
   return notif;
 }
 
-function getNotificationsForUser(userId, role, agency) {
+function getNotificationsForUser(userId, role, agency, responderRank, userEmail) {
   const uid = String(userId || '');
   const uRole = String(role || '').toUpperCase();
   const uAgency = String(agency || '').toUpperCase();
+  const uRank = String(responderRank || '').toUpperCase();
+  const uEmail = String(userEmail || '').trim().toLowerCase();
+  const isResponderMember = uRole === 'RESPONDER' && uRank === 'MEMBER';
 
   return state.notifications
     .filter((n) => {
       if (n.type === 'broadcast' && !n.user_id && !n.target_role && !n.target_agency) return true;
       if (n.user_id && String(n.user_id) === uid) return true;
-      if (n.target_agency && uAgency && (uAgency.includes(n.target_agency) || n.target_agency.includes(uAgency))) return true;
-      if (n.target_role && uRole === n.target_role && !n.target_agency) return true;
+      if (n.target_agency && uAgency && (uAgency.includes(n.target_agency) || n.target_agency.includes(uAgency))) {
+        if (isResponderMember && n.related_id) {
+          const extra = getIncidentExtraMeta(n.related_id);
+          const map = extra.assigned_members_by_agency || {};
+          const assigned = map[uAgency] || map[String(n.target_agency).toUpperCase()]
+            || (Object.keys(map).length === 0 && (extra.assigned_member_id || extra.assigned_member_email)
+              ? { id: extra.assigned_member_id, email: extra.assigned_member_email }
+              : null);
+          if (!assigned) return false;
+          const idMatch = assigned.id && String(assigned.id) === uid;
+          const emailMatch = assigned.email && uEmail && String(assigned.email).trim().toLowerCase() === uEmail;
+          return Boolean(idMatch || emailMatch);
+        }
+        return true;
+      }
+      if (n.target_role && uRole === n.target_role && !n.target_agency) {
+        if (isResponderMember && n.related_id) return false;
+        return true;
+      }
       return false;
     })
     .slice(0, 50)

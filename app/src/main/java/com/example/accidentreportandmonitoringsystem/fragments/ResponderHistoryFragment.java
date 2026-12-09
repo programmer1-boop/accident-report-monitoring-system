@@ -15,6 +15,8 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderStatusUpdateActivity;
+import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
+import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import org.json.JSONArray;
@@ -32,6 +34,7 @@ public class ResponderHistoryFragment extends Fragment {
     private LinearLayout containerHistory;
     private TextView tabAll, tabResolved, tabReferred, tvHistoryTotalBadge;
     private String currentFilter = "ALL"; // ALL, COMPLETED, REFERRED
+    private JSONArray cachedHistoryDispatches = null;
 
     public static ResponderHistoryFragment newInstance(boolean showBack) {
         ResponderHistoryFragment f = new ResponderHistoryFragment();
@@ -132,10 +135,30 @@ public class ResponderHistoryFragment extends Fragment {
     }
 
     private void loadHistory() {
+        renderHistoryList(cachedHistoryDispatches);
+        String token = sessionManager.getAuthToken();
+        if (token == null || token.trim().isEmpty() || token.startsWith("arms_offline_")
+                || token.startsWith("arms_instant_token_") || token.startsWith("arms_fallback_token_")) {
+            return;
+        }
+        new IncidentRepository().getResponderDispatches(token, true, new ApiClient.ApiCallback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                if (!isAdded()) return;
+                cachedHistoryDispatches = response.optJSONArray("dispatches");
+                renderHistoryList(cachedHistoryDispatches);
+            }
+
+            @Override
+            public void onError(int statusCode, String errorMessage) {}
+        });
+    }
+
+    private void renderHistoryList(@Nullable JSONArray apiDispatches) {
         if (containerHistory == null || !isAdded()) return;
         containerHistory.removeAllViews();
 
-        List<JSONObject> allVisible = agencyConfig.collectVisibleReports(sessionManager, null, true);
+        List<JSONObject> allVisible = agencyConfig.collectVisibleReports(sessionManager, apiDispatches, true);
         List<JSONObject> filtered = new ArrayList<>();
 
         for (JSONObject rep : allVisible) {
@@ -162,7 +185,9 @@ public class ResponderHistoryFragment extends Fragment {
             TextView tvSub = empty.findViewById(R.id.tvEmptySubtitle);
             if (tvTitle != null) tvTitle.setText("No History Records Yet");
             if (tvSub != null) {
-                tvSub.setText("Completed and referred cases for " + agencyConfig.fullAgencyName + " will appear here.");
+                tvSub.setText(sessionManager.isAgencyHead()
+                        ? "Completed and referred cases for " + agencyConfig.fullAgencyName + " will appear here."
+                        : "Completed and referred cases assigned to your responder account will appear here.");
             }
             containerHistory.addView(empty);
             return;
@@ -225,6 +250,11 @@ public class ResponderHistoryFragment extends Fragment {
                 intent.putExtra("number_of_injured", injured);
                 intent.putExtra("referred_from", rep.optString("referred_from", ""));
                 intent.putExtra("photo_base64", rep.optString("photo_base64", ""));
+                intent.putExtra("image_url", ResponderAgencyConfig.extractFirstImageUrl(rep));
+                JSONArray remoteNotes = rep.optJSONArray("notes");
+                if (remoteNotes != null) {
+                    intent.putExtra("remote_notes_json", remoteNotes.toString());
+                }
                 intent.putExtra("has_video", rep.optBoolean("has_video", false));
                 intent.putExtra("video_uri", rep.optString("video_uri", ""));
                 startActivity(intent);

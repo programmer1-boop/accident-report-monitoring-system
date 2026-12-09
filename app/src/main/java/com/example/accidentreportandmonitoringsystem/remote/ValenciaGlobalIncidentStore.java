@@ -34,6 +34,11 @@ public class ValenciaGlobalIncidentStore {
         while (globalNotifications.length() > 0) globalNotifications.remove(0);
     }
 
+    public static synchronized void clearReports() {
+        while (globalReports.length() > 0) globalReports.remove(0);
+        while (resolvedHistory.length() > 0) resolvedHistory.remove(0);
+    }
+
     public static synchronized void addReport(JSONObject report) {
         try {
             String ref = report.optString("incident_reference", "");

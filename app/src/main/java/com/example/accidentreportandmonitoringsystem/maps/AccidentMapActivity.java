@@ -21,7 +21,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.app.ActivityCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.ResponderStatusUpdateActivity;
@@ -76,6 +78,7 @@ public class AccidentMapActivity extends AppCompatActivity {
     private ResponderAgencyConfig agencyConfig;
     private boolean isCitizenRole = false;
     private boolean isResponderRole = false;
+    private boolean isMemberResponder = false;
 
     private View rlHeader;
     private TextView tvTitle, tvSubtitle, tvSelectedTitle, tvSelectedStatusPill, tvSelectedDetails, tvSelectedAssignee;
@@ -131,6 +134,7 @@ public class AccidentMapActivity extends AppCompatActivity {
         isCitizenRole = "CITIZEN".equalsIgnoreCase(role);
         boolean isAdminRole = "SUPER_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role);
         isResponderRole = !isCitizenRole && !isAdminRole;
+        isMemberResponder = isResponderRole && !sessionManager.isAgencyHead();
 
         if (isResponderRole) {
             currentUserLat = agencyConfig.stationLat;
@@ -237,6 +241,8 @@ public class AccidentMapActivity extends AppCompatActivity {
         if (tvTitle != null) {
             if (isCitizenRole) {
                 tvTitle.setText("Community Incidents Map");
+            } else if (isMemberResponder) {
+                tvTitle.setText(agencyConfig.agencyCode + " • My Assigned Map");
             } else if (isResponderRole) {
                 tvTitle.setText(agencyConfig.agencyCode + " • All-Accidents Monitor");
             } else {
@@ -245,8 +251,12 @@ public class AccidentMapActivity extends AppCompatActivity {
         }
 
         if (chipMyAgency != null && isResponderRole) {
-            chipMyAgency.setVisibility(View.VISIBLE);
-            chipMyAgency.setText(agencyConfig.agencyCode + " Cases");
+            if (isMemberResponder) {
+                chipMyAgency.setVisibility(View.GONE);
+            } else {
+                chipMyAgency.setVisibility(View.VISIBLE);
+                chipMyAgency.setText(agencyConfig.agencyCode + " Cases");
+            }
         }
 
         if (btnOpenCase != null && isResponderRole) {
@@ -313,19 +323,19 @@ public class AccidentMapActivity extends AppCompatActivity {
 
     private void plotValenciaAgencyStations() {
         if (mapView == null) return;
-        addStationPin("PNP Valencia City Police Station", "Law Enforcement • (088) 828-1221", 7.9048, 125.0978, "#1E3A8A");
-        addStationPin("Philippine Red Cross – Bukidnon Chapter", "Emergency Medical • (088) 828-1234", 7.9018, 125.0912, "#B91C1C");
-        addStationPin("Valencia City Fire Station (BFP)", "Rescue & Hazard Mitigation • (088) 828-1119", 7.9118, 125.0926, "#C2410C");
-        addStationPin("Valencia Medical Center", "Receiving ER Hospital • (088) 828-5555", 7.9162, 125.0904, "#047857");
+        addStationPin("PNP Valencia City Police Station", "Law Enforcement • (088) 828-1221", 7.9048, 125.0978, "#1E3A8A", R.drawable.ic_shield);
+        addStationPin("Philippine Red Cross – Bukidnon Chapter", "Emergency Medical • (088) 828-1234", 7.9018, 125.0912, "#B91C1C", R.drawable.ic_responder_medical);
+        addStationPin("Valencia City Fire Station (BFP)", "Rescue & Hazard Mitigation • (088) 828-1119", 7.9118, 125.0926, "#C2410C", R.drawable.ic_responder_fire);
+        addStationPin("Valencia Medical Center", "Receiving ER Hospital • (088) 828-5555", 7.9162, 125.0904, "#047857", R.drawable.ic_responder_hospital);
     }
 
-    private void addStationPin(String name, String subtitle, double lat, double lng, String hexColor) {
+    private void addStationPin(String name, String subtitle, double lat, double lng, String hexColor, int iconRes) {
         Marker m = new Marker(mapView);
         m.setPosition(new GeoPoint(lat, lng));
         m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
         m.setTitle(name);
         m.setSnippet(subtitle);
-        m.setIcon(buildPinDrawable(Color.parseColor(hexColor), true));
+        m.setIcon(buildAgencyPinDrawable(Color.parseColor(hexColor), iconRes));
         m.setOnMarkerClickListener((marker, mv) -> {
             selectedRef = "";
             selectedIncidentObj = null;
@@ -373,7 +383,9 @@ public class AccidentMapActivity extends AppCompatActivity {
                 userGpsMarker = new Marker(mapView);
                 userGpsMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
                 userGpsMarker.setTitle(isResponderRole ? agencyConfig.agencyCode + " Unit Location" : "My Current Location");
-                userGpsMarker.setIcon(buildPinDrawable(Color.parseColor("#2563EB"), false));
+                userGpsMarker.setIcon(isResponderRole
+                        ? buildAgencyPinDrawable(agencyConfig.primaryColor, getAgencyMapIcon(agencyConfig.agencyType))
+                        : buildPinDrawable(Color.parseColor("#2563EB"), false));
                 mapView.getOverlays().add(userGpsMarker);
             }
             userGpsMarker.setPosition(pt);
@@ -396,29 +408,31 @@ public class AccidentMapActivity extends AppCompatActivity {
             return;
         }
 
-        String primaryEndpoint = isCitizenRole ? "/reports/public-map" : "/reports";
-        ApiClient.get(primaryEndpoint, token, new ApiClient.ApiCallback() {
-            @Override
-            public void onSuccess(JSONObject response) {
-                if (isFinishing() || isDestroyed()) return;
-                JSONArray arr = response.optJSONArray("reports");
-                if (arr == null) arr = response.optJSONArray("incidents");
-                latestApiReports = arr;
-                rebuildIncidentCacheAndRender(false);
-            }
-
-            @Override
-            public void onError(int statusCode, String errorMessage) {
-                if (isCitizenRole && !isFinishing() && !isDestroyed()) {
-                    Toast.makeText(AccidentMapActivity.this,
-                            "Could not load community incidents: " + errorMessage,
-                            Toast.LENGTH_LONG).show();
+        if (!isMemberResponder) {
+            String primaryEndpoint = isCitizenRole ? "/reports/public-map" : "/reports";
+            ApiClient.get(primaryEndpoint, token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    if (isFinishing() || isDestroyed()) return;
+                    JSONArray arr = response.optJSONArray("reports");
+                    if (arr == null) arr = response.optJSONArray("incidents");
+                    latestApiReports = arr;
+                    rebuildIncidentCacheAndRender(false);
                 }
-            }
-        });
+
+                @Override
+                public void onError(int statusCode, String errorMessage) {
+                    if (isCitizenRole && !isFinishing() && !isDestroyed()) {
+                        Toast.makeText(AccidentMapActivity.this,
+                                "Could not load community incidents: " + errorMessage,
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
 
         if (isResponderRole) {
-            new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
+            new IncidentRepository().getResponderDispatches(token, true, new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
                     if (isFinishing() || isDestroyed()) return;
@@ -449,6 +463,10 @@ public class AccidentMapActivity extends AppCompatActivity {
                     }
                 }
             }
+        } else if (isMemberResponder) {
+            cachedAllIncidents.addAll(
+                    agencyConfig.collectVisibleReports(sessionManager, latestApiDispatches, true)
+            );
         } else {
             cachedAllIncidents.addAll(
                     ResponderAgencyConfig.collectAllCityAccidents(sessionManager, latestApiReports, latestApiDispatches)
@@ -572,12 +590,27 @@ public class AccidentMapActivity extends AppCompatActivity {
         }
 
         if (tvSubtitle != null) {
-            tvSubtitle.setText(isCitizenRole
-                    ? "Community incidents + your reports • " + shown + " approximate pin(s)"
-                    : "Satellite imagery • " + shown + " accident pin(s) • 4 stations");
+            if (isCitizenRole) {
+                tvSubtitle.setText("Community incidents + your reports • " + shown + " approximate pin(s)");
+            } else if (isMemberResponder) {
+                tvSubtitle.setText("Assigned to you • " + shown + " report pin(s) • 4 stations");
+            } else {
+                tvSubtitle.setText("Satellite imagery • " + shown + " accident pin(s) • 4 stations");
+            }
         }
 
-        if (selectedIncidentObj == null && firstPriorityIncident != null) {
+        if (shown == 0 && isMemberResponder) {
+            selectedIncidentObj = null;
+            selectedRef = "";
+            if (tvSelectedTitle != null) tvSelectedTitle.setText("No Assigned Reports Yet");
+            if (tvSelectedStatusPill != null) tvSelectedStatusPill.setVisibility(View.GONE);
+            if (tvSelectedAssignee != null) tvSelectedAssignee.setVisibility(View.GONE);
+            if (btnOpenCase != null) btnOpenCase.setVisibility(View.GONE);
+            if (btnAssignMember != null) btnAssignMember.setVisibility(View.GONE);
+            if (tvSelectedDetails != null) {
+                tvSelectedDetails.setText("Only accident reports assigned to your responder account appear on your map.");
+            }
+        } else if (selectedIncidentObj == null && firstPriorityIncident != null) {
             selectedIncidentObj = firstPriorityIncident;
             selectedRef = firstPriorityIncident.optString("incident_reference", firstPriorityIncident.optString("report_id", ""));
             double latitude = firstPriorityIncident.optDouble("latitude", VALENCIA_CENTER.getLatitude());
@@ -661,6 +694,11 @@ public class AccidentMapActivity extends AppCompatActivity {
         intent.putExtra("number_of_injured", ResponderAgencyConfig.extractInjuredCount(rep));
         intent.putExtra("referred_from", rep.optString("referred_from", ""));
         intent.putExtra("photo_base64", rep.optString("photo_base64", ""));
+        intent.putExtra("image_url", ResponderAgencyConfig.extractFirstImageUrl(rep));
+        JSONArray remoteNotes = rep.optJSONArray("notes");
+        if (remoteNotes != null) {
+            intent.putExtra("remote_notes_json", remoteNotes.toString());
+        }
         intent.putExtra("has_video", rep.optBoolean("has_video", false));
         intent.putExtra("video_uri", rep.optString("video_uri", ""));
         intent.putExtra("assignment_id", rep.optString("assignment_id", ""));
@@ -775,6 +813,53 @@ public class AccidentMapActivity extends AppCompatActivity {
             canvas.drawCircle(half, half, half - stroke, fillPaint);
         }
         return new BitmapDrawable(getResources(), bmp);
+    }
+
+    private Drawable buildAgencyPinDrawable(int fillColor, int iconRes) {
+        float density = getResources().getDisplayMetrics().density;
+        int sizePx = Math.round(36 * density);
+        Bitmap bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+
+        Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        haloPaint.setColor(Color.argb(55, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor)));
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setColor(Color.WHITE);
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+
+        float center = sizePx / 2f;
+        canvas.drawCircle(center, center, center, haloPaint);
+        canvas.drawCircle(center, center, center - density, borderPaint);
+        canvas.drawCircle(center, center, center - 3.5f * density, fillPaint);
+
+        Drawable icon = AppCompatResources.getDrawable(this, iconRes);
+        if (icon == null) {
+            throw new IllegalStateException("Missing responder map icon resource: " + iconRes);
+        }
+        icon = DrawableCompat.wrap(icon.mutate());
+        DrawableCompat.setTint(icon, Color.WHITE);
+        int iconSize = Math.round(20 * density);
+        int iconInset = (sizePx - iconSize) / 2;
+        icon.setBounds(iconInset, iconInset, iconInset + iconSize, iconInset + iconSize);
+        icon.draw(canvas);
+
+        return new BitmapDrawable(getResources(), bitmap);
+    }
+
+    private int getAgencyMapIcon(ResponderAgencyConfig.AgencyType agencyType) {
+        switch (agencyType) {
+            case PNP:
+                return R.drawable.ic_shield;
+            case RED_CROSS:
+                return R.drawable.ic_responder_medical;
+            case FIRE_STATION:
+                return R.drawable.ic_responder_fire;
+            case MEDICAL_CENTER:
+                return R.drawable.ic_responder_hospital;
+            default:
+                return R.drawable.ic_responder_map;
+        }
     }
 
     @Override

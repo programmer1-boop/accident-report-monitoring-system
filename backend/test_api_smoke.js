@@ -172,6 +172,9 @@ async function run() {
   if (pnpLogin.status === 200 && pnpLogin.data.token) {
     const membersBefore = await request('GET', '/responder/members', null, pnpLogin.data.token);
     console.log('11. GET /responder/members (PNP HEAD) ->', membersBefore.status, 'count:', membersBefore.data.total);
+    if (typeof membersBefore.data.total !== 'number' || membersBefore.data.total < 1) {
+      throw new Error(`Expected numeric total >= 1 from GET /responder/members, got ${membersBefore.data.total}`);
+    }
 
     const uniqueEmail = `pnp.field.${Date.now()}@arms.gov.ph`;
     const createMember = await request('POST', '/responder/members', {
@@ -198,29 +201,13 @@ async function run() {
       throw new Error(`Failed creating co-head account: ${JSON.stringify(createCoHead.data)}`);
     }
 
-    if (reportId) {
-      const assignRes = await request('POST', '/responder/assign-member', {
-        report_id: reportId,
-        member_id: createMember.data.member?.id,
-        member_name: createMember.data.member?.full_name,
-        member_email: uniqueEmail,
-      }, pnpLogin.data.token);
-      console.log('14. POST /responder/assign-member (PNP HEAD -> report) ->', assignRes.status, assignRes.data.assigned_member?.name);
-      if (assignRes.status !== 200) {
-        throw new Error(`Failed assigning member to report: ${JSON.stringify(assignRes.data)}`);
-      }
-    }
-
-    const dispatches = await request('GET', '/responder/dispatches', null, pnpLogin.data.token);
-    console.log('15. GET /responder/dispatches (PNP) ->', dispatches.status, 'count:', dispatches.data.dispatches?.length);
-
-    // Log in as newly created MEMBER and confirm RBAC blocks member creation / report assignment
+    // Log in as newly created MEMBER BEFORE assignment: must NOT see unassigned agency report
     const memberLogin = await request('POST', '/auth/responder/login', {
       email: uniqueEmail,
       password: 'password123',
     });
     console.log(
-      '16. POST /auth/responder/login (New PNP MEMBER) ->',
+      '14. POST /auth/responder/login (New PNP MEMBER) ->',
       memberLogin.status,
       'rank:',
       memberLogin.data.user?.responder_rank,
@@ -230,6 +217,82 @@ async function run() {
     if (memberLogin.status !== 200 || memberLogin.data.user?.responder_rank !== 'MEMBER') {
       throw new Error('New member login failed or had wrong rank');
     }
+
+    const otherMemberLogin = await request('POST', '/auth/responder/login', {
+      email: 'pnp.member@arms.gov.ph',
+      password: 'password123',
+    });
+    if (otherMemberLogin.status !== 200 || otherMemberLogin.data.user?.responder_rank !== 'MEMBER') {
+      throw new Error('Seeded PNP member login failed');
+    }
+
+    if (reportId) {
+      const unassignedDispatches = await request('GET', '/responder/dispatches', null, memberLogin.data.token);
+      const leakedUnassigned = (unassignedDispatches.data.dispatches || []).some(
+        (d) => d.incident_reference === reportId
+      );
+      if (leakedUnassigned) {
+        throw new Error('Unassigned agency report must NOT be visible to a responder MEMBER');
+      }
+      const unassignedReports = await request('GET', '/reports', null, memberLogin.data.token);
+      if ((unassignedReports.data.reports || []).some((r) => r.incident_reference === reportId)) {
+        throw new Error('Unassigned agency report must NOT be returned by GET /reports for a responder MEMBER');
+      }
+      const unassignedStatusAttempt = await request('POST', '/responder/status', {
+        incident_reference: reportId,
+        status: 'ACCEPTED',
+      }, memberLogin.data.token);
+      if (unassignedStatusAttempt.status !== 403) {
+        throw new Error(`Expected 403 when unassigned MEMBER updates status, got ${unassignedStatusAttempt.status}`);
+      }
+      console.log('14a. Verified unassigned report is hidden & blocked (403) for responder MEMBER');
+
+      const assignRes = await request('POST', '/responder/assign-member', {
+        report_id: reportId,
+        member_id: createMember.data.member?.id,
+        member_name: createMember.data.member?.full_name,
+        member_email: uniqueEmail,
+      }, pnpLogin.data.token);
+      console.log('15. POST /responder/assign-member (PNP HEAD -> report) ->', assignRes.status, assignRes.data.assigned_member?.name);
+      if (assignRes.status !== 200) {
+        throw new Error(`Failed assigning member to report: ${JSON.stringify(assignRes.data)}`);
+      }
+
+      const assignedMemberDispatches = await request('GET', '/responder/dispatches', null, memberLogin.data.token);
+      const memberSeesAssigned = (assignedMemberDispatches.data.dispatches || []).some(
+        (d) => d.incident_reference === reportId
+      );
+      if (!memberSeesAssigned) {
+        throw new Error('Assigned responder MEMBER must see the report assigned to them');
+      }
+
+      const otherMemberDispatches = await request('GET', '/responder/dispatches', null, otherMemberLogin.data.token);
+      const otherMemberSees = (otherMemberDispatches.data.dispatches || []).some(
+        (d) => d.incident_reference === reportId
+      );
+      if (otherMemberSees) {
+        throw new Error('Other responder MEMBER must NOT see a report assigned to a different member');
+      }
+      const otherMemberReports = await request('GET', '/reports', null, otherMemberLogin.data.token);
+      if ((otherMemberReports.data.reports || []).some((r) => r.incident_reference === reportId)) {
+        throw new Error('Other responder MEMBER must NOT receive another member\'s report in GET /reports');
+      }
+      const otherMemberNotifs = await request('GET', '/notifications', null, otherMemberLogin.data.token);
+      if ((otherMemberNotifs.data.notifications || []).some((n) => n.related_id === reportId)) {
+        throw new Error('Other responder MEMBER must NOT receive notifications for another member\'s report');
+      }
+      const assignedStatusUpdate = await request('POST', '/responder/status', {
+        incident_reference: reportId,
+        status: 'ACCEPTED',
+      }, memberLogin.data.token);
+      if (assignedStatusUpdate.status !== 200) {
+        throw new Error(`Expected 200 when assigned MEMBER accepts report, got ${assignedStatusUpdate.status}`);
+      }
+      console.log('15a. Verified assigned MEMBER sees & updates report while other MEMBER sees 0');
+    }
+
+    const dispatches = await request('GET', '/responder/dispatches', null, pnpLogin.data.token);
+    console.log('16. GET /responder/dispatches (PNP HEAD) ->', dispatches.status, 'count:', dispatches.data.dispatches?.length);
 
     const memberTryCreate = await request('POST', '/responder/members', {
       full_name: 'Unauthorized Create',
@@ -249,6 +312,40 @@ async function run() {
       console.log('18. POST /responder/assign-member as MEMBER (expect 403) ->', memberTryAssign.status);
       if (memberTryAssign.status !== 403) {
         throw new Error(`Expected 403 when MEMBER assigns report, got ${memberTryAssign.status}`);
+      }
+    }
+  }
+
+  if (citLogin.status === 200 && citLogin.data.token) {
+    const profilePatch = await request('PATCH', '/users/me', {
+      address: 'Poblacion, Valencia City, Bukidnon'
+    }, citLogin.data.token);
+    if (profilePatch.status !== 200) {
+      throw new Error(`Expected PATCH /users/me 200, got ${profilePatch.status}`);
+    }
+
+    const cancelCandidate = await request('POST', '/reports', {
+      incident_type: 'ROAD_ACCIDENT',
+      landmark_address: 'Mistaken report test, Valencia City',
+      latitude: 7.9064,
+      longitude: 125.0942
+    }, citLogin.data.token);
+    const cancelRef = cancelCandidate.data.report_id;
+    if (cancelRef) {
+      const noteRes = await request('POST', `/reports/${cancelRef}/notes`, {
+        note: 'Citizen live scene update test'
+      }, citLogin.data.token);
+      console.log('19. POST /reports/:id/notes (CITIZEN) ->', noteRes.status);
+      if (noteRes.status !== 201) {
+        throw new Error(`Expected 201 from POST /reports/:id/notes, got ${noteRes.status}`);
+      }
+
+      const cancelRes = await request('PATCH', `/reports/${cancelRef}/cancel`, {
+        reason: 'Sent by mistake during smoke test'
+      }, citLogin.data.token);
+      console.log('20. PATCH /reports/:id/cancel (CITIZEN) ->', cancelRes.status, cancelRes.data.status);
+      if (cancelRes.status !== 200 || cancelRes.data.status !== 'CANCELLED') {
+        throw new Error(`Expected 200 CANCELLED from PATCH /reports/:id/cancel, got ${cancelRes.status}`);
       }
     }
   }

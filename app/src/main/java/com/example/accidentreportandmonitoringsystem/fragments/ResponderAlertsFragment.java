@@ -38,6 +38,7 @@ public class ResponderAlertsFragment extends Fragment {
 
     private String activeFilter = "ALL"; // ALL, DISPATCHES, UPDATES
     private JSONArray cachedApiDispatches = null;
+    private JSONArray cachedApiNotifications = null;
 
     public static ResponderAlertsFragment newInstance(boolean showBack) {
         ResponderAlertsFragment f = new ResponderAlertsFragment();
@@ -138,7 +139,8 @@ public class ResponderAlertsFragment extends Fragment {
     private void loadResponderAlerts() {
         if (containerAlerts == null || !isAdded()) return;
         String token = sessionManager.getAuthToken();
-        if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
+        if (token != null && !token.startsWith("arms_offline_")
+                && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
             new IncidentRepository().getResponderDispatches(token, new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
@@ -153,6 +155,17 @@ public class ResponderAlertsFragment extends Fragment {
                     cachedApiDispatches = null;
                     renderAlerts(null);
                 }
+            });
+            ApiClient.get("/notifications", token, new ApiClient.ApiCallback() {
+                @Override
+                public void onSuccess(JSONObject response) {
+                    if (!isAdded()) return;
+                    cachedApiNotifications = response.optJSONArray("notifications");
+                    renderAlerts(cachedApiDispatches);
+                }
+
+                @Override
+                public void onError(int statusCode, String errorMessage) {}
             });
         } else {
             cachedApiDispatches = null;
@@ -211,6 +224,11 @@ public class ResponderAlertsFragment extends Fragment {
                     intent.putExtra("number_of_injured", injured);
                     intent.putExtra("referred_from", rep.optString("referred_from", ""));
                     intent.putExtra("photo_base64", rep.optString("photo_base64", ""));
+                    intent.putExtra("image_url", ResponderAgencyConfig.extractFirstImageUrl(rep));
+                    JSONArray remoteNotes = rep.optJSONArray("notes");
+                    if (remoteNotes != null) {
+                        intent.putExtra("remote_notes_json", remoteNotes.toString());
+                    }
                     intent.putExtra("has_video", rep.optBoolean("has_video", false));
                     intent.putExtra("video_uri", rep.optString("video_uri", ""));
                     intent.putExtra("assignment_id", rep.optString("assignment_id", ""));
@@ -224,7 +242,20 @@ public class ResponderAlertsFragment extends Fragment {
 
         // 2. Status & System Notification Updates
         if ("ALL".equals(activeFilter) || "UPDATES".equals(activeFilter)) {
+            boolean isHead = sessionManager.isAgencyHead();
+            String myUserId = sessionManager.getUserId() != null ? sessionManager.getUserId().trim() : "";
+            java.util.Set<String> myAssignedRefs = new java.util.HashSet<>();
+            if (!isHead) {
+                List<JSONObject> allMine = agencyConfig.collectVisibleReports(sessionManager, apiDispatches, true);
+                for (JSONObject r : allMine) {
+                    String rRef = r.optString("incident_reference", r.optString("report_id", "")).trim();
+                    if (!rRef.isEmpty()) myAssignedRefs.add(rRef);
+                }
+            }
+            java.util.regex.Pattern refPattern = java.util.regex.Pattern.compile("#((?:RPT|ARMS)-[A-Za-z0-9-]+)");
+
             JSONArray[] notifSources = new JSONArray[]{
+                    cachedApiNotifications,
                     ValenciaGlobalIncidentStore.getNotifications(),
                     sessionManager.getNotificationHistory()
             };
@@ -237,7 +268,29 @@ public class ResponderAlertsFragment extends Fragment {
                     if (notif == null) continue;
                     String title = notif.optString("title", "System Update");
                     String msg = notif.optString("message", "");
-                    String ts = notif.optString("timestamp", "Today");
+
+                    if (!isHead) {
+                        String notifUserId = notif.optString("user_id", "").trim();
+                        boolean directlyForMe = !myUserId.isEmpty() && myUserId.equals(notifUserId);
+                        if (!directlyForMe) {
+                            String relatedId = notif.optString("related_id", "").trim();
+                            if (!relatedId.isEmpty() && !myAssignedRefs.contains(relatedId)) {
+                                continue;
+                            }
+                            java.util.regex.Matcher matcher = refPattern.matcher(title + " " + msg);
+                            if (matcher.find()) {
+                                String mentionedRef = matcher.group(1);
+                                if (mentionedRef != null && !myAssignedRefs.contains(mentionedRef)) {
+                                    continue;
+                                }
+                            } else if (arr != cachedApiNotifications && !"broadcast".equalsIgnoreCase(notif.optString("type", ""))) {
+                                continue;
+                            }
+                        }
+                    }
+
+                    String ts = notif.optString("timestamp",
+                            notif.optString("created_at", "Today").replace("T", " ").replaceAll("\\.\\d+Z$", ""));
                     String key = title + "|" + ts;
                     if (seenNotifKeys.contains(key)) continue;
                     seenNotifKeys.add(key);
@@ -273,7 +326,9 @@ public class ResponderAlertsFragment extends Fragment {
             TextView tvEmptySub = emptyCard.findViewById(R.id.tvEmptySubtitle);
             if (tvEmptyTitle != null) tvEmptyTitle.setText("No Emergency Alerts");
             if (tvEmptySub != null) {
-                tvEmptySub.setText("No notifications or dispatches for " + agencyConfig.fullAgencyName + " yet.");
+                tvEmptySub.setText(sessionManager.isAgencyHead()
+                        ? "No notifications or dispatches for " + agencyConfig.fullAgencyName + " yet."
+                        : "Only alerts and dispatches assigned to your responder account appear here.");
             }
             containerAlerts.addView(emptyCard);
         }

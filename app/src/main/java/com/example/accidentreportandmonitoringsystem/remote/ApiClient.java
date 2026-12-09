@@ -1,5 +1,7 @@
 package com.example.accidentreportandmonitoringsystem.remote;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import com.example.accidentreportandmonitoringsystem.BuildConfig;
@@ -40,6 +42,59 @@ public class ApiClient {
     public interface ApiCallback {
         void onSuccess(JSONObject response);
         void onError(int statusCode, String errorMessage);
+    }
+
+    public interface BitmapCallback {
+        void onBitmapLoaded(Bitmap bitmap);
+        void onError(String errorMessage);
+    }
+
+    /**
+     * Downloads a protected `/uploads/:filename` evidence image using the user's JWT Bearer token.
+     */
+    public static void fetchAuthenticatedBitmap(String imagePathOrUrl, String authToken, BitmapCallback callback) {
+        if (callback == null) return;
+        if (imagePathOrUrl == null || imagePathOrUrl.trim().isEmpty()) {
+            mainHandler.post(() -> callback.onError("Empty image URL"));
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                String trimmed = imagePathOrUrl.trim();
+                String fullUrl;
+                if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                    fullUrl = trimmed;
+                } else if (trimmed.startsWith("/")) {
+                    fullUrl = SERVER_ORIGIN + trimmed;
+                } else {
+                    fullUrl = SERVER_ORIGIN + "/" + trimmed;
+                }
+
+                Request.Builder reqBuilder = new Request.Builder().url(fullUrl);
+                if (authToken != null && !authToken.trim().isEmpty()) {
+                    reqBuilder.header("Authorization", "Bearer " + authToken.trim());
+                }
+
+                OkHttpClient client = RetrofitClient.getOkHttpClient();
+                try (Response response = client.newCall(reqBuilder.build()).execute()) {
+                    ResponseBody rb = response.body();
+                    if (!response.isSuccessful() || rb == null) {
+                        int code = response.code();
+                        mainHandler.post(() -> callback.onError("HTTP " + code));
+                        return;
+                    }
+                    byte[] bytes = rb.bytes();
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bmp != null) {
+                        mainHandler.post(() -> callback.onBitmapLoaded(bmp));
+                    } else {
+                        mainHandler.post(() -> callback.onError("Failed decoding image"));
+                    }
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onError(e.getMessage() != null ? e.getMessage() : "Image download error"));
+            }
+        });
     }
 
     public static void get(String endpoint, String authToken, ApiCallback callback) {

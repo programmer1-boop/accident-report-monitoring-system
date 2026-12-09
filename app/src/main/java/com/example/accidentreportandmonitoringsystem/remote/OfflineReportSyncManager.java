@@ -2,6 +2,7 @@ package com.example.accidentreportandmonitoringsystem.remote;
 
 import android.content.Context;
 import android.widget.Toast;
+import com.example.accidentreportandmonitoringsystem.data.repository.IncidentRepository;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsNotificationHelper;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -26,16 +27,30 @@ public class OfflineReportSyncManager {
 
             String key = item.optString("idempotency_key", "");
             String ref = item.optString("incident_reference", "");
-            String endpoint = item.optString("endpoint", "/incidents/guest");
+            String endpoint = item.optString("endpoint", "/reports");
             JSONObject payload = item.optJSONObject("payload");
             String authToken = item.optString("auth_token", "");
+            if ((authToken == null || authToken.trim().isEmpty() || authToken.startsWith("arms_offline_"))
+                    && "CITIZEN".equalsIgnoreCase(sessionManager.getUserRole())) {
+                String sessionToken = sessionManager.getAuthToken();
+                if (sessionToken != null && !sessionToken.trim().isEmpty() && !sessionToken.startsWith("arms_offline_")) {
+                    authToken = sessionToken;
+                }
+            }
 
             if (payload == null) {
                 sessionManager.removePendingSyncReport(key);
                 continue;
             }
 
-            ApiClient.post(endpoint, payload, authToken.isEmpty() ? null : authToken, new ApiClient.ApiCallback() {
+            if (authToken == null || authToken.trim().isEmpty() || authToken.startsWith("arms_offline_")) {
+                if (listener != null) {
+                    listener.onSyncStatusChanged(sessionManager.getPendingSyncReports().length());
+                }
+                continue;
+            }
+
+            ApiClient.ApiCallback cb = new ApiClient.ApiCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
                     sessionManager.removePendingSyncReport(key);
@@ -61,7 +76,13 @@ public class OfflineReportSyncManager {
                         listener.onSyncStatusChanged(sessionManager.getPendingSyncReports().length());
                     }
                 }
-            });
+            };
+
+            if ("/reports".equals(endpoint) || "/incidents".equals(endpoint)) {
+                new IncidentRepository().submitCitizenReport(payload, authToken, cb);
+            } else {
+                ApiClient.post(endpoint, payload, authToken, cb);
+            }
         }
     }
 }

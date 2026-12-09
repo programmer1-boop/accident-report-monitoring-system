@@ -63,9 +63,14 @@ public class CitizenLoginActivity extends AppCompatActivity {
 
         if (btnDemoCitizen != null) {
             btnDemoCitizen.setOnClickListener(v -> {
-                if (etUsername != null) etUsername.setText("citizen@arms.gov.ph");
-                if (etPassword != null) etPassword.setText("password123");
-                performCitizenLogin();
+                if (!BuildConfig.DEBUG) return;
+                completeCitizenSession(
+                        "arms_offline_citizen_jwt",
+                        "citizen@arms.gov.ph",
+                        "Juan Citizen",
+                        "09170000001",
+                        "Poblacion, Valencia City, Bukidnon"
+                );
             });
         }
 

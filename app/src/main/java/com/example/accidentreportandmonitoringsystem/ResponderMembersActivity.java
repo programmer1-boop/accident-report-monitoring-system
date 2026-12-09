@@ -324,7 +324,7 @@ public class ResponderMembersActivity extends AppCompatActivity {
                 .setItems(reportLabels, (d, which) -> {
                     JSONObject chosen = activeReports.get(which);
                     String ref = chosen.optString("incident_reference", chosen.optString("report_id", "RPT"));
-                    sessionManager.saveMemberAssignment(ref, agencyConfig.agencyCode, memberName, memberEmail);
+                    sessionManager.saveMemberAssignment(ref, agencyConfig.agencyCode, memberId, memberName, memberEmail);
                     sessionManager.appendResponderNote(ref, agencyConfig.agencyCode, sessionManager.getUserName(),
                             "Head Account assigned " + memberName + " to handle report #" + ref + ".");
 

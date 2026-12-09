@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS profiles (
     full_name VARCHAR(255) NOT NULL,
     email VARCHAR(255),
     phone_number VARCHAR(20),
+    address TEXT,
+    avatar_url TEXT,
     role VARCHAR(50) NOT NULL
         CHECK (role IN (
             'CITIZEN', 'RESPONDER', 'SUPER_ADMIN'
@@ -137,6 +139,8 @@ CREATE TABLE IF NOT EXISTS incidents (
     incident_reference VARCHAR(100) NOT NULL UNIQUE,
     reporter_user_id UUID
         REFERENCES profiles(id) ON DELETE SET NULL,
+    linked_by_user_id UUID
+        REFERENCES profiles(id) ON DELETE SET NULL,
 
     incident_type VARCHAR(100) NOT NULL
         CHECK (incident_type IN (
@@ -234,8 +238,8 @@ CREATE TABLE IF NOT EXISTS incident_assignments (
     decline_reason TEXT
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_assignment_per_incident
-    ON incident_assignments (incident_id)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_assignment_per_team_incident
+    ON incident_assignments (incident_id, responder_team_id)
     WHERE assignment_status IN (
         'DISPATCHED', 'ACCEPTED', 'EN_ROUTE', 'ON_SCENE'
     );
@@ -272,16 +276,16 @@ CREATE TABLE IF NOT EXISTS incident_status_history (
 
     previous_status VARCHAR(50)
         CHECK (previous_status IS NULL OR previous_status IN (
-            'SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
+            'SUBMITTED', 'PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
             'ASSIGNED', 'ACCEPTED', 'RESPONDING',
-            'ON_SCENE', 'RESOLVED', 'CANCELLED'
+            'ON_SCENE', 'REFERRED', 'RESOLVED', 'CANCELLED'
         )),
 
     new_status VARCHAR(50) NOT NULL
         CHECK (new_status IN (
-            'SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
+            'SUBMITTED', 'PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED',
             'ASSIGNED', 'ACCEPTED', 'RESPONDING',
-            'ON_SCENE', 'RESOLVED', 'CANCELLED'
+            'ON_SCENE', 'REFERRED', 'RESOLVED', 'CANCELLED'
         )),
 
     changed_by UUID

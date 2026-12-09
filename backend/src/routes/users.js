@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { authenticateToken, requireRole } = require('../middleware/auth');
+const { authenticateToken, requireRole, inferResponderRank } = require('../middleware/auth');
 const { registerFcmToken, getUserExtraMeta, setUserExtraMeta } = require('../services/fcmService');
 const fallbackAuthStore = require('../services/fallbackAuthStore');
 const fallbackDataStore = require('../services/fallbackDataStore');
@@ -51,16 +51,31 @@ router.get('/me', authenticateToken, async (req, res) => {
 router.patch('/me', authenticateToken, async (req, res) => {
   const { full_name, phone, phone_number, address, profile_image } = req.body;
   const userId = req.user.id;
-  if (full_name || phone || phone_number) {
+  const nextName = full_name ? String(full_name).trim() : null;
+  const nextPhone = (phone_number || phone) ? String(phone_number || phone).trim() : null;
+  const nextAddr = address !== undefined ? String(address).trim() : null;
+  const nextAvatar = profile_image !== undefined ? String(profile_image).trim() : null;
+
+  if (nextName || nextPhone || nextAddr !== null || nextAvatar !== null) {
     await db.query(
       `UPDATE profiles
        SET full_name = COALESCE($1, full_name),
            phone_number = COALESCE($2, phone_number),
+           address = COALESCE($3, address),
+           avatar_url = COALESCE($4, avatar_url),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3`,
-      [full_name ? String(full_name).trim() : null, (phone_number || phone) ? String(phone_number || phone).trim() : null, userId]
+       WHERE id = $5`,
+      [nextName, nextPhone, nextAddr, nextAvatar, userId]
     ).catch(() => {});
   }
+
+  fallbackAuthStore.updateProfile(userId, {
+    ...(nextName ? { full_name: nextName } : {}),
+    ...(nextPhone !== null ? { phone_number: nextPhone } : {}),
+    ...(nextAddr !== null ? { address: nextAddr } : {}),
+    ...(nextAvatar !== null ? { avatar_url: nextAvatar } : {})
+  });
+
   if (address !== undefined || profile_image !== undefined) {
     setUserExtraMeta(userId, {
       ...(address !== undefined ? { address: String(address).trim() } : {}),
@@ -68,6 +83,42 @@ router.patch('/me', authenticateToken, async (req, res) => {
     });
   }
   return res.json({ message: 'Profile updated successfully' });
+});
+
+router.post('/me/password', authenticateToken, async (req, res) => {
+  const { current_password, new_password } = req.body;
+  if (!current_password || !new_password || String(new_password).length < 6) {
+    return res.status(400).json({ error: 'current_password and new_password (min 6 characters) are required' });
+  }
+
+  const userId = req.user.id;
+  let storedHash = null;
+  try {
+    const credRes = await db.query('SELECT password_hash FROM user_credentials WHERE user_id = $1', [userId]);
+    if (credRes.rows.length > 0) storedHash = credRes.rows[0].password_hash;
+  } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ error: 'Password update is temporarily unavailable' });
+    }
+  }
+
+  if (!storedHash && process.env.NODE_ENV !== 'production') {
+    const fb = fallbackAuthStore.findById(userId);
+    if (fb) storedHash = fb.password_hash;
+  }
+
+  if (!storedHash || !(await bcrypt.compare(String(current_password), storedHash))) {
+    return res.status(401).json({ error: 'Current password is incorrect' });
+  }
+
+  const newHash = await bcrypt.hash(String(new_password), 12);
+  await db.query(
+    'UPDATE user_credentials SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
+    [newHash, userId]
+  ).catch(() => {});
+  fallbackAuthStore.updatePassword(userId, newHash);
+
+  return res.json({ message: 'Password updated successfully' });
 });
 
 router.post('/fcm-token', authenticateToken, async (req, res) => {
@@ -82,14 +133,21 @@ router.post('/fcm-token', authenticateToken, async (req, res) => {
 router.get('/', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res) => {
   try {
     const result = await db.query(
-      `SELECT p.id, p.full_name, p.email, p.phone_number, p.role, p.account_status, p.created_at,
+      `SELECT p.id, p.full_name, p.email, p.phone_number, p.role, p.responder_rank, p.account_status, p.created_at,
               t.team_name AS agency, t.team_type AS agency_type
        FROM profiles p
        LEFT JOIN responder_memberships rm ON rm.responder_profile_id = p.id AND rm.is_active = TRUE
        LEFT JOIN responder_teams t ON rm.responder_team_id = t.id
        ORDER BY p.created_at DESC`
     );
-    return res.json({ users: result.rows });
+    const enriched = result.rows.map((u) => {
+      const extra = getUserExtraMeta(u.id);
+      return {
+        ...u,
+        responder_rank: u.role === 'RESPONDER' ? inferResponderRank(u, extra) : null
+      };
+    });
+    return res.json({ users: enriched });
   } catch (err) {
     if (process.env.NODE_ENV === 'production') {
       console.error('[ARMS Users] User list lookup failed:', err.message);
@@ -138,10 +196,10 @@ router.post('/', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res)
     }
 
     const pRes = await client.query(
-      `INSERT INTO profiles (full_name, email, phone_number, role, account_status)
-       VALUES ($1, $2, $3, $4, 'ACTIVE')
-       RETURNING id, full_name, email, phone_number, role, account_status, created_at`,
-      [String(full_name).trim(), normalizedEmail, normalizedPhone, dbRole]
+      `INSERT INTO profiles (full_name, email, phone_number, role, responder_rank, account_status)
+       VALUES ($1, $2, $3, $4, $5, 'ACTIVE')
+       RETURNING id, full_name, email, phone_number, role, responder_rank, account_status, created_at`,
+      [String(full_name).trim(), normalizedEmail, normalizedPhone, dbRole, normalizedRank]
     );
     const created = pRes.rows[0];
 

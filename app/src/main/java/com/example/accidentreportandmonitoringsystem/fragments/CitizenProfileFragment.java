@@ -73,22 +73,32 @@ public class CitizenProfileFragment extends Fragment {
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
                 if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                    Uri imageUri = result.getData().getData();
-                    if (imageUri != null) {
-                        try {
-                            InputStream inputStream = requireContext().getContentResolver().openInputStream(imageUri);
-                            Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
-                            if (inputStream != null) inputStream.close();
-
-                            if (bitmap != null) {
-                                Bitmap scaledBitmap = scaleBitmap(bitmap, 300);
-                                saveImageLocally(scaledBitmap);
-                                applyCustomAvatarBitmap(scaledBitmap);
-                                Toast.makeText(requireContext(), "Profile picture updated!", Toast.LENGTH_SHORT).show();
+                    final Uri imageUri = result.getData().getData();
+                    if (imageUri != null && isAdded()) {
+                        final android.content.Context appCtx = requireContext().getApplicationContext();
+                        new Thread(() -> {
+                            try (InputStream inputStream = appCtx.getContentResolver().openInputStream(imageUri)) {
+                                Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
+                                if (bitmap != null) {
+                                    final Bitmap scaledBitmap = scaleBitmap(bitmap, 300);
+                                    saveImageLocally(scaledBitmap);
+                                    Activity host = getActivity();
+                                    if (host != null && isAdded()) {
+                                        host.runOnUiThread(() -> {
+                                            if (!isAdded()) return;
+                                            applyCustomAvatarBitmap(scaledBitmap);
+                                            Toast.makeText(appCtx, "Profile picture updated!", Toast.LENGTH_SHORT).show();
+                                        });
+                                    }
+                                }
+                            } catch (Exception e) {
+                                Activity host = getActivity();
+                                if (host != null && isAdded()) {
+                                    host.runOnUiThread(() ->
+                                            Toast.makeText(appCtx, "Error saving image: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                                }
                             }
-                        } catch (Exception e) {
-                            Toast.makeText(requireContext(), "Error saving image: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        }
+                        }).start();
                     }
                 }
             }
@@ -233,8 +243,20 @@ public class CitizenProfileFragment extends Fragment {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.JPEG, 90, baos);
-            String encoded = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT);
+            String encoded = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
             sessionManager.saveProfileImageUri(encoded);
+            String token = sessionManager.getAuthToken();
+            if (token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
+                org.json.JSONObject body = new org.json.JSONObject();
+                body.put("avatar_url", encoded);
+                com.example.accidentreportandmonitoringsystem.remote.ApiClient.post("/auth/avatar", body, token,
+                        new com.example.accidentreportandmonitoringsystem.remote.ApiClient.ApiCallback() {
+                            @Override
+                            public void onSuccess(org.json.JSONObject response) {}
+                            @Override
+                            public void onError(int statusCode, String errorMessage) {}
+                        });
+            }
         } catch (Exception ignored) {}
     }
 

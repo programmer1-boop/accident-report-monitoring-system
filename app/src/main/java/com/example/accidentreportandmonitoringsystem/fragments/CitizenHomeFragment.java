@@ -250,6 +250,7 @@ public class CitizenHomeFragment extends Fragment {
             String desc = rep.optString("description", "");
             String dateStr = rep.optString("created_at", "Just now");
             String photoBase64 = rep.optString("photo_base64", "");
+            String imageUrl = ResponderAgencyConfig.extractFirstImageUrl(rep);
 
             View cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_recent_report, containerHomeRecentReports, false);
             TextView tvRef = cardView.findViewById(R.id.tvReportRef);
@@ -280,6 +281,20 @@ public class CitizenHomeFragment extends Fragment {
                         }
                     } catch (Exception ignored) {}
                 }).start();
+            } else if (ivThumb != null && !imageUrl.isEmpty()) {
+                ApiClient.fetchAuthenticatedBitmap(imageUrl, sessionManager.getAuthToken(), new ApiClient.BitmapCallback() {
+                    @Override
+                    public void onBitmapLoaded(Bitmap bmp) {
+                        if (!isAdded()) return;
+                        ivThumb.setPadding(0, 0, 0, 0);
+                        ivThumb.setImageTintList(null);
+                        ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        ivThumb.setImageBitmap(bmp);
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {}
+                });
             }
 
             cardView.setOnClickListener(v -> {
@@ -289,6 +304,13 @@ public class CitizenHomeFragment extends Fragment {
                 intent.putExtra("status", status);
                 intent.putExtra("location", address);
                 intent.putExtra("description", desc);
+                intent.putExtra("image_url", imageUrl);
+                JSONArray evidenceMedia = rep.optJSONArray("evidence_media");
+                intent.putExtra("evidence_media_json", evidenceMedia != null ? evidenceMedia.toString() : "");
+                intent.putExtra("has_video", rep.optBoolean("has_video", false));
+                intent.putExtra("video_uri", rep.optString("video_uri", ""));
+                intent.putExtra("incident_lat", rep.optDouble("latitude", 7.9064));
+                intent.putExtra("incident_lng", rep.optDouble("longitude", 125.0942));
                 startActivity(intent);
             });
 
@@ -334,6 +356,10 @@ public class CitizenHomeFragment extends Fragment {
         final String desc = latestActive.optString("description", "");
         final double lat = latestActive.optDouble("latitude", 7.9064);
         final double lng = latestActive.optDouble("longitude", 125.0942);
+        final String activeImageUrl = ResponderAgencyConfig.extractFirstImageUrl(latestActive);
+        final JSONArray activeEvidenceMedia = latestActive.optJSONArray("evidence_media");
+        final boolean activeHasVideo = latestActive.optBoolean("has_video", false);
+        final String activeVideoUri = latestActive.optString("video_uri", "");
 
         TextView tvTitle = root.findViewById(R.id.tvActiveTrackerTitle);
         TextView tvSub = root.findViewById(R.id.tvActiveTrackerSubtitle);
@@ -376,6 +402,12 @@ public class CitizenHomeFragment extends Fragment {
                 intent.putExtra("status", status);
                 intent.putExtra("location", address);
                 intent.putExtra("description", desc);
+                intent.putExtra("image_url", activeImageUrl);
+                intent.putExtra("evidence_media_json", activeEvidenceMedia != null ? activeEvidenceMedia.toString() : "");
+                intent.putExtra("has_video", activeHasVideo);
+                intent.putExtra("video_uri", activeVideoUri);
+                intent.putExtra("incident_lat", lat);
+                intent.putExtra("incident_lng", lng);
                 startActivity(intent);
             });
         }

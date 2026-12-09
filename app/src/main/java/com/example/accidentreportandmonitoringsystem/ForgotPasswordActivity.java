@@ -23,6 +23,9 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_forgot_password);
 
+        android.view.View ibBack = findViewById(R.id.ibBack);
+        if (ibBack != null) ibBack.setOnClickListener(v -> finish());
+
         TextInputEditText etForgotEmail = findViewById(R.id.etForgotEmail);
         MaterialButton btnResetPasswordSubmit = findViewById(R.id.btnResetPasswordSubmit);
 
