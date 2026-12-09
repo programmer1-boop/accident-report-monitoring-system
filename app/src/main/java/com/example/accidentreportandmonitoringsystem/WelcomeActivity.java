@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.accidentreportandmonitoringsystem.CameraCaptureActivity;
 import com.example.accidentreportandmonitoringsystem.remote.OfflineReportSyncManager;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
 import com.google.android.material.button.MaterialButton;

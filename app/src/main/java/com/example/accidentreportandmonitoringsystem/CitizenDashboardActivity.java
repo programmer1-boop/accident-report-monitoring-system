@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import com.example.accidentreportandmonitoringsystem.CameraCaptureActivity;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenAlertsFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenHomeFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenProfileFragment;
