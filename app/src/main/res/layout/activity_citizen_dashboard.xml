@@ -8,18 +8,18 @@
     android:clipToPadding="false"
     android:fitsSystemWindows="true">
 
-    <!-- Executive Navy Top Header -->
+    <!-- Executive Navy Top Header (Compact, no CITIZEN DASHBOARD text) -->
     <LinearLayout
         android:id="@+id/cardDashboardHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
         android:background="@color/arms_navy"
-        android:elevation="4dp"
+        android:elevation="3dp"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp">
 
         <RelativeLayout
             android:layout_width="match_parent"
@@ -35,17 +35,17 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     app:cardBackgroundColor="#1E3A5F"
-                    app:cardCornerRadius="12dp"
+                    app:cardCornerRadius="10dp"
                     app:cardElevation="0dp"
                     app:strokeColor="#33FFFFFF"
                     app:strokeWidth="1dp">
 
                     <ImageView
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
                         android:layout_gravity="center"
                         android:adjustViewBounds="true"
                         android:contentDescription="@string/app_name"
@@ -55,17 +55,8 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
+                    android:layout_marginStart="10dp"
                     android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="CITIZEN DASHBOARD"
-                        android:textColor="#7DD3FC"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvUserGreeting"
@@ -75,7 +66,7 @@
                         android:maxLines="1"
                         android:text="Hello, Citizen"
                         android:textColor="@color/arms_white"
-                        android:textSize="17sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView

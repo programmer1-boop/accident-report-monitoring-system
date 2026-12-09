@@ -19,11 +19,11 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import com.example.accidentreportandmonitoringsystem.CameraCaptureActivity;
 import com.example.accidentreportandmonitoringsystem.CitizenDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;
 import com.example.accidentreportandmonitoringsystem.R;
-import com.example.accidentreportandmonitoringsystem.ReportAccidentActivity;
 import com.example.accidentreportandmonitoringsystem.maps.AccidentMapActivity;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.OfflineReportSyncManager;
@@ -66,7 +66,7 @@ public class CitizenHomeFragment extends Fragment {
         MaterialButton btnReportAccident = view.findViewById(R.id.btnCitizenReportAccident);
         if (btnReportAccident != null) {
             btnReportAccident.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), ReportAccidentActivity.class)));
+                    startActivity(new Intent(requireContext(), CameraCaptureActivity.class)));
         }
 
         MaterialButton btnOpenMap = view.findViewById(R.id.btnCitizenOpenAccidentMap);
@@ -86,14 +86,9 @@ public class CitizenHomeFragment extends Fragment {
         bindClick(view, R.id.cardCitizenKpiVerified, openMyReportsTab);
         bindClick(view, R.id.cardCitizenKpiResolved, openMyReportsTab);
 
-        View cardPendingSync = view.findViewById(R.id.cardPendingSyncBanner);
-        if (cardPendingSync != null) {
-            cardPendingSync.setOnClickListener(v -> checkAndSyncPendingReports(view));
-        }
-
         setupHotlineButtons(view);
         loadCitizenReportsAndStats();
-        checkAndSyncPendingReports(view);
+        checkAndSyncPendingReports();
 
         return view;
     }
@@ -107,35 +102,17 @@ public class CitizenHomeFragment extends Fragment {
     public void onResume() {
         super.onResume();
         loadCitizenReportsAndStats();
-        if (getView() != null) {
-            checkAndSyncPendingReports(getView());
-        }
+        checkAndSyncPendingReports();
     }
 
-    private void checkAndSyncPendingReports(View root) {
-        if (!isAdded() || root == null) return;
-        View cardBanner = root.findViewById(R.id.cardPendingSyncBanner);
-        TextView tvBanner = root.findViewById(R.id.tvPendingSyncBanner);
+    private void checkAndSyncPendingReports() {
+        if (!isAdded()) return;
         int count = sessionManager.getPendingSyncReports().length();
-        if (cardBanner != null && tvBanner != null) {
-            if (count > 0) {
-                tvBanner.setText("Pending upload: " + count + " offline report(s) waiting for signal (Tap to sync)");
-                cardBanner.setVisibility(View.VISIBLE);
-            } else {
-                cardBanner.setVisibility(View.GONE);
-            }
-        }
         if (count > 0) {
             OfflineReportSyncManager.syncPendingReports(requireContext(), remaining -> {
                 if (!isAdded()) return;
-                if (cardBanner != null && tvBanner != null) {
-                    if (remaining > 0) {
-                        tvBanner.setText("Pending upload: " + remaining + " offline report(s) waiting for signal (Tap to sync)");
-                        cardBanner.setVisibility(View.VISIBLE);
-                    } else {
-                        cardBanner.setVisibility(View.GONE);
-                        loadCitizenReportsAndStats();
-                    }
+                if (remaining == 0) {
+                    loadCitizenReportsAndStats();
                 }
             });
         }

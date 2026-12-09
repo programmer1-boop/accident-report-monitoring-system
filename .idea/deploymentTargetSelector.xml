@@ -7,7 +7,7 @@
         <DropdownSelection timestamp="2026-12-05T05:28:21.662638800Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="PhysicalDevice" identifier="serial=115613741B006281" />
+              <DeviceId pluginId="Wireless" identifier="serviceName=adb-324650691326-qC2ki8 (2)" />
             </handle>
           </Target>
         </DropdownSelection>
