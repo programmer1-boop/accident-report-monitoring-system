@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="40dp">
+        android:paddingBottom="32dp">
 
         <!-- 1. Executive Dark Navy Command Header -->
         <LinearLayout
@@ -20,9 +20,9 @@
             android:background="@color/arms_navy"
             android:elevation="4dp"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="16dp"
-            android:paddingBottom="20dp">
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="18dp">
 
             <RelativeLayout
                 android:layout_width="match_parent"
@@ -33,6 +33,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
+                    android:layout_marginEnd="8dp"
                     android:layout_toStartOf="@id/ibAdminNotification"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
@@ -56,9 +57,10 @@
                     </com.google.android.material.card.MaterialCardView>
 
                     <LinearLayout
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
+                        android:layout_weight="1"
                         android:orientation="vertical">
 
                         <TextView
@@ -76,24 +78,29 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="System Super Admin"
                             android:textColor="@color/arms_white"
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="Valencia City Command &amp; Control"
                             android:textColor="#CBD5E1"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
 
                 <FrameLayout
                     android:id="@+id/ibAdminNotification"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
@@ -115,10 +122,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="18dp">
+            android:padding="16dp">
 
-            <!-- 2. Section 11 Exact 5 KPIs: Total Users, Accident Reports, Pending, Active, Resolved -->
+            <!-- 2. Ecosystem Overview KPIs -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -126,7 +132,7 @@
                 android:letterSpacing="0.06"
                 android:text="ECOSYSTEM OVERVIEW"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <!-- Top KPI Row: Total Users & Accident Reports -->
@@ -138,8 +144,8 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="92dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="#EFF6FF"
                     app:cardCornerRadius="16dp"
@@ -147,9 +153,11 @@
                     app:strokeColor="#BFDBFE"
                     app:strokeWidth="1dp">
 
-                    <RelativeLayout
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="92dp"
+                        android:orientation="vertical"
                         android:padding="14dp">
 
                         <TextView
@@ -160,31 +168,40 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/tvStatTotalUsers"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentBottom="true"
-                            android:text="0"
-                            android:textColor="#1D4ED8"
-                            android:textSize="24sp"
-                            android:textStyle="bold" />
+                        <Space
+                            android:layout_width="match_parent"
+                            android:layout_height="12dp" />
 
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_alignParentEnd="true"
-                            android:layout_alignParentBottom="true"
-                            android:contentDescription="Users"
-                            android:src="@drawable/ic_user"
-                            app:tint="#1D4ED8" />
-                    </RelativeLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvStatTotalUsers"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="0"
+                                android:textColor="#1D4ED8"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:contentDescription="Users"
+                                android:src="@drawable/ic_user"
+                                app:tint="#1D4ED8" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="92dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/arms_card_bg"
                     app:cardCornerRadius="16dp"
@@ -192,9 +209,11 @@
                     app:strokeColor="@color/arms_divider"
                     app:strokeWidth="1dp">
 
-                    <RelativeLayout
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="92dp"
+                        android:orientation="vertical"
                         android:padding="14dp">
 
                         <TextView
@@ -205,25 +224,34 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/tvStatTotalIncidents"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentBottom="true"
-                            android:text="0"
-                            android:textColor="@color/arms_ink"
-                            android:textSize="24sp"
-                            android:textStyle="bold" />
+                        <Space
+                            android:layout_width="match_parent"
+                            android:layout_height="12dp" />
 
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_alignParentEnd="true"
-                            android:layout_alignParentBottom="true"
-                            android:contentDescription="Reports"
-                            android:src="@drawable/ic_reports"
-                            app:tint="@color/arms_navy" />
-                    </RelativeLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvStatTotalIncidents"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="0"
+                                android:textColor="@color/arms_ink"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:contentDescription="Reports"
+                                android:src="@drawable/ic_reports"
+                                app:tint="@color/arms_navy" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
@@ -231,7 +259,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="18dp"
+                android:layout_marginBottom="16dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
@@ -258,13 +286,13 @@
                             android:layout_height="wrap_content"
                             android:text="0"
                             android:textColor="#B45309"
-                            android:textSize="20sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
+                            android:layout_marginTop="4dp"
                             android:text="Pending"
                             android:textColor="#92400E"
                             android:textSize="10sp"
@@ -296,13 +324,13 @@
                             android:layout_height="wrap_content"
                             android:text="0"
                             android:textColor="#DC2626"
-                            android:textSize="20sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
+                            android:layout_marginTop="4dp"
                             android:text="Active"
                             android:textColor="#991B1B"
                             android:textSize="10sp"
@@ -334,13 +362,13 @@
                             android:layout_height="wrap_content"
                             android:text="0"
                             android:textColor="#15803D"
-                            android:textSize="20sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
+                            android:layout_marginTop="4dp"
                             android:text="Resolved"
                             android:textColor="#065F46"
                             android:textSize="10sp"
@@ -349,7 +377,7 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- 3. Section 11 Accident Monitoring Map & Period Analytics Card -->
+            <!-- 3. Accident Monitoring Map & Period Analytics Card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardQuickAccidentMap"
                 android:layout_width="match_parent"
@@ -358,14 +386,14 @@
                 android:clickable="true"
                 android:focusable="true"
                 app:cardBackgroundColor="@color/arms_navy"
-                app:cardCornerRadius="18dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="3dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -392,6 +420,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="12dp"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -400,7 +429,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Accident Monitoring Map"
                                 android:textColor="@color/arms_white"
-                                android:textSize="15sp"
+                                android:textSize="14sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -410,7 +439,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="Live Valencia City incident pins &amp; agency stations"
                                 android:textColor="#CBD5E1"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <ImageView
@@ -433,22 +462,23 @@
                         android:layout_height="wrap_content"
                         android:text="Today: 0  •  Week: 0  •  Month: 0  •  Year: 0"
                         android:textColor="#93C5FD"
-                        android:textSize="11sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 4. Section 11 Recent Accident Reports (Verify & Dispatch Directly) -->
-            <RelativeLayout
+            <!-- 4. Recent Accident Reports -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp">
+                android:layout_marginBottom="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_centerVertical="true"
+                    android:layout_weight="1"
                     android:text="Recent Accident Reports"
                     android:textColor="@color/arms_ink"
                     android:textSize="16sp"
@@ -458,15 +488,15 @@
                     android:id="@+id/tvAdminViewAllIncidents"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
                     android:background="?attr/selectableItemBackground"
-                    android:padding="4dp"
+                    android:gravity="center"
+                    android:minHeight="40dp"
+                    android:paddingHorizontal="8dp"
                     android:text="Manage All"
                     android:textColor="#1D4ED8"
                     android:textSize="12sp"
                     android:textStyle="bold" />
-            </RelativeLayout>
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/containerAdminRecentReports"
@@ -475,7 +505,7 @@
                 android:layout_marginBottom="20dp"
                 android:orientation="vertical" />
 
-            <!-- 5. Section 11 Administration Modules Grid -->
+            <!-- 5. Administration Modules Grid -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -483,7 +513,7 @@
                 android:letterSpacing="0.06"
                 android:text="ADMINISTRATION MODULES"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <!-- Row 1: User Management & Create Responder -->
@@ -496,8 +526,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickManageUsers"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -509,10 +539,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -522,12 +554,15 @@
                             app:tint="#1D4ED8" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="User Management"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -535,8 +570,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickCreateResponder"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -548,10 +583,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -561,12 +598,15 @@
                             app:tint="#047857" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="Create Responder"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -582,8 +622,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickRespondentMonitoring"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -595,10 +635,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -608,12 +650,15 @@
                             app:tint="#C2410C" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="Respondents"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -621,8 +666,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickIncidentRecords"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -634,10 +679,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -647,29 +694,32 @@
                             app:tint="@color/arms_navy" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="Reports &amp; Stats"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Row 3: Audit Logs & System Settings / Broadcast -->
+            <!-- Row 3: Audit Logs & System Settings -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
+                android:layout_marginBottom="12dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickAuditLogs"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -681,10 +731,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -694,12 +746,15 @@
                             app:tint="#4338CA" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="Audit Logs"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -707,8 +762,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardQuickSystemSettings"
                     android:layout_width="0dp"
-                    android:layout_height="72dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
@@ -720,10 +775,12 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:minHeight="72dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -733,12 +790,15 @@
                             app:tint="@color/arms_secondary_text" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="System Settings"
                             android:textColor="@color/arms_ink"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -763,7 +823,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="14dp">
+                    android:padding="16dp">
 
                     <ImageView
                         android:layout_width="22dp"
@@ -776,6 +836,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -784,15 +845,16 @@
                             android:layout_height="wrap_content"
                             android:text="Send Emergency Push Broadcast"
                             android:textColor="#991B1B"
-                            android:textSize="13sp"
+                            android:textSize="14sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
                             android:text="Push city-wide road &amp; weather advisories via FCM"
                             android:textColor="#B91C1C"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
                     <ImageView
@@ -812,7 +874,7 @@
                 android:letterSpacing="0.06"
                 android:text="INFRASTRUCTURE STATUS"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
@@ -830,28 +892,30 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <RelativeLayout
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingVertical="4dp">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_weight="1"
                             android:text="Node.js REST API"
                             android:textColor="@color/arms_body"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
 
                         <TextView
                             android:id="@+id/tvHealthApiStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
                             android:text="Checking..."
                             android:textColor="@color/arms_secondary_text"
                             android:textSize="12sp"
                             android:textStyle="bold" />
-                    </RelativeLayout>
+                    </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
@@ -859,28 +923,30 @@
                         android:layout_marginVertical="8dp"
                         android:background="#F1F5F9" />
 
-                    <RelativeLayout
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingVertical="4dp">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_weight="1"
                             android:text="PostgreSQL Database"
                             android:textColor="@color/arms_body"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
 
                         <TextView
                             android:id="@+id/tvHealthDbStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
                             android:text="Checking..."
                             android:textColor="@color/arms_secondary_text"
                             android:textSize="12sp"
                             android:textStyle="bold" />
-                    </RelativeLayout>
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

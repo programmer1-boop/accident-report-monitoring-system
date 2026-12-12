@@ -25,11 +25,12 @@
 
             <ImageButton
                 android:id="@+id/ibAssignedBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Back"
+                android:padding="12dp"
                 android:src="@drawable/ic_arrow_back"
                 android:visibility="gone"
                 app:tint="@color/arms_white" />
@@ -37,6 +38,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -48,7 +50,7 @@
                     android:maxLines="1"
                     android:text="Assigned Incidents"
                     android:textColor="@color/arms_white"
-                    android:textSize="18sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -60,29 +62,30 @@
                     android:maxLines="1"
                     android:text="Valencia City Emergency Agency"
                     android:textColor="#E2E8F0"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tvAssignedCountPill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_responder_pill"
                 android:backgroundTint="#33FFFFFF"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="0 cases"
                 android:textColor="@color/arms_white"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/ibAssignedMap"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Accident Map"
+                android:padding="12dp"
                 android:src="@drawable/ic_responder_map"
                 app:tint="@color/arms_white" />
         </LinearLayout>
@@ -90,7 +93,7 @@
         <!-- Search Box inside Header -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="48dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_responder_pill"
             android:backgroundTint="#FFFFFF"
@@ -118,7 +121,7 @@
                 android:maxLines="1"
                 android:textColor="@color/arms_navy"
                 android:textColorHint="#94A3B8"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -128,7 +131,7 @@
         android:layout_height="wrap_content"
         android:background="@color/arms_card_bg"
         android:clipToPadding="false"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="16dp"
         android:paddingVertical="10dp"
         android:scrollbars="none">
 
@@ -147,16 +150,18 @@
     <!-- Scrollable Incident Cards Container -->
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipToPadding="false"
-        android:fillViewport="true"
-        android:padding="16dp">
+        android:fillViewport="true">
 
         <LinearLayout
             android:id="@+id/containerAssigned"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:paddingBottom="24dp" />
     </ScrollView>
 
 </LinearLayout>

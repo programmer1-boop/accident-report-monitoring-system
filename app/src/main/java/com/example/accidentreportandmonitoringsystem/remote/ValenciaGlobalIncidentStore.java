@@ -9,6 +9,21 @@ public class ValenciaGlobalIncidentStore {
     private static final JSONArray globalNotifications = new JSONArray();
     private static final java.util.Map<String, JSONObject> responderLiveLocations = new java.util.HashMap<>();
     private static final java.util.Map<String, JSONArray> responderNotesByRef = new java.util.HashMap<>();
+    private static String pendingPhotoBase64 = "";
+    private static JSONArray pendingEvidenceMedia = new JSONArray();
+
+    public static synchronized void setPendingEvidence(String photoB64, JSONArray media) {
+        pendingPhotoBase64 = photoB64 != null ? photoB64 : "";
+        pendingEvidenceMedia = media != null ? media : new JSONArray();
+    }
+
+    public static synchronized String getPendingPhotoBase64() {
+        return pendingPhotoBase64;
+    }
+
+    public static synchronized JSONArray getPendingEvidenceMedia() {
+        return pendingEvidenceMedia;
+    }
 
     public static synchronized void updateResponderLocation(String ref, double lat, double lng, String agency) {
         if (ref == null || ref.trim().isEmpty()) return;

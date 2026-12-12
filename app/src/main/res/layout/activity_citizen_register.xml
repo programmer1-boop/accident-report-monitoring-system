@@ -267,9 +267,13 @@
                 android:id="@+id/btnRegisterSubmit"
                 style="@style/Widget.ARMS.Button.Primary"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="48dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="Create Account"
-                android:textSize="15sp" />
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
 
             <TextView
                 android:id="@+id/tvLoginLink"

@@ -25,7 +25,7 @@ public class GuestReportActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_camera_capture);
+        setContentView(R.layout.activity_report_accident);
 
         ImageButton ibBack = findViewById(R.id.ibBack);
         MaterialButton btnCapturePhotoEvidence = findViewById(R.id.btnCapturePhotoEvidence);

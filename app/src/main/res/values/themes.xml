@@ -14,13 +14,15 @@
 
     <style name="Theme.ACCIDENTREPORTANDMONITORINGSYSTEM" parent="Base.Theme.ACCIDENTREPORTANDMONITORINGSYSTEM" />
 
-    <!-- Professional ARMS Button Styles -->
+    <!-- Professional ARMS Button Styles (UX-friendly touch targets & 14sp/16sp scale) -->
     <style name="Widget.ARMS.Button.Primary" parent="Widget.Material3.Button">
         <item name="backgroundTint">@color/arms_navy</item>
         <item name="android:textColor">@color/arms_white</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.01</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">16dp</item>
         <item name="cornerRadius">14dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
@@ -29,9 +31,11 @@
     <style name="Widget.ARMS.Button.Emergency" parent="Widget.Material3.Button">
         <item name="backgroundTint">@color/arms_red</item>
         <item name="android:textColor">@color/arms_white</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.01</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">16dp</item>
         <item name="cornerRadius">14dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
@@ -44,6 +48,8 @@
         <item name="android:textColor">@color/arms_navy</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">14dp</item>
         <item name="cornerRadius">14dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>

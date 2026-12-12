@@ -21,7 +21,7 @@
 
         <!-- Thumbnail / Icon Container -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="64dp"
+            android:layout_width="60dp"
             android:layout_height="56dp"
             app:cardBackgroundColor="#F1F5F9"
             app:cardCornerRadius="12dp"
@@ -43,6 +43,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -61,7 +62,7 @@
                     android:maxLines="1"
                     android:text="Road Accident • #RPT-001"
                     android:textColor="@color/arms_ink"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -72,8 +73,8 @@
                     android:background="@drawable/bg_status_pill"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingHorizontal="9dp"
-                    android:paddingVertical="3dp"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
                     android:text="PENDING"
                     android:textColor="#92400E"
                     android:textSize="10sp"
@@ -96,7 +97,7 @@
                 android:id="@+id/tvReportLocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:text="Sayre Highway, Poblacion, Valencia City"
@@ -112,13 +113,12 @@
                 android:maxLines="1"
                 android:text="Just now"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
         </LinearLayout>
 
         <ImageView
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:layout_marginStart="6dp"
             android:contentDescription="Details"
             android:src="@drawable/ic_responder_arrow_right"
             app:tint="#94A3B8" />

@@ -4,23 +4,25 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#F8FAFC"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="16dp"
+        android:paddingBottom="28dp">
 
         <!-- Header -->
         <ImageButton
             android:id="@+id/ibBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="-8dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginBottom="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/app_name"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/arms_navy" />
 
@@ -29,17 +31,17 @@
             android:layout_height="wrap_content"
             android:text="Responder Office Account"
             android:textColor="@color/arms_navy"
-            android:textSize="24sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="20dp"
             android:text="Provision the official department account for emergency response operations."
             android:textColor="@color/arms_secondary_text"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <!-- Office Name Dropdown -->
         <TextView
@@ -48,13 +50,13 @@
             android:layout_marginBottom="6dp"
             android:text="Emergency Response Office *"
             android:textColor="@color/arms_navy"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/spinnerOfficeName"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="52dp"
             android:layout_marginBottom="14dp"
             android:background="@drawable/bg_secondary_button"
             android:paddingHorizontal="12dp" />
@@ -65,13 +67,13 @@
             android:layout_marginBottom="6dp"
             android:text="Responder Rank *"
             android:textColor="@color/arms_navy"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/spinnerResponderRank"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="52dp"
             android:layout_marginBottom="16dp"
             android:background="@drawable/bg_secondary_button"
             android:paddingHorizontal="12dp" />
@@ -92,7 +94,8 @@
                 android:layout_height="wrap_content"
                 android:hint="Official Office Email *"
                 android:inputType="textEmailAddress"
-                android:textColor="@color/arms_navy" />
+                android:textColor="@color/arms_navy"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -111,7 +114,8 @@
                 android:layout_height="wrap_content"
                 android:hint="Contact Number *"
                 android:inputType="phone"
-                android:textColor="@color/arms_navy" />
+                android:textColor="@color/arms_navy"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -130,7 +134,8 @@
                 android:layout_height="wrap_content"
                 android:hint="Officer / Commander Full Name *"
                 android:inputType="textPersonName"
-                android:textColor="@color/arms_navy" />
+                android:textColor="@color/arms_navy"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -150,14 +155,15 @@
                 android:layout_height="wrap_content"
                 android:hint="Password *"
                 android:inputType="textPassword"
-                android:textColor="@color/arms_navy" />
+                android:textColor="@color/arms_navy"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="32dp"
+            android:layout_marginBottom="24dp"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
             app:boxCornerRadiusTopEnd="12dp"
@@ -170,7 +176,8 @@
                 android:layout_height="wrap_content"
                 android:hint="Confirm Password *"
                 android:inputType="textPassword"
-                android:textColor="@color/arms_navy" />
+                android:textColor="@color/arms_navy"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Submit Button -->
@@ -180,8 +187,8 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:text="Create Office Account"
-            android:textSize="15sp"
-            app:cornerRadius="16dp"
+            android:textSize="16sp"
+            app:cornerRadius="14dp"
             app:elevation="4dp" />
 
     </LinearLayout>

@@ -14,13 +14,13 @@
         android:background="@color/responder_pnp_primary"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="18dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -29,7 +29,7 @@
                 android:layout_height="wrap_content"
                 android:text="Responder Profile"
                 android:textColor="@color/arms_white"
-                android:textSize="19sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -39,22 +39,24 @@
                 android:layout_marginTop="2dp"
                 android:text="Valencia City Emergency Responder"
                 android:textColor="#E2E8F0"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnResponderProfileSettings"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Settings"
+            android:padding="12dp"
             android:src="@drawable/ic_settings"
             app:tint="@color/arms_white" />
     </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipToPadding="false"
         android:fillViewport="true">
 
@@ -69,9 +71,9 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="18dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
                 app:strokeColor="@color/responder_border_soft"
                 app:strokeWidth="1dp">
@@ -80,7 +82,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -114,8 +116,8 @@
                             </com.google.android.material.card.MaterialCardView>
 
                             <FrameLayout
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
                                 android:layout_gravity="bottom|end"
                                 android:background="@drawable/bg_floating_camera_button"
                                 android:elevation="4dp">
@@ -143,7 +145,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Responder Officer"
                                 android:textColor="@color/arms_navy"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -163,7 +165,7 @@
                                 android:background="@drawable/bg_responder_pill"
                                 android:backgroundTint="#EFF6FF"
                                 android:paddingHorizontal="10dp"
-                                android:paddingVertical="3dp"
+                                android:paddingVertical="4dp"
                                 android:text="PNP • ACTIVE"
                                 android:textColor="#1E3A8A"
                                 android:textSize="10sp"
@@ -177,11 +179,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:background="#F8FAFC"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="7dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
                         android:text="✓ Verified Agency Head Account • Can create accounts &amp; assign reports"
                         android:textColor="#166534"
-                        android:textSize="11sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <!-- Quick Case Counters -->
@@ -199,7 +201,7 @@
                             android:background="#F8FAFC"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="10dp">
+                            android:padding="12dp">
 
                             <TextView
                                 android:id="@+id/tvProfileActiveCount"
@@ -207,15 +209,16 @@
                                 android:layout_height="wrap_content"
                                 android:text="00"
                                 android:textColor="@color/arms_navy"
-                                android:textSize="20sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
                                 android:text="Active Cases"
                                 android:textColor="@color/responder_text_muted"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -226,7 +229,7 @@
                             android:background="#F8FAFC"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="10dp">
+                            android:padding="12dp">
 
                             <TextView
                                 android:id="@+id/tvProfileCompletedCount"
@@ -234,15 +237,16 @@
                                 android:layout_height="wrap_content"
                                 android:text="00"
                                 android:textColor="@color/arms_green"
-                                android:textSize="20sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
                                 android:text="Completed"
                                 android:textColor="@color/responder_text_muted"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
@@ -256,7 +260,7 @@
                 android:letterSpacing="0.08"
                 android:text="DUTY &amp; STATION ASSIGNMENT"
                 android:textColor="@color/responder_text_muted"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
@@ -264,7 +268,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="18dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
                 app:strokeColor="@color/responder_border_soft"
                 app:strokeWidth="1dp">
@@ -284,6 +288,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -302,7 +307,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="On Duty — Actively receiving emergency dispatches"
                                 android:textColor="@color/responder_text_muted"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <com.google.android.material.materialswitch.MaterialSwitch
@@ -323,7 +328,7 @@
                         android:layout_height="wrap_content"
                         android:text="Assigned Agency"
                         android:textColor="@color/responder_text_muted"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
 
                     <TextView
                         android:id="@+id/tvProfileStationName"
@@ -348,11 +353,13 @@
                         android:id="@+id/btnProfileCallHotline"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="48dp"
                         android:layout_marginTop="12dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Call Agency Dispatch Hotline"
                         android:textColor="@color/arms_navy"
-                        android:textSize="13sp"
+                        android:textSize="14sp"
                         android:textStyle="bold"
                         app:cornerRadius="12dp"
                         app:strokeColor="@color/responder_border_soft"
@@ -368,7 +375,7 @@
                 android:letterSpacing="0.08"
                 android:text="ACCOUNT &amp; SUPPORT"
                 android:textColor="@color/responder_text_muted"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
@@ -376,7 +383,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="18dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
                 app:strokeColor="@color/responder_border_soft"
                 app:strokeWidth="1dp">
@@ -393,6 +400,8 @@
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="52dp"
                         android:padding="16dp"
                         android:text="Team Roster, Head &amp; Member Accounts"
                         android:textColor="@color/arms_navy"
@@ -412,6 +421,8 @@
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="52dp"
                         android:padding="16dp"
                         android:text="Edit Officer Profile &amp; Contact"
                         android:textColor="@color/arms_navy"
@@ -429,6 +440,8 @@
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="52dp"
                         android:padding="16dp"
                         android:text="Notification &amp; App Settings"
                         android:textColor="@color/arms_navy"
@@ -446,6 +459,8 @@
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="52dp"
                         android:padding="16dp"
                         android:text="Responder Help &amp; Dispatch Guide"
                         android:textColor="@color/arms_navy"
@@ -458,7 +473,9 @@
                 android:id="@+id/btnResponderSignOut"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="52dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="Sign Out of Responder Portal"
                 android:textColor="@color/arms_red"
                 android:textSize="14sp"

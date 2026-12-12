@@ -1,38 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#F8FAFC"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
     <!-- Fragment Container -->
     <FrameLayout
         android:id="@+id/adminFragmentContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_above="@id/bottomNavContainer"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:background="#F8FAFC" />
 
-    <!-- Bottom Navigation Bar Container (Side-to-Side Rectangular Gradient Bar) -->
+    <!-- Bottom Navigation Bar Container -->
     <RelativeLayout
         android:id="@+id/bottomNavContainer"
         android:layout_width="match_parent"
-        android:layout_height="80dp"
-        android:layout_alignParentBottom="true"
-        android:background="@android:color/transparent"
-        android:elevation="16dp">
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_citizen_nav_gradient"
+        android:elevation="12dp">
 
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/adminBottomNavigation"
             android:layout_width="match_parent"
-            android:layout_height="80dp"
-            android:layout_alignParentBottom="true"
-            android:background="@drawable/bg_citizen_nav_gradient"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:elevation="0dp"
+            app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
             app:itemIconTint="@color/arms_white"
             app:itemTextColor="@color/arms_white"
-            app:menu="@menu/menu_admin_bottom"
-            app:elevation="12dp" />
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/menu_admin_bottom" />
 
     </RelativeLayout>
-</RelativeLayout>
+</LinearLayout>

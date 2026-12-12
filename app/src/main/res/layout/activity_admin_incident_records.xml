@@ -4,34 +4,44 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/arms_background"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <!-- Top Bar -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
         android:background="@color/arms_card_bg"
         android:elevation="2dp"
-        android:paddingHorizontal="16dp">
+        android:minHeight="56dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="4dp">
 
         <ImageButton
             android:id="@+id/ibBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Back"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/arms_navy" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
+            android:layout_centerVertical="true"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="48dp"
+            android:layout_toEndOf="@id/ibBack"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
             android:text="Incident Records &amp; Analytics"
             android:textColor="@color/arms_navy"
-            android:textSize="18sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
     </RelativeLayout>
 
@@ -47,13 +57,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Search by reference, type, or barangay"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp"
             app:startIconDrawable="@drawable/ic_search">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etSearchIncidentRecords"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="text" />
+                android:inputType="text"
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Analytics Summary Row -->
@@ -69,7 +84,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="14dp"
                 app:strokeColor="@color/arms_divider"
                 app:strokeWidth="1dp">
 
@@ -77,7 +92,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="12dp">
+                    android:padding="14dp">
 
                     <TextView
                         android:id="@+id/tvAnalyticsTotal"
@@ -85,12 +100,13 @@
                         android:layout_height="wrap_content"
                         android:text="0"
                         android:textColor="@color/arms_navy"
-                        android:textSize="20sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
                         android:text="Total Reports"
                         android:textColor="@color/arms_secondary_text"
                         android:textSize="12sp" />
@@ -103,7 +119,7 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="14dp"
                 app:strokeColor="@color/arms_divider"
                 app:strokeWidth="1dp">
 
@@ -111,7 +127,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="12dp">
+                    android:padding="14dp">
 
                     <TextView
                         android:id="@+id/tvAnalyticsAvgResponse"
@@ -119,12 +135,13 @@
                         android:layout_height="wrap_content"
                         android:text="-- min"
                         android:textColor="@color/arms_green"
-                        android:textSize="20sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
                         android:text="Avg. Response Time"
                         android:textColor="@color/arms_secondary_text"
                         android:textSize="12sp" />
@@ -136,23 +153,27 @@
             android:id="@+id/btnExportIncidentCsv"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="48dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
             android:text="📄 Export Incident Report (CSV / Printable Summary)"
             android:textColor="@color/arms_navy"
             android:textSize="12sp"
             android:textStyle="bold"
-            app:cornerRadius="10dp"
+            app:cornerRadius="12dp"
             app:strokeColor="#CBD5E1" />
     </LinearLayout>
 
-        <!-- Records & Hotspot Analytics Scroll -->
+    <!-- Records & Hotspot Analytics Scroll -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:fillViewport="true">
 
         <LinearLayout
@@ -167,9 +188,9 @@
                 android:id="@+id/cardBarangayHotspots"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="14dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
                 app:strokeColor="@color/arms_divider"
                 app:strokeWidth="1dp">
@@ -178,7 +199,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="14dp">
+                    android:padding="16dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -198,7 +219,7 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginVertical="10dp"
+                        android:layout_marginVertical="12dp"
                         android:background="@color/arms_divider" />
 
                     <TextView

@@ -4,7 +4,7 @@
     android:id="@+id/cardResponderAlert"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="10dp"
+    android:layout_marginBottom="12dp"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="@color/arms_card_bg"
@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:padding="14dp">
+            android:padding="16dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -57,11 +57,11 @@
                     android:background="@drawable/bg_responder_status_badge"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingHorizontal="9dp"
+                    android:paddingHorizontal="10dp"
                     android:paddingVertical="4dp"
                     android:text="DISPATCHED"
                     android:textColor="#92400E"
-                    android:textSize="9sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -69,7 +69,7 @@
                 android:id="@+id/tvResponderAlertLocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:text="Valencia City, Bukidnon"
@@ -80,12 +80,12 @@
                 android:id="@+id/tvResponderAlertTime"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Just now"
                 android:textColor="#94A3B8"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

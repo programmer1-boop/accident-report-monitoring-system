@@ -8,7 +8,7 @@
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="@color/arms_card_bg"
-    app:cardCornerRadius="18dp"
+    app:cardCornerRadius="16dp"
     app:cardElevation="2dp"
     app:strokeColor="@color/responder_border_soft"
     app:strokeWidth="1dp">
@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:padding="15dp">
+            android:padding="16dp">
 
             <!-- Header: Incident Title + Status Pill -->
             <LinearLayout
@@ -54,7 +54,7 @@
                         android:maxLines="1"
                         android:text="Road Accident"
                         android:textColor="@color/arms_navy"
-                        android:textSize="15sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -66,7 +66,7 @@
                         android:maxLines="1"
                         android:text="#RPT-0001 • Just now"
                         android:textColor="@color/responder_text_muted"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <TextView
@@ -82,7 +82,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Referral Banner (Shown for Red Cross -> Medical Center Referrals) -->
+            <!-- Referral Banner -->
             <TextView
                 android:id="@+id/tvReferralTag"
                 android:layout_width="match_parent"
@@ -90,10 +90,10 @@
                 android:layout_marginTop="8dp"
                 android:background="#F0FDFA"
                 android:paddingHorizontal="10dp"
-                android:paddingVertical="5dp"
+                android:paddingVertical="6dp"
                 android:text="Referred from Philippine Red Cross → Valencia Medical Center"
                 android:textColor="#0F766E"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -106,8 +106,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:contentDescription="@string/app_name"
                     android:src="@drawable/ic_location"
                     app:tint="@color/responder_text_muted" />
@@ -122,10 +122,10 @@
                     android:maxLines="2"
                     android:text="Barangay Poblacion, Valencia City, Bukidnon"
                     android:textColor="@color/arms_navy"
-                    android:textSize="13sp" />
+                    android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- MD Section 14 Scene & Casualty Metrics Chips -->
+            <!-- Scene & Casualty Metrics Chips -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -142,7 +142,7 @@
                     android:paddingVertical="4dp"
                     android:text="Vehicles: 1"
                     android:textColor="#334155"
-                    android:textSize="11sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -155,7 +155,7 @@
                     android:paddingVertical="4dp"
                     android:text="People: 1"
                     android:textColor="#334155"
-                    android:textSize="11sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -167,7 +167,7 @@
                     android:paddingVertical="4dp"
                     android:text="Injured: 0"
                     android:textColor="#B91C1C"
-                    android:textSize="11sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -180,7 +180,7 @@
                 android:maxLines="1"
                 android:text="Agency: PNP"
                 android:textColor="@color/responder_text_muted"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvAssignedMemberBadge"
@@ -190,11 +190,11 @@
                 android:background="#EFF6FF"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="Assigned Member: Unassigned"
                 android:textColor="#1E3A8A"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -220,7 +220,7 @@
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="6dp"
                 android:textColor="#334155"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
 
             <!-- Action Footer -->
@@ -233,12 +233,14 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCardManageCase"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginEnd="5dp"
-                    android:layout_weight="1.2"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1.25"
                     android:backgroundTint="@color/arms_navy"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
                     android:paddingHorizontal="8dp"
                     android:text="Manage Case"
                     android:textColor="@color/arms_white"
@@ -250,11 +252,13 @@
                     android:id="@+id/btnCardAssignMember"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="48dp"
                     android:layout_marginHorizontal="3dp"
                     android:layout_weight="0.95"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
                     android:paddingHorizontal="6dp"
                     android:text="Assign"
                     android:textColor="@color/arms_navy"
@@ -269,11 +273,13 @@
                     android:id="@+id/btnCardStartNavigation"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
                     android:paddingHorizontal="6dp"
                     android:text="Map"
                     android:textColor="@color/arms_navy"
@@ -283,7 +289,7 @@
                     app:icon="@drawable/ic_responder_map"
                     app:iconGravity="textStart"
                     app:iconPadding="4dp"
-                    app:iconSize="15dp"
+                    app:iconSize="16dp"
                     app:iconTint="@color/arms_navy"
                     app:strokeColor="@color/responder_border_soft"
                     app:strokeWidth="1.2dp" />

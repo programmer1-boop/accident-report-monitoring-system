@@ -40,7 +40,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_camera_capture);
+        setContentView(R.layout.activity_report_accident);
 
         ImageButton ibBack = findViewById(R.id.ibBack);
         if (ibBack != null) {
@@ -48,7 +48,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
         }
 
         MaterialButton btnPhoto = findViewById(R.id.btnCapturePhotoEvidence);
-        MaterialButton btnVideo = findViewById(R.id.btnCaptureVideoEvidence);
+        MaterialButton btnVideo = findViewById(R.id.btnRecordVideoEvidence);
 
         if (btnPhoto != null) {
             btnPhoto.setOnClickListener(v -> checkAndLaunchNativeCamera(false));
@@ -160,7 +160,7 @@ public class CameraCaptureActivity extends AppCompatActivity {
                     android.location.Location gps = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
                     android.location.Location net = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER);
                     android.location.Location best = gps != null ? gps : net;
-                    if (best != null) {
+                    if (best != null && (System.currentTimeMillis() - best.getTime() < 300000)) {
                         double lat = best.getLatitude();
                         double lng = best.getLongitude();
                         if (lat >= 4.5 && lat <= 21.5 && lng >= 116.0 && lng <= 127.0) {

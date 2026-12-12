@@ -459,6 +459,24 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
         if (ivEvidencePhoto != null) ivEvidencePhoto.setVisibility(View.GONE);
         if (cardEvidenceCard != null) cardEvidenceCard.setVisibility(View.GONE);
 
+        String intentPhoto = getIntent().getStringExtra("photo_base64");
+        if (intentPhoto != null && !intentPhoto.trim().isEmpty()) {
+            try {
+                byte[] decodedBytes = Base64.decode(intentPhoto, Base64.DEFAULT | Base64.NO_WRAP);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
+                if (bitmap != null) {
+                    if (ivEvidencePhoto != null) {
+                        ivEvidencePhoto.setImageBitmap(bitmap);
+                        ivEvidencePhoto.setVisibility(View.VISIBLE);
+                    }
+                    if (cardEvidenceCard != null) {
+                        cardEvidenceCard.setVisibility(View.VISIBLE);
+                    }
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
+
         if (reference == null || reference.trim().isEmpty()) return;
 
         final SessionManager sm = new SessionManager(this);

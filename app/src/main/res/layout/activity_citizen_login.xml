@@ -83,11 +83,12 @@
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etUsername"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
                     android:hint="Email Address or Mobile Number"
                     android:inputType="textEmailAddress"
                     android:textColor="@color/arms_ink"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -104,11 +105,12 @@
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etPassword"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
                     android:hint="Password"
                     android:inputType="textPassword"
                     android:textColor="@color/arms_ink"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
@@ -128,10 +130,13 @@
                 android:id="@+id/btnLoginSubmit"
                 style="@style/Widget.ARMS.Button.Primary"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="44dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="Sign In as Citizen"
-                android:textSize="15sp"
-                app:cornerRadius="14dp" />
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
 
             <TextView
                 android:id="@+id/tvRegisterLink"
@@ -168,19 +173,15 @@
                 android:insetBottom="0dp"
                 android:text="Demo Citizen (citizen@arms.gov.ph)"
                 android:textColor="@color/arms_navy"
-                android:textSize="12sp"
+                android:textSize="14sp"
+                android:textStyle="bold"
                 app:cornerRadius="12dp" />
-
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
             <!-- Bottom Side: Choose Your Authorized Portal (Citizen | Emergency Responder) -->
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="32dp"
                 android:layout_marginBottom="16dp"
                 android:background="@color/arms_divider" />
 
@@ -191,7 +192,7 @@
                 android:layout_marginBottom="10dp"
                 android:text="Choose Your Authorized Portal"
                 android:textColor="@color/arms_navy"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -203,27 +204,33 @@
                     android:id="@+id/btnChooseCitizenPortal"
                     style="@style/Widget.ARMS.Button.Primary"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="44dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Citizen"
                     android:textSize="12sp"
+                    android:textStyle="bold"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnChooseResponderPortal"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="44dp"
                     android:layout_marginStart="6dp"
-                    android:layout_weight="1.25"
+                    android:layout_weight="1.45"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Emergency Responder"
                     android:textColor="@color/arms_navy"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold"
                     app:cornerRadius="12dp"
                     app:strokeColor="@color/arms_navy"

@@ -33,6 +33,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -85,7 +86,6 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
         ImageButton ibBack = findViewById(R.id.ibBack);
         MaterialButton btnCapturePhotoEvidence = findViewById(R.id.btnCapturePhotoEvidence);
         MaterialButton btnRecordVideoEvidence = findViewById(R.id.btnRecordVideoEvidence);
-        MaterialButton btnSkipMediaReport = findViewById(R.id.btnSkipMediaReport);
 
         photoLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -175,11 +175,6 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
             btnRecordVideoEvidence.setOnClickListener(v -> checkAndLaunchCamera(true));
         }
 
-        if (btnSkipMediaReport != null) {
-            btnSkipMediaReport.setText("Continue to Report");
-            btnSkipMediaReport.setOnClickListener(v -> continueToReport());
-        }
-
         startAutoLocationPrewarm();
     }
 
@@ -197,8 +192,11 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
                 Location gps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
                 Location net = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
                 Location best = gps != null ? gps : net;
-                if (best != null) {
+                if (best != null && (System.currentTimeMillis() - best.getTime() < 300000)) {
                     onLocationChanged(best);
+                } else {
+                    capturedLat = 7.9064;
+                    capturedLng = 125.0942;
                 }
                 if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                     locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 0.5f, this);
@@ -238,23 +236,35 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
             try {
                 Geocoder geocoder = new Geocoder(this, Locale.getDefault());
                 List<Address> list = geocoder.getFromLocation(rLat, rLng, 1);
+                String inferredBrgy = inferNearestValenciaBarangay(rLat, rLng);
                 if (list != null && !list.isEmpty()) {
                     Address a = list.get(0);
+                    String thoroughfare = a.getThoroughfare();
+                    String barangay = a.getSubLocality();
+                    String city = a.getLocality();
+
+                    String cleanBrgy = inferredBrgy;
+                    if (barangay != null && !barangay.trim().isEmpty() && !barangay.contains("+")) {
+                        cleanBrgy = barangay.toLowerCase().contains("barangay") ? barangay.trim() : "Barangay " + barangay.trim();
+                    }
+
                     StringBuilder sb = new StringBuilder();
-                    if (a.getThoroughfare() != null && !a.getThoroughfare().contains("+")) {
-                        sb.append(a.getThoroughfare());
+                    if (thoroughfare != null && !thoroughfare.trim().isEmpty() && !thoroughfare.contains("+")) {
+                        sb.append(thoroughfare.trim()).append(", ");
                     }
-                    if (a.getSubLocality() != null && !a.getSubLocality().contains("+")) {
-                        if (sb.length() > 0) sb.append(", ");
-                        sb.append(a.getSubLocality());
-                    }
-                    if (a.getLocality() != null) {
-                        if (sb.length() > 0) sb.append(", ");
-                        sb.append(a.getLocality());
+                    sb.append(cleanBrgy);
+                    if (city != null && !city.trim().isEmpty()) {
+                        sb.append(", ").append(city.trim());
+                    } else {
+                        sb.append(", Valencia City, Bukidnon");
                     }
                     resolved = sb.toString();
+                } else {
+                    resolved = inferredBrgy + ", Valencia City, Bukidnon, Philippines";
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                resolved = inferNearestValenciaBarangay(rLat, rLng) + ", Valencia City, Bukidnon, Philippines";
+            }
             if (!resolved.isEmpty()) {
                 capturedAddress = resolved;
                 final String label = "📍 Auto-Located: " + resolved;
@@ -364,38 +374,98 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
     }
 
     private void showPhotoAddDialog(Uri photoUri) {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_review_media_evidence, null);
+        TextView tvTitle = dialogView.findViewById(R.id.tvMediaDialogTitle);
+        FrameLayout container = dialogView.findViewById(R.id.containerMediaPreview);
+        MaterialButton btnContinue = dialogView.findViewById(R.id.btnDialogContinueReport);
+        MaterialButton btnRetake = dialogView.findViewById(R.id.btnDialogRetake);
+        MaterialButton btnDiscard = dialogView.findViewById(R.id.btnDialogDiscard);
+
+        if (tvTitle != null) tvTitle.setText("Add this photo to the report?");
+        if (btnRetake != null) btnRetake.setText("Retake");
+
         ImageView preview = new ImageView(this);
+        preview.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         preview.setImageURI(photoUri);
         preview.setAdjustViewBounds(true);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        preview.setPadding(16, 16, 16, 16);
+        if (container != null) container.addView(preview);
 
-        new AlertDialog.Builder(this)
-                .setTitle("Add this photo to the report?")
-                .setView(preview)
-                .setPositiveButton("Add Photo", (dialog, which) -> addEvidence("IMAGE", photoUri))
-                .setNegativeButton("Retake", (dialog, which) -> launchCameraIntent(false))
-                .setNeutralButton("Discard", null)
-                .show();
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .setCancelable(true)
+                .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        }
+
+        if (btnContinue != null) {
+            btnContinue.setOnClickListener(v -> {
+                dialog.dismiss();
+                addEvidence("IMAGE", photoUri);
+                continueToReport();
+            });
+        }
+        if (btnRetake != null) {
+            btnRetake.setOnClickListener(v -> {
+                dialog.dismiss();
+                launchCameraIntent(false);
+            });
+        }
+        if (btnDiscard != null) {
+            btnDiscard.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        dialog.show();
     }
 
     private void showVideoAddDialog(Uri videoUri) {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_review_media_evidence, null);
+        TextView tvTitle = dialogView.findViewById(R.id.tvMediaDialogTitle);
+        FrameLayout container = dialogView.findViewById(R.id.containerMediaPreview);
+        MaterialButton btnContinue = dialogView.findViewById(R.id.btnDialogContinueReport);
+        MaterialButton btnRetake = dialogView.findViewById(R.id.btnDialogRetake);
+        MaterialButton btnDiscard = dialogView.findViewById(R.id.btnDialogDiscard);
+
+        if (tvTitle != null) tvTitle.setText("Add this video to the report?");
+        if (btnRetake != null) btnRetake.setText("Record Again");
+
         VideoView preview = new VideoView(this);
-        int height = (int) (240 * getResources().getDisplayMetrics().density);
         preview.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, height));
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         MediaController mediaController = new MediaController(this);
         mediaController.setAnchorView(preview);
         preview.setMediaController(mediaController);
+        if (container != null) container.addView(preview);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Add this video to the report?")
-                .setView(preview)
-                .setPositiveButton("Add Video", (d, which) -> addEvidence("VIDEO", videoUri))
-                .setNegativeButton("Record Again", (d, which) -> launchCameraIntent(true))
-                .setNeutralButton("Discard", null)
+                .setView(dialogView)
+                .setCancelable(true)
                 .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        }
+
         dialog.setOnDismissListener(d -> preview.stopPlayback());
+
+        if (btnContinue != null) {
+            btnContinue.setOnClickListener(v -> {
+                dialog.dismiss();
+                addEvidence("VIDEO", videoUri);
+                continueToReport();
+            });
+        }
+        if (btnRetake != null) {
+            btnRetake.setOnClickListener(v -> {
+                dialog.dismiss();
+                launchCameraIntent(true);
+            });
+        }
+        if (btnDiscard != null) {
+            btnDiscard.setOnClickListener(v -> dialog.dismiss());
+        }
+
         dialog.show();
         preview.setVideoURI(videoUri);
         preview.start();
@@ -598,11 +668,12 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
         Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show();
 
         try {
+            ValenciaGlobalIncidentStore.setPendingEvidence(photoBase64, attachedEvidence);
             Intent intent = new Intent(ReportAccidentActivity.this, IncidentLocationActivity.class);
-            intent.putExtra("photo_base64", photoBase64 != null ? photoBase64 : "");
             intent.putExtra("has_video", hasVideo);
-            intent.putExtra("video_uri", videoUri);
-            intent.putExtra("evidence_media_json", attachedEvidence.toString());
+            intent.putExtra("video_uri", videoUri != null ? videoUri : "");
+            intent.putExtra("photo_base64", photoBase64 != null ? photoBase64 : "");
+            intent.putExtra("evidence_media_json", attachedEvidence != null ? attachedEvidence.toString() : "[]");
             if (hasCapturedGps) {
                 intent.putExtra("captured_lat", capturedLat);
                 intent.putExtra("captured_lng", capturedLng);
@@ -612,9 +683,71 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
             startActivity(intent);
             finish();
         } catch (Exception e) {
-            Toast.makeText(this, "Error passing media: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            finish();
+            android.util.Log.e("ReportAccidentActivity", "Error launching IncidentLocationActivity", e);
+            try {
+                Intent fallbackIntent = new Intent(ReportAccidentActivity.this, IncidentLocationActivity.class);
+                startActivity(fallbackIntent);
+                finish();
+            } catch (Exception ex) {
+                finish();
+            }
         }
+    }
+
+    private String inferNearestValenciaBarangay(double lat, double lng) {
+        final Object[][] barangays = new Object[][]{
+                {"Barangay Poblacion", 7.9064, 125.0942},
+                {"Barangay Bagontaas", 7.9438, 125.0967},
+                {"Barangay Lumbo", 7.8825, 125.0853},
+                {"Barangay Hagkol", 7.9032, 125.1095},
+                {"Barangay Guinoyoran", 7.9125, 125.0612},
+                {"Barangay Tongantongan", 7.9261, 125.1210},
+                {"Barangay Batangan", 7.9189, 125.1114},
+                {"Barangay Mailag", 7.9885, 125.0914},
+                {"Barangay Colonia", 7.9650, 125.0975},
+                {"Barangay Kahaponan", 7.8615, 125.1050},
+                {"Barangay Sinayawan", 7.8325, 125.1140},
+                {"Barangay San Isidro", 7.8935, 125.1215},
+                {"Barangay Catumbalon", 7.8690, 125.0680},
+                {"Barangay Nabag-o", 7.9210, 125.1345},
+                {"Barangay Banlag", 7.9500, 125.0500},
+                {"Barangay Botong", 7.8500, 125.1200},
+                {"Barangay Concepcion", 7.8700, 125.1500},
+                {"Barangay Dagat Kidavao", 7.8800, 125.0400},
+                {"Barangay Dingiat", 7.9800, 125.1200},
+                {"Barangay Lumbayao", 7.8900, 125.0700},
+                {"Barangay Lilingayon", 7.8000, 125.0500},
+                {"Barangay Lourdes", 7.9200, 125.0800},
+                {"Barangay Mabuhay", 7.9100, 125.1300},
+                {"Barangay Mount Nebo", 7.9500, 125.0300},
+                {"Barangay New Nongnongan", 7.9600, 125.1100},
+                {"Barangay Pinatilan", 7.9300, 125.0900},
+                {"Barangay San Carlos", 7.9000, 125.1200},
+                {"Barangay Sinabuagan", 7.8200, 125.0900},
+                {"Barangay Sugod", 7.8400, 125.0800},
+                {"Barangay Vintar", 7.9700, 125.0800},
+                {"Barangay Lurugan", 7.8750, 125.1300}
+        };
+        String nearest = "Barangay Poblacion";
+        double bestDist = Double.MAX_VALUE;
+        for (Object[] b : barangays) {
+            double d = haversineMeters(lat, lng, (Double) b[1], (Double) b[2]);
+            if (d < bestDist) {
+                bestDist = d;
+                nearest = (String) b[0];
+            }
+        }
+        return nearest;
+    }
+
+    private double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return 6371000.0 * c;
     }
 
     @Override

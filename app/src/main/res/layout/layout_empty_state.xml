@@ -15,7 +15,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:padding="24dp">
 
         <ImageView
             android:layout_width="44dp"
@@ -42,6 +42,6 @@
             android:gravity="center"
             android:text="New reports and alerts for Valencia City will appear here."
             android:textColor="@color/arms_secondary_text"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

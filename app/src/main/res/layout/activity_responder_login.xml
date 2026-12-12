@@ -12,37 +12,38 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="24dp">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="20dp">
 
         <ImageButton
             android:id="@+id/ibResponderLoginBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="-8dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Back"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/arms_white" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:letterSpacing="0.08"
             android:text="AUTHORIZED STAFF PORTAL"
             android:textColor="#FBBF24"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-medium"
             android:text="Emergency Responder Portal"
             android:textColor="@color/arms_white"
-            android:textSize="23sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
@@ -67,35 +68,14 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="24dp"
-            android:paddingTop="26dp"
-            android:paddingBottom="28dp">
-
-            <!-- Official Verification Policy Banner -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="#FFFBEB"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp"
-                app:strokeColor="#FDE68A"
-                app:strokeWidth="1dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:lineSpacingExtra="2dp"
-                    android:padding="12dp"
-                    android:text="Official Agency Access: Responder Head &amp; Member accounts are provisioned by Super Admin or your Agency Head."
-                    android:textColor="#92400E"
-                    android:textSize="11sp" />
-            </com.google.android.material.card.MaterialCardView>
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp">
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="12dp"
                 app:boxCornerRadiusBottomEnd="14dp"
                 app:boxCornerRadiusBottomStart="14dp"
                 app:boxCornerRadiusTopEnd="14dp"
@@ -104,18 +84,19 @@
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etResponderEmail"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
                     android:hint="Agency Email or Official ID"
                     android:inputType="textEmailAddress"
                     android:textColor="@color/arms_ink"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="2dp"
                 app:boxCornerRadiusBottomEnd="14dp"
                 app:boxCornerRadiusBottomStart="14dp"
                 app:boxCornerRadiusTopEnd="14dp"
@@ -125,11 +106,12 @@
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etResponderPassword"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
                     android:hint="Password"
                     android:inputType="textPassword"
                     android:textColor="@color/arms_ink"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
@@ -137,29 +119,35 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
-                android:layout_marginBottom="20dp"
+                android:layout_marginTop="-10dp"
+                android:layout_marginBottom="12dp"
                 android:background="?attr/selectableItemBackground"
-                android:padding="6dp"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:paddingHorizontal="4dp"
                 android:text="Forgot Password?"
                 android:textColor="@color/arms_navy"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnResponderLoginSubmit"
                 style="@style/Widget.ARMS.Button.Primary"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="44dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="Sign In to Agency Dashboard"
-                android:textSize="15sp"
-                app:cornerRadius="14dp" />
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
 
             <!-- Quick Demo Agency & Admin Accounts -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="28dp"
                 android:layout_marginBottom="8dp"
                 android:letterSpacing="0.06"
                 android:text="QUICK DEMO ACCOUNTS"
@@ -176,46 +164,46 @@
                     android:id="@+id/btnQuickPnp"
                     style="@style/Widget.ARMS.Button.Secondary"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
                     android:text="PNP Head"
                     android:textColor="#1E3A8A"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp" />
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnQuickRedCross"
                     style="@style/Widget.ARMS.Button.Secondary"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:layout_marginHorizontal="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
                     android:text="Red Cross"
                     android:textColor="#B91C1C"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp" />
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnQuickFire"
                     style="@style/Widget.ARMS.Button.Secondary"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
                     android:text="Fire Stn"
                     android:textColor="#C2410C"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp" />
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -228,43 +216,38 @@
                     android:id="@+id/btnQuickMedical"
                     style="@style/Widget.ARMS.Button.Secondary"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:text="Medical"
                     android:textColor="#047857"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp" />
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnQuickSuperAdmin"
                     style="@style/Widget.ARMS.Button.Secondary"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginHorizontal="4dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:text="Super Admin"
                     android:textColor="@color/arms_navy"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp" />
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
             </LinearLayout>
 
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- Bottom Side: Choose Your Authorized Portal (Citizen | Emergency Responder) -->
+            <!-- Bottom Side: Choose Your Authorized Portal -->
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="32dp"
                 android:layout_marginBottom="16dp"
                 android:background="@color/arms_divider" />
 
@@ -275,7 +258,7 @@
                 android:layout_marginBottom="10dp"
                 android:text="Choose Your Authorized Portal"
                 android:textColor="@color/arms_navy"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -287,11 +270,13 @@
                     android:id="@+id/btnChooseCitizenPortal"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="44dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Citizen"
                     android:textColor="@color/arms_navy"
                     android:textSize="12sp"
@@ -304,13 +289,17 @@
                     android:id="@+id/btnChooseResponderPortal"
                     style="@style/Widget.ARMS.Button.Primary"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="44dp"
                     android:layout_marginStart="6dp"
-                    android:layout_weight="1.25"
+                    android:layout_weight="1.45"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Emergency Responder"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
                     app:cornerRadius="12dp" />
             </LinearLayout>
 

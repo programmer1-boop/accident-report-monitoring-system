@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.example.accidentreportandmonitoringsystem.data.repository.AuthRepository;
+import com.example.accidentreportandmonitoringsystem.location.LocationHelper;
 import com.example.accidentreportandmonitoringsystem.notifications.ArmsFirebaseMessagingService;
 import com.example.accidentreportandmonitoringsystem.remote.ApiClient;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
@@ -35,6 +36,8 @@ public class CitizenRegisterActivity extends AppCompatActivity {
     private TextInputEditText etFirstName, etMiddleName, etLastName, etUsername, etPhone, etAddress, etPassword, etConfirmPassword;
     private MaterialButton btnRegisterSubmit;
     private SessionManager sessionManager;
+    private boolean isUpdatingAddressProgrammatically = false;
+    private boolean userManuallyEditedAddress = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,11 +67,26 @@ public class CitizenRegisterActivity extends AppCompatActivity {
         etConfirmPassword = findViewById(R.id.etConfirmPassword);
 
         btnRegisterSubmit = findViewById(R.id.btnRegisterSubmit);
-        MaterialButton btnDetectGpsAddress = findViewById(R.id.btnDetectGpsAddress);
         TextView tvLoginLink = findViewById(R.id.tvLoginLink);
 
-        if (btnDetectGpsAddress != null) {
-            btnDetectGpsAddress.setOnClickListener(v -> detectAndFillGpsAddress());
+        if (tilAddress != null) {
+            tilAddress.setEndIconOnClickListener(v -> detectAndFillGpsAddress());
+        }
+        if (etAddress != null) {
+            etAddress.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    if (!isUpdatingAddressProgrammatically) {
+                        userManuallyEditedAddress = true;
+                    }
+                }
+            });
         }
 
         if (btnRegisterSubmit != null) {
@@ -237,43 +255,96 @@ public class CitizenRegisterActivity extends AppCompatActivity {
     }
 
     private void detectAndFillGpsAddress() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
+        if (!LocationHelper.hasLocationPermission(this)) {
             ActivityCompat.requestPermissions(this,
                     new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 2004);
             return;
         }
-        try {
-            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-            Location loc = null;
-            if (lm != null) {
-                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+        Toast.makeText(this, "📍 Acquiring high-accuracy GPS location...", Toast.LENGTH_SHORT).show();
+        LocationHelper.acquireCurrentLocation(this, (lat, lng, accuracyMeters) -> {
+            String brgy = inferNearestValenciaBarangay(lat, lng);
+            String detected = brgy + ", Valencia City, Bukidnon, Philippines";
+            try {
+                Geocoder geocoder = new Geocoder(this, java.util.Locale.getDefault());
+                java.util.List<Address> list = geocoder.getFromLocation(lat, lng, 1);
+                if (list != null && !list.isEmpty()) {
+                    Address a = list.get(0);
+                    String subLoc = a.getSubLocality();
+                    String thoroughfare = a.getThoroughfare();
+                    if (subLoc != null && !subLoc.trim().isEmpty() && !subLoc.contains("+")) {
+                        detected = (subLoc.toLowerCase().contains("barangay") ? subLoc : "Barangay " + subLoc) + ", Valencia City, Bukidnon";
+                    } else if (thoroughfare != null && !thoroughfare.trim().isEmpty() && !thoroughfare.contains("+")) {
+                        detected = thoroughfare + ", " + brgy + ", Valencia City, Bukidnon";
+                    }
                 }
-                if (loc == null && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            } catch (Exception ignored) {}
+
+            final String finalAddress = detected;
+            runOnUiThread(() -> {
+                if (etAddress != null) {
+                    isUpdatingAddressProgrammatically = true;
+                    etAddress.setText(finalAddress);
+                    isUpdatingAddressProgrammatically = false;
                 }
+                Toast.makeText(CitizenRegisterActivity.this, "📍 GPS Barangay Locked: " + finalAddress, Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
+
+    private String inferNearestValenciaBarangay(double lat, double lng) {
+        final Object[][] barangays = new Object[][]{
+                {"Barangay Poblacion", 7.9064, 125.0942},
+                {"Barangay Bagontaas", 7.9438, 125.0967},
+                {"Barangay Lumbo", 7.8825, 125.0853},
+                {"Barangay Hagkol", 7.9032, 125.1095},
+                {"Barangay Guinoyoran", 7.9125, 125.0612},
+                {"Barangay Tongantongan", 7.9261, 125.1210},
+                {"Barangay Batangan", 7.9189, 125.1114},
+                {"Barangay Mailag", 7.9885, 125.0914},
+                {"Barangay Colonia", 7.9650, 125.0975},
+                {"Barangay Kahaponan", 7.8615, 125.1050},
+                {"Barangay Sinayawan", 7.8325, 125.1140},
+                {"Barangay San Isidro", 7.8935, 125.1215},
+                {"Barangay Catumbalon", 7.8690, 125.0680},
+                {"Barangay Nabag-o", 7.9210, 125.1345},
+                {"Barangay Banlag", 7.9500, 125.0500},
+                {"Barangay Botong", 7.8500, 125.1200},
+                {"Barangay Concepcion", 7.8700, 125.1500},
+                {"Barangay Dagat Kidavao", 7.8800, 125.0400},
+                {"Barangay Dingiat", 7.9800, 125.1200},
+                {"Barangay Lumbayao", 7.8900, 125.0700},
+                {"Barangay Lilingayon", 7.8000, 125.0500},
+                {"Barangay Lourdes", 7.9200, 125.0800},
+                {"Barangay Mabuhay", 7.9100, 125.1300},
+                {"Barangay Mount Nebo", 7.9500, 125.0300},
+                {"Barangay New Nongnongan", 7.9600, 125.1100},
+                {"Barangay Pinatilan", 7.9300, 125.0900},
+                {"Barangay San Carlos", 7.9000, 125.1200},
+                {"Barangay Sinabuagan", 7.8200, 125.0900},
+                {"Barangay Sugod", 7.8400, 125.0800},
+                {"Barangay Vintar", 7.9700, 125.0800},
+                {"Barangay Lurugan", 7.8750, 125.1300}
+        };
+        String nearest = "Barangay Poblacion";
+        double bestDist = Double.MAX_VALUE;
+        for (Object[] b : barangays) {
+            double d = haversineMeters(lat, lng, (Double) b[1], (Double) b[2]);
+            if (d < bestDist) {
+                bestDist = d;
+                nearest = (String) b[0];
             }
-            double lat = loc != null ? loc.getLatitude() : 7.9064;
-            double lng = loc != null ? loc.getLongitude() : 125.0942;
-            String detected = "Barangay Poblacion, Valencia City, Bukidnon";
-            Geocoder geocoder = new Geocoder(this, java.util.Locale.getDefault());
-            java.util.List<Address> list = geocoder.getFromLocation(lat, lng, 1);
-            if (list != null && !list.isEmpty()) {
-                Address a = list.get(0);
-                String brgy = a.getSubLocality();
-                if (brgy != null && !brgy.trim().isEmpty()) {
-                    detected = brgy + ", Valencia City, Bukidnon";
-                } else if (a.getThoroughfare() != null && !a.getThoroughfare().trim().isEmpty()) {
-                    detected = a.getThoroughfare() + ", Valencia City, Bukidnon";
-                }
-            }
-            if (etAddress != null) etAddress.setText(detected);
-            Toast.makeText(this, "📍 Address auto-filled: " + detected, Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            if (etAddress != null) etAddress.setText("Barangay Poblacion, Valencia City, Bukidnon");
-            Toast.makeText(this, "📍 Defaulted to Valencia City, Bukidnon", Toast.LENGTH_SHORT).show();
         }
+        return nearest;
+    }
+
+    private double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return 6371000.0 * c;
     }
 
     @Override

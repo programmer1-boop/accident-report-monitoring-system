@@ -7,18 +7,22 @@
     android:orientation="vertical"
     android:padding="20dp">
 
-    <!-- Emergency Header -->
+    <!-- Emergency Header with Solid Navy Color Banner -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_profile_row_icon"
+        android:backgroundTint="@color/arms_navy"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp">
 
         <FrameLayout
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="@drawable/bg_responder_icon_circle"
-            android:backgroundTint="#FEF2F2">
+            android:backgroundTint="#26FFFFFF">
 
             <ImageView
                 android:layout_width="22dp"
@@ -26,13 +30,13 @@
                 android:layout_gravity="center"
                 android:contentDescription="@string/app_name"
                 android:src="@drawable/ic_shield"
-                app:tint="@color/arms_red" />
+                app:tint="@color/arms_white" />
         </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -40,8 +44,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Review Emergency Report"
-                android:textColor="@color/arms_navy"
-                android:textSize="17sp"
+                android:textColor="@color/arms_white"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -49,75 +53,102 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Confirm scene details before dispatching responders"
-                android:textColor="@color/arms_secondary_text"
+                android:textColor="#CBD5E1"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Structured Summary Card -->
+    <!-- Structured Summary Card with Soft Navy Tint -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:background="@drawable/bg_stepper_neutral"
+        android:backgroundTint="@color/arms_navy_soft"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
-        <!-- Incident Type -->
+        <!-- Important Information Box: Incident Type -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:letterSpacing="0.06"
             android:text="INCIDENT TYPE"
-            android:textColor="@color/arms_secondary_text"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvReviewIncidentType"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Road Accident / Collision"
             android:textColor="@color/arms_navy"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="10dp"
-            android:background="#E2E8F0" />
-
-        <!-- Location & GPS -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:letterSpacing="0.06"
-            android:text="VERIFIED LOCATION &amp; GPS"
-            android:textColor="@color/arms_secondary_text"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_profile_row_icon"
+            android:backgroundTint="@color/arms_white"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
+
+            <TextView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_status_pill"
+                android:backgroundTint="@color/arms_navy_soft"
+                android:gravity="center"
+                android:text="🚨"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvReviewIncidentType"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="Road Accident / Collision"
+                android:textColor="@color/arms_navy"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="12dp"
+            android:background="#CBD5E1" />
+
+        <!-- Important Information Box: Verified Location & GPS -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.06"
+            android:text="VERIFIED LOCATION &amp; GPS"
+            android:textColor="@color/arms_navy"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_profile_row_icon"
+            android:backgroundTint="@color/arms_white"
             android:gravity="top"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:layout_marginTop="2dp"
                 android:contentDescription="@string/app_name"
                 android:src="@drawable/ic_location"
-                app:tint="@color/arms_red" />
+                app:tint="@color/arms_navy" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -127,37 +158,39 @@
                     android:layout_height="wrap_content"
                     android:text="P Valero Street, Barangay Poblacion, Valencia City"
                     android:textColor="@color/arms_navy"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvReviewCoordinates"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:text="GPS: 7.91165, 125.09486 (±10m)"
-                    android:textColor="@color/arms_secondary_text"
-                    android:textSize="11.5sp" />
+                    android:textColor="#1D4ED8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 3-Column Metrics Strip -->
+        <!-- 3-Column Metrics Strip with Distinct Colors -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
+            <!-- Vehicles Card (Soft Blue) -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_profile_row_icon"
-                android:backgroundTint="@color/arms_white"
+                android:backgroundTint="@color/arms_navy_soft"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="8dp">
+                android:paddingVertical="10dp">
 
                 <TextView
                     android:id="@+id/tvReviewVehicles"
@@ -171,11 +204,14 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="Vehicles"
-                    android:textColor="@color/arms_secondary_text"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/arms_navy"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Injured Card (Soft Red/Warning) -->
             <LinearLayout
                 android:id="@+id/boxReviewInjured"
                 android:layout_width="0dp"
@@ -183,28 +219,31 @@
                 android:layout_marginHorizontal="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_profile_row_icon"
-                android:backgroundTint="@color/arms_white"
+                android:backgroundTint="#FEE2E2"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="8dp">
+                android:paddingVertical="10dp">
 
                 <TextView
                     android:id="@+id/tvReviewInjured"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0"
-                    android:textColor="@color/arms_navy"
+                    android:textColor="#991B1B"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="Injured"
-                    android:textColor="@color/arms_secondary_text"
-                    android:textSize="10.5sp" />
+                    android:textColor="#991B1B"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Evidence Card (Soft Green/Success) -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -217,6 +256,16 @@
                 android:paddingHorizontal="4dp"
                 android:paddingVertical="8dp">
 
+                <ImageView
+                    android:id="@+id/ivReviewEvidencePhoto"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_marginBottom="3dp"
+                    android:layout_gravity="center"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    android:contentDescription="Evidence Photo" />
+
                 <TextView
                     android:id="@+id/tvReviewEvidence"
                     android:layout_width="wrap_content"
@@ -225,15 +274,17 @@
                     android:maxLines="1"
                     android:text="Photo"
                     android:textColor="#166534"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="Evidence"
                     android:textColor="#15803D"
-                    android:textSize="10.5sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
@@ -248,47 +299,50 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Primary & Secondary Actions -->
+    <!-- Primary & Colored Action Buttons -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnDialogConfirmSend"
-        style="@style/Widget.ARMS.Button.Emergency"
+        style="@style/Widget.ARMS.Button.Primary"
         android:layout_width="match_parent"
-        android:layout_height="50dp"
+        android:layout_height="48dp"
         android:layout_marginTop="16dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="Confirm &amp; Send Emergency Report"
         android:textSize="14sp"
-        app:cornerRadius="14dp"
+        app:cornerRadius="12dp"
         app:elevation="2dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnDialogSendWithSms"
-        style="@style/Widget.Material3.Button.OutlinedButton"
+        style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="48dp"
         android:layout_marginTop="8dp"
+        android:backgroundTint="#1D4ED8"
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:text="Send Report + SMS Family (ICE)"
-        android:textColor="#1D4ED8"
-        android:textSize="13sp"
+        android:textColor="@color/arms_white"
+        android:textSize="14sp"
         android:textStyle="bold"
-        app:backgroundTint="#EFF6FF"
         app:cornerRadius="12dp"
-        app:strokeColor="#BFDBFE"
-        app:strokeWidth="1.2dp" />
+        app:elevation="2dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnDialogEditReport"
-        style="@style/Widget.Material3.Button.TextButton"
+        style="@style/Widget.ARMS.Button.Secondary"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:text="Edit Details"
-        android:textColor="#475569"
-        android:textSize="13sp"
+        android:textColor="@color/arms_navy"
+        android:textSize="14sp"
         android:textStyle="bold"
-        app:cornerRadius="12dp" />
+        app:cornerRadius="12dp"
+        app:strokeColor="@color/arms_navy"
+        app:strokeWidth="1.2dp" />
 
 </LinearLayout>

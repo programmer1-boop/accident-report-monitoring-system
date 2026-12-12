@@ -171,6 +171,9 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 
         photoBase64 = getIntent().getStringExtra("photo_base64");
+        if (photoBase64 == null || photoBase64.trim().isEmpty()) {
+            photoBase64 = ValenciaGlobalIncidentStore.getPendingPhotoBase64();
+        }
         if (photoBase64 == null) {
             photoBase64 = "";
         }
@@ -179,20 +182,13 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         videoUri = getIntent().getStringExtra("video_uri");
         if (videoUri == null) videoUri = "";
         String evidenceMediaJson = getIntent().getStringExtra("evidence_media_json");
-        if (evidenceMediaJson != null && !evidenceMediaJson.trim().isEmpty()) {
+        if (evidenceMediaJson == null || evidenceMediaJson.trim().isEmpty()) {
+            evidenceMedia = ValenciaGlobalIncidentStore.getPendingEvidenceMedia();
+        } else {
             try {
                 evidenceMedia = new JSONArray(evidenceMediaJson);
-                for (int i = 0; i < evidenceMedia.length(); i++) {
-                    JSONObject item = evidenceMedia.optJSONObject(i);
-                    if (item == null) continue;
-                    if ("VIDEO".equals(item.optString("media_type", ""))) {
-                        hasVideo = true;
-                        if (videoUri.isEmpty()) videoUri = item.optString("uri", "");
-                    }
-                }
             } catch (Exception e) {
-                android.util.Log.e("IncidentLocationActivity", "Invalid attached evidence data.", e);
-                evidenceMedia = new JSONArray();
+                evidenceMedia = ValenciaGlobalIncidentStore.getPendingEvidenceMedia();
             }
         }
 
@@ -1016,14 +1012,23 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                     String amenity = addr.optString("amenity", addr.optString("building", "")).trim();
                     String road = addr.optString("road", addr.optString("highway", "")).trim();
                     String brgy = addr.optString("suburb", addr.optString("village", addr.optString("quarter", addr.optString("neighbourhood", "")))).trim();
+                    if (!brgy.isEmpty()) {
+                        if (!brgy.toLowerCase().contains("barangay")) {
+                            brgy = "Barangay " + brgy;
+                        }
+                    } else {
+                        brgy = inferNearestValenciaBarangay(lat, lng);
+                    }
                     String city = addr.optString("city", addr.optString("town", addr.optString("municipality", ""))).trim();
                     String prov = addr.optString("state", addr.optString("province", addr.optString("county", ""))).trim();
 
                     if (!amenity.isEmpty()) parts.add(amenity);
                     if (!road.isEmpty() && !parts.contains(road)) parts.add(road);
-                    if (!brgy.isEmpty()) parts.add(brgy);
-                    if (!city.isEmpty()) parts.add(city);
-                    if (!prov.isEmpty() && !parts.contains(prov)) parts.add(prov);
+                    if (!parts.contains(brgy)) parts.add(brgy);
+                    if (city.isEmpty()) city = "Valencia City";
+                    if (!parts.contains(city)) parts.add(city);
+                    if (prov.isEmpty()) prov = "Bukidnon";
+                    if (!parts.contains(prov)) parts.add(prov);
 
                     if (!parts.isEmpty()) {
                         return TextUtils.join(", ", parts);
@@ -1052,7 +1057,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 {"Barangay Colonia", 7.9650, 125.0975},
                 {"Barangay Kahaponan", 7.8615, 125.1050},
                 {"Barangay Sinayawan", 7.8325, 125.1140},
-                {"Barangay Laligan", 7.9395, 125.1460},
                 {"Barangay San Isidro", 7.8935, 125.1215},
                 {"Barangay Catumbalon", 7.8690, 125.0680},
                 {"Barangay Nabag-o", 7.9210, 125.1345}
@@ -1199,6 +1203,20 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             boxInjured.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#FEE2E2")));
         }
         if (tvEvidence != null) tvEvidence.setText(mediaSummary);
+
+        android.widget.ImageView ivReviewPhoto = dialogView.findViewById(R.id.ivReviewEvidencePhoto);
+        if (ivReviewPhoto != null && photoBase64 != null && !photoBase64.trim().isEmpty()) {
+            try {
+                byte[] decoded = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
+                if (bmp != null) {
+                    ivReviewPhoto.setImageBitmap(bmp);
+                    ivReviewPhoto.setVisibility(android.view.View.VISIBLE);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
 
         StringBuilder extraBuilder = new StringBuilder();
         if (!extraNotes.isEmpty()) {

@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:background="@color/arms_card_bg"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:padding="20dp">
 
     <!-- Indicator Bar -->
     <View
@@ -19,7 +19,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="20dp"
+        android:layout_marginBottom="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -50,9 +50,11 @@
                 android:id="@+id/sheetTvName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Juan Dela Cruz"
                 android:textColor="@color/arms_navy"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -60,9 +62,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="juan@example.com"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/sheetTvTypeStatus"
@@ -89,7 +93,10 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginBottom="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="View Account Details"
+        android:textSize="14sp"
         app:cornerRadius="12dp" />
 
     <com.google.android.material.button.MaterialButton
@@ -98,7 +105,10 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginBottom="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="Edit Account Information"
+        android:textSize="14sp"
         app:cornerRadius="12dp" />
 
     <com.google.android.material.button.MaterialButton
@@ -107,8 +117,11 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginBottom="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="Deactivate Account"
         android:textColor="@color/arms_red"
+        android:textSize="14sp"
         app:cornerRadius="12dp"
         app:strokeColor="@color/arms_red" />
 
@@ -118,15 +131,19 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginBottom="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="Reset Password"
+        android:textSize="14sp"
         app:cornerRadius="12dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnSheetDelete"
         style="@style/Widget.ARMS.Button.Emergency"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="52dp"
         android:text="Delete Account"
+        android:textSize="14sp"
         app:cornerRadius="12dp" />
 
 </LinearLayout>

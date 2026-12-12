@@ -8,91 +8,83 @@
 
     <!-- Subtle Glass Accents -->
     <View
-        android:layout_width="240dp"
-        android:layout_height="240dp"
+        android:layout_width="220dp"
+        android:layout_height="220dp"
         android:layout_alignParentTop="true"
         android:layout_alignParentEnd="true"
-        android:layout_marginTop="-72dp"
-        android:layout_marginEnd="-72dp"
+        android:layout_marginTop="-64dp"
+        android:layout_marginEnd="-64dp"
         android:background="@drawable/bg_glass_blob" />
 
     <View
-        android:layout_width="180dp"
-        android:layout_height="180dp"
+        android:layout_width="160dp"
+        android:layout_height="160dp"
         android:layout_alignParentStart="true"
         android:layout_centerVertical="true"
-        android:layout_marginStart="-70dp"
+        android:layout_marginStart="-64dp"
         android:background="@drawable/bg_glass_blob" />
 
-    <!-- Upper Brand Hero Area -->
-    <LinearLayout
+    <!-- Upper Brand Hero Area (Scrollable to prevent overlap on compact screens) -->
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_above="@id/layoutBottomPortalSheet"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="28dp">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_status_pill"
-            android:backgroundTint="#1E3A5F"
-            android:letterSpacing="0.1"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="5dp"
-            android:text="CITY OF VALENCIA • BUKIDNON"
-            android:textColor="#7DD3FC"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <ImageView
-            android:layout_width="210dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="@string/app_name"
-            android:src="@drawable/arms_logo" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:text="Accident Reporting &amp; Monitoring"
-            android:textColor="@color/arms_white"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:letterSpacing="0.12"
-            android:text="REPORT • MONITOR • RESPOND"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvWelcomePendingSync"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_status_pill"
-            android:backgroundTint="#FEF3C7"
             android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="8dp"
-            android:text="Pending offline reports awaiting sync — Tap to retry"
-            android:textColor="#92400E"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-    </LinearLayout>
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="20dp">
 
-    <!-- Bottom Side: Choose Your Authorized Portal (2 Buttons -> Opens Login Portal) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_status_pill"
+                android:backgroundTint="#1E3A5F"
+                android:letterSpacing="0.1"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="6dp"
+                android:text="CITY OF VALENCIA • BUKIDNON"
+                android:textColor="#7DD3FC"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="180dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/arms_logo" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:text="Accident Reporting &amp; Monitoring"
+                android:textColor="@color/arms_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:letterSpacing="0.1"
+                android:text="REPORT • MONITOR • RESPOND"
+                android:textColor="#38BDF8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Bottom Side: Edge-to-edge white bottom sheet with indented buttons -->
     <LinearLayout
         android:id="@+id/layoutBottomPortalSheet"
         android:layout_width="match_parent"
@@ -103,8 +95,8 @@
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="24dp"
-        android:paddingTop="26dp"
-        android:paddingBottom="30dp">
+        android:paddingTop="20dp"
+        android:paddingBottom="24dp">
 
         <View
             android:layout_width="40dp"
@@ -118,32 +110,34 @@
             android:gravity="center"
             android:text="Choose Your Authorized Portal"
             android:textColor="@color/arms_navy"
-            android:textSize="18sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="18dp"
             android:gravity="center"
             android:text="Select an option below to open its login portal"
             android:textColor="@color/arms_secondary_text"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <!-- Button 1: Citizen -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSignIn"
             style="@style/Widget.ARMS.Button.Primary"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:text="Citizen"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp"
+            android:text="Citizen Login Portal"
             android:textSize="15sp"
+            android:textStyle="bold"
             app:cornerRadius="14dp"
             app:icon="@drawable/ic_user"
             app:iconGravity="textStart"
             app:iconPadding="10dp"
-            app:iconSize="20dp"
+            app:iconSize="18dp"
             app:iconTint="@color/arms_white" />
 
         <!-- Button 2: Emergency Responder -->
@@ -151,43 +145,46 @@
             android:id="@+id/btnResponderPortal"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
-            android:text="Emergency Responder"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Emergency Responder Portal"
             android:textColor="@color/arms_navy"
             android:textSize="15sp"
             android:textStyle="bold"
             app:cornerRadius="14dp"
-            app:icon="@drawable/ic_shield"
+            app:icon="@drawable/ic_responder_badge"
             app:iconGravity="textStart"
             app:iconPadding="10dp"
-            app:iconSize="20dp"
+            app:iconSize="18dp"
             app:iconTint="@color/arms_navy"
             app:strokeColor="@color/arms_navy"
-            app:strokeWidth="1.5dp" />
+            app:strokeWidth="1.2dp" />
 
-        <!-- Instant Emergency Assistance (No Login Barrier in Panic) -->
+        <!-- Instant Emergency Assistance Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnWelcomeEmergencyHelp"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="48dp"
             android:backgroundTint="#FEF2F2"
-            android:text="🚨 Urgent Emergency? Call Hotlines or Quick SOS"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="🚨 Emergency Hotlines &amp; Quick SOS"
             android:textColor="#B91C1C"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold"
-            app:cornerRadius="12dp" />
+            app:cornerRadius="14dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:gravity="center"
             android:text="24/7 Emergency Response • Valencia City, Bukidnon"
             android:textColor="@color/arms_secondary_text"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
     </LinearLayout>
 
 </RelativeLayout>

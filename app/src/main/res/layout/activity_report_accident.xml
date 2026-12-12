@@ -5,33 +5,43 @@
     android:layout_height="match_parent"
     android:background="@color/arms_background"
     android:fitsSystemWindows="true"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:orientation="vertical">
 
-    <!-- Top Bar -->
+    <!-- Executive Navy Top Bar -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginTop="8dp">
+        android:layout_height="wrap_content"
+        android:background="@color/arms_navy"
+        android:elevation="4dp"
+        android:minHeight="60dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
 
         <ImageButton
             android:id="@+id/ibBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/app_name"
+            android:contentDescription="Back"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back"
-            app:tint="@color/arms_navy" />
+            app:tint="@color/arms_white" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
+            android:layout_centerVertical="true"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="48dp"
+            android:layout_toEndOf="@id/ibBack"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
             android:text="Emergency Media Capture"
-            android:textColor="@color/arms_navy"
-            android:textSize="18sp"
+            android:textColor="@color/arms_white"
+            android:textSize="16sp"
             android:textStyle="bold" />
     </RelativeLayout>
 
@@ -39,124 +49,138 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="12dp"
         android:clipToPadding="false"
         android:fillViewport="true">
 
-        <!-- Capture & Record Evidence Card -->
-        <com.google.android.material.card.MaterialCardView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/arms_card_bg"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="6dp">
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:paddingBottom="32dp">
 
-            <LinearLayout
+            <!-- Capture & Record Evidence Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="24dp">
-
-                <ImageView
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:contentDescription="@string/app_name"
-                    android:src="@drawable/ic_camera"
-                    app:tint="@color/arms_red" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Capture Accident Evidence"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Take a live photo or video of the accident. Your exact GPS location is automatically detected."
-                    android:textAlignment="center"
-                    android:textColor="@color/arms_secondary_text"
-                    android:textSize="13sp" />
-
-                <!-- Live Auto-Detected Accident Location Pill -->
-                <TextView
-                    android:id="@+id/tvLiveCaptureLocationStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_status_pill"
-                    android:backgroundTint="#EFF6FF"
-                    android:gravity="center"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp"
-                    android:text="🛰️ Auto-detecting live accident location..."
-                    android:textColor="#1E3A8A"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <!-- Capture Photo Button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCapturePhotoEvidence"
-                    style="@style/Widget.ARMS.Button.Emergency"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="18dp"
-                    android:text="📸 Capture Live Photo Evidence"
-                    app:cornerRadius="12dp" />
-
-                <!-- Record Video Button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRecordVideoEvidence"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="12dp"
-                    android:text="🎥 Record Live Video Evidence"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="14sp"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/arms_navy" />
-
-                <TextView
-                    android:id="@+id/tvAttachedEvidenceCount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_status_pill"
-                    android:gravity="center"
-                    android:padding="10dp"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
+                app:cardBackgroundColor="@color/arms_card_bg"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="3dp"
+                app:strokeColor="#E2E8F0"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:id="@+id/containerAttachedEvidence"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:gravity="center"
                     android:orientation="vertical"
-                    android:visibility="gone" />
+                    android:padding="24dp">
 
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    <FrameLayout
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:background="@drawable/bg_status_pill"
+                        android:backgroundTint="#EFF6FF">
+
+                        <ImageView
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Camera"
+                            android:src="@drawable/ic_camera"
+                            app:tint="@color/arms_navy" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:gravity="center"
+                        android:text="Capture Accident Evidence"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:text="Take a live photo or video of the accident. Your exact GPS location is automatically detected."
+                        android:textColor="@color/arms_secondary_text"
+                        android:textSize="12sp" />
+
+                    <!-- Live Auto-Detected Accident Location Pill -->
+                    <TextView
+                        android:id="@+id/tvLiveCaptureLocationStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_status_pill"
+                        android:backgroundTint="#EFF6FF"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
+                        android:text="🛰️ Auto-detecting live accident location..."
+                        android:textColor="#1E3A8A"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <!-- Capture Photo Button -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCapturePhotoEvidence"
+                        style="@style/Widget.ARMS.Button.Primary"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="20dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="📸 Capture Live Photo Evidence"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp" />
+
+                    <!-- Record Video Button -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRecordVideoEvidence"
+                        style="@style/Widget.ARMS.Button.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="12dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="🎥 Record Live Video Evidence"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/arms_divider"
+                        app:strokeWidth="1.5dp" />
+
+                    <TextView
+                        android:id="@+id/tvAttachedEvidenceCount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_status_pill"
+                        android:gravity="center"
+                        android:padding="10dp"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/containerAttachedEvidence"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+        </LinearLayout>
     </ScrollView>
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnSkipMediaReport"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#FEF2F2"
-        android:text="Continue to Report"
-        android:textColor="@color/arms_navy"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        app:cornerRadius="12dp" />
 
 </LinearLayout>

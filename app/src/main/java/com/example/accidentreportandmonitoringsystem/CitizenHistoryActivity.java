@@ -177,6 +177,9 @@ public class CitizenHistoryActivity extends AppCompatActivity {
             if (ivThumb != null) {
                 try {
                     if (photoBase64 != null && !photoBase64.trim().isEmpty()) {
+                        ivThumb.setPadding(0, 0, 0, 0);
+                        ivThumb.setImageTintList(null);
+                        ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         byte[] decoded = Base64.decode(photoBase64, Base64.DEFAULT | Base64.NO_WRAP);
                         Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
                         if (bmp != null) {
@@ -202,6 +205,7 @@ public class CitizenHistoryActivity extends AppCompatActivity {
                 intent.putExtra("status", status);
                 intent.putExtra("location", address);
                 intent.putExtra("description", desc);
+                intent.putExtra("photo_base64", photoBase64);
                 startActivity(intent);
             });
 

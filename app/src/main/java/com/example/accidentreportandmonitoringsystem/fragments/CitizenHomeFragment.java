@@ -63,18 +63,6 @@ public class CitizenHomeFragment extends Fragment {
         tvKpiVerified = view.findViewById(R.id.tvCitizenKpiVerified);
         tvKpiResolved = view.findViewById(R.id.tvCitizenKpiResolved);
 
-        MaterialButton btnReportAccident = view.findViewById(R.id.btnCitizenReportAccident);
-        if (btnReportAccident != null) {
-            btnReportAccident.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), CameraCaptureActivity.class)));
-        }
-
-        MaterialButton btnOpenMap = view.findViewById(R.id.btnCitizenOpenAccidentMap);
-        if (btnOpenMap != null) {
-            btnOpenMap.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), AccidentMapActivity.class)));
-        }
-
         View.OnClickListener openMyReportsTab = v -> {
             if (getActivity() instanceof CitizenDashboardActivity) {
                 ((CitizenDashboardActivity) getActivity()).openTab(1);

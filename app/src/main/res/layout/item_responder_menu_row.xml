@@ -37,7 +37,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="12dp"
             android:layout_marginEnd="10dp"
             android:layout_weight="1"
             android:orientation="vertical">
@@ -62,7 +62,7 @@
                 android:maxLines="1"
                 android:text="Review and verify dispatched reports"
                 android:textColor="@color/responder_text_muted"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
@@ -76,7 +76,7 @@
             android:paddingHorizontal="8dp"
             android:text="0"
             android:textColor="@color/arms_navy"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -92,6 +92,6 @@
         android:id="@+id/viewMenuDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginStart="70dp"
+        android:layout_marginStart="68dp"
         android:background="#F1F5F9" />
 </LinearLayout>

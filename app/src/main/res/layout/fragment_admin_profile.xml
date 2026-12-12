@@ -10,31 +10,31 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="48dp">
+        android:paddingBottom="32dp">
 
-        <!-- 1. Profile Header with Navy Background (#142B4A) -->
+        <!-- 1. Profile Header with Navy Background -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/arms_navy"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingTop="32dp"
-            android:paddingBottom="28dp">
+            android:paddingHorizontal="20dp"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp">
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="80dp"
-                android:layout_height="80dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
-                app:cardCornerRadius="40dp"
+                app:cardCornerRadius="38dp"
                 app:cardElevation="4dp"
                 app:strokeColor="#FFFFFF"
                 app:strokeWidth="2dp">
 
                 <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/app_name"
                     android:src="@drawable/ic_user"
@@ -45,20 +45,20 @@
                 android:id="@+id/tvAdminProfileName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:text="System Administrator"
                 android:textColor="@color/arms_white"
-                android:textSize="20sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvAdminProfileEmail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:text="admin@arms.gov.ph"
                 android:textColor="#E2E8F0"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -69,7 +69,7 @@
                 android:paddingVertical="4dp"
                 android:text="SUPER ADMINISTRATOR · ACTIVE"
                 android:textColor="@color/arms_white"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -78,8 +78,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="20dp">
+            android:padding="16dp">
 
             <!-- 2. Personal Information Card -->
             <TextView
@@ -88,13 +87,13 @@
                 android:layout_marginBottom="8dp"
                 android:text="PERSONAL INFORMATION"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
@@ -112,7 +111,8 @@
                         android:layout_height="wrap_content"
                         android:text="Full Name"
                         android:textColor="@color/arms_secondary_text"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
+
                     <TextView
                         android:id="@+id/tvProfileFullName"
                         android:layout_width="wrap_content"
@@ -129,7 +129,8 @@
                         android:layout_height="wrap_content"
                         android:text="Contact Number"
                         android:textColor="@color/arms_secondary_text"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
+
                     <TextView
                         android:id="@+id/tvAdminProfilePhone"
                         android:layout_width="wrap_content"
@@ -146,7 +147,8 @@
                         android:layout_height="wrap_content"
                         android:text="Assigned Jurisdiction"
                         android:textColor="@color/arms_secondary_text"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -165,13 +167,13 @@
                 android:layout_marginBottom="8dp"
                 android:text="ACCOUNT &amp; SECURITY"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
@@ -190,13 +192,18 @@
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
                         android:padding="16dp"
                         android:text="Change Password"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F1F5F9" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#F1F5F9" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -204,7 +211,7 @@
                         android:padding="16dp"
                         android:text="Last Login: Today at 08:00 AM"
                         android:textColor="@color/arms_secondary_text"
-                        android:textSize="13sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -215,13 +222,13 @@
                 android:layout_marginBottom="8dp"
                 android:text="PREFERENCES"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
@@ -238,8 +245,9 @@
                         android:id="@+id/switchAdminPushNotif"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="8dp"
                         android:checked="true"
+                        android:minHeight="48dp"
                         android:text="Push Notifications"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp" />
@@ -248,8 +256,9 @@
                         android:id="@+id/switchAdminEmailNotif"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="8dp"
                         android:checked="true"
+                        android:minHeight="48dp"
                         android:text="Email Notifications"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp" />
@@ -259,6 +268,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:checked="true"
+                        android:minHeight="48dp"
                         android:text="Sound Alerts"
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp" />
@@ -272,13 +282,13 @@
                 android:layout_marginBottom="8dp"
                 android:text="ABOUT ARMS"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
+                android:layout_marginBottom="20dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
@@ -298,6 +308,7 @@
                         android:textColor="@color/arms_navy"
                         android:textSize="14sp"
                         android:textStyle="bold" />
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -315,8 +326,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:text="Logout"
-                android:textSize="15sp"
-                app:cornerRadius="16dp"
+                android:textSize="16sp"
+                app:cornerRadius="14dp"
                 app:elevation="4dp" />
 
         </LinearLayout>
