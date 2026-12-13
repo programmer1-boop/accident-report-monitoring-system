@@ -191,16 +191,7 @@
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingHorizontal="4dp"
-                android:paddingVertical="10dp">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginBottom="6dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_car"
-                    app:tint="#1E3A8A"
-                    android:contentDescription="Vehicles" />
+                android:paddingVertical="12dp">
 
                 <TextView
                     android:id="@+id/tvReviewVehicles"
@@ -208,13 +199,13 @@
                     android:layout_height="wrap_content"
                     android:text="1"
                     android:textColor="#1E3A8A"
-                    android:textSize="14sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="4dp"
                     android:text="Vehicles"
                     android:textColor="#1D4ED8"
                     android:textSize="11sp"
@@ -232,7 +223,8 @@
                 android:backgroundTint="#FEE2E2"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="10dp">
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="12dp">
 
                 <TextView
                     android:id="@+id/tvReviewInjured"
@@ -240,13 +232,13 @@
                     android:layout_height="wrap_content"
                     android:text="0"
                     android:textColor="#991B1B"
-                    android:textSize="16sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="4dp"
                     android:text="Injured"
                     android:textColor="#991B1B"
                     android:textSize="11sp"
