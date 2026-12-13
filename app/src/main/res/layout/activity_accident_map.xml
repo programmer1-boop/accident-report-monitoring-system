@@ -13,8 +13,8 @@
         android:layout_width="match_parent"
         android:layout_height="60dp"
         android:background="@color/arms_navy"
-        android:elevation="4dp"
-        android:paddingHorizontal="12dp">
+        android:elevation="3dp"
+        android:paddingHorizontal="16dp">
 
         <ImageButton
             android:id="@+id/ibAccidentMapBack"
@@ -31,8 +31,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerVertical="true"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
             android:layout_toStartOf="@id/layoutMapHeaderBtns"
             android:layout_toEndOf="@id/ibAccidentMapBack"
             android:orientation="vertical">
@@ -45,18 +45,19 @@
                 android:maxLines="1"
                 android:text="All-Accidents Monitoring Map"
                 android:textColor="@color/arms_white"
-                android:textSize="15.5sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvAccidentMapSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Live Valencia City Incidents &amp; Stations"
                 android:textColor="#E2E8F0"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -76,7 +77,7 @@
                 android:paddingHorizontal="8dp"
                 android:text="Refresh"
                 android:textColor="#7DD3FC"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </RelativeLayout>
@@ -86,9 +87,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/arms_white"
+        android:clipToPadding="false"
         android:elevation="2dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp"
+        android:overScrollMode="never"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
         android:scrollbars="none">
 
         <LinearLayout
@@ -100,80 +103,80 @@
             <TextView
                 android:id="@+id/chipFilterAll"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_status_pill"
                 android:backgroundTint="@color/arms_navy"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="All (0)"
                 android:textColor="@color/arms_white"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/chipFilterPending"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_status_pill"
                 android:backgroundTint="#FFFBEB"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="● Pending (0)"
                 android:textColor="#B45309"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/chipFilterActive"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_status_pill"
                 android:backgroundTint="#FEF2F2"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="● Active (0)"
                 android:textColor="#DC2626"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/chipFilterResolved"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_status_pill"
                 android:backgroundTint="#ECFDF5"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="● Resolved (0)"
                 android:textColor="#15803D"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/chipFilterMyAgency"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="34dp"
                 android:background="@drawable/bg_status_pill"
                 android:backgroundTint="#EFF6FF"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="My Agency"
                 android:textColor="#1D4ED8"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
@@ -195,20 +198,21 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|start"
-            android:layout_margin="8dp"
-            android:background="#EFFFFFFF"
-            android:paddingHorizontal="6dp"
+            android:layout_margin="10dp"
+            android:background="@drawable/bg_responder_pill"
+            android:backgroundTint="#E6FFFFFF"
+            android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
-            android:text="Imagery © Esri, Maxar, Earthstar Geographics"
+            android:text="Imagery © Esri, Maxar"
             android:textColor="#475569"
-            android:textSize="9sp" />
+            android:textSize="10sp" />
 
         <!-- Legend Floating Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|start"
-            android:layout_margin="10dp"
+            android:layout_margin="12dp"
             app:cardBackgroundColor="#F2FFFFFF"
             app:cardCornerRadius="12dp"
             app:cardElevation="3dp"
@@ -225,25 +229,28 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="● Pending  "
+                    android:layout_marginEnd="8dp"
+                    android:text="● Pending"
                     android:textColor="#D97706"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="● Active  "
+                    android:layout_marginEnd="8dp"
+                    android:text="● Active"
                     android:textColor="#DC2626"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="● Resolved  "
+                    android:layout_marginEnd="8dp"
+                    android:text="● Resolved"
                     android:textColor="#16865C"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -251,7 +258,7 @@
                     android:layout_height="wrap_content"
                     android:text="■ Station"
                     android:textColor="#1E3A8A"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -262,6 +269,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_margin="12dp"
+            android:gravity="end"
             android:orientation="vertical">
 
             <com.google.android.material.button.MaterialButton
@@ -269,15 +277,15 @@
                 style="@style/Widget.Material3.Button.ElevatedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
-                android:layout_marginBottom="6dp"
+                android:layout_marginBottom="8dp"
                 android:backgroundTint="@color/arms_white"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="Fit All Pins"
                 android:textColor="@color/arms_navy"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 app:cornerRadius="19dp" />
 
@@ -290,10 +298,10 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="My GPS"
                 android:textColor="#1D4ED8"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 app:cornerRadius="19dp" />
         </LinearLayout>
@@ -334,15 +342,15 @@
                 android:maxLines="1"
                 android:text="Tap an accident or station pin on the map"
                 android:textColor="@color/arms_navy"
-                android:textSize="14.5sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvSelectedPinStatusPill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="3dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
                 android:text="PENDING"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -362,13 +370,13 @@
             android:id="@+id/tvSelectedPinAssignee"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_stepper_neutral"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_location_row"
             android:paddingHorizontal="10dp"
-            android:paddingVertical="6dp"
+            android:paddingVertical="8dp"
             android:text="Assigned Member: Unassigned"
             android:textColor="@color/arms_navy"
-            android:textSize="11.5sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -383,11 +391,14 @@
                 android:id="@+id/btnMapOpenCase"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1.1"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1.15"
                 android:backgroundTint="@color/arms_navy"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="Open Case"
                 android:textColor="@color/arms_white"
                 android:textSize="12sp"
@@ -400,10 +411,13 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="0.95"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="Assign"
                 android:textColor="@color/arms_navy"
                 android:textSize="12sp"
@@ -417,10 +431,13 @@
                 android:id="@+id/btnOpenTurnByTurn"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_weight="1.1"
+                android:layout_weight="1.15"
                 android:backgroundTint="#1D4ED8"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="Navigate"
                 android:textColor="@color/arms_white"
                 android:textSize="12sp"

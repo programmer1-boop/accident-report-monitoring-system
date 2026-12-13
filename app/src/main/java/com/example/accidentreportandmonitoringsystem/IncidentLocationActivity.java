@@ -139,8 +139,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
     private Runnable navSimRunnable;
     private android.speech.tts.TextToSpeech navTts;
 
-    private View rlMapTopBar, cardNavBanner, cardNavPanel, layoutMapNavControls;
-    private TextView tvNavTurnIcon, tvNavStepDistance, tvNavInstruction, tvNavNextStep, btnToggleNavVoice;
+    private View rlMapTopBar, cardNavPanel, layoutMapNavControls;
+    private TextView btnToggleNavVoice;
     private TextView tvNavEta, tvNavDistanceArrival, tvNavDestination;
     private MaterialButton btnStartNavigation, btnViewAllSteps, btnRecenterNav, btnSimulateNav, btnNavMarkOnScene, btnOpenGoogleMaps;
     private TextInputEditText etQuickDetails;
@@ -202,7 +202,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         View cardBottomPanel = findViewById(R.id.cardBottomPanel);
         rlMapTopBar = findViewById(R.id.rlMapTopBar);
-        cardNavBanner = findViewById(R.id.cardNavBanner);
         cardNavPanel = findViewById(R.id.cardNavPanel);
         layoutMapNavControls = findViewById(R.id.layoutMapNavControls);
         cardAutoLocHud = findViewById(R.id.cardAutoLocHud);
@@ -210,10 +209,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         tvHudAutoLocText = findViewById(R.id.tvHudAutoLocText);
         tvRouteInfoBadge = findViewById(R.id.tvRouteInfoBadge);
 
-        tvNavTurnIcon = findViewById(R.id.tvNavTurnIcon);
-        tvNavStepDistance = findViewById(R.id.tvNavStepDistance);
-        tvNavInstruction = findViewById(R.id.tvNavInstruction);
-        tvNavNextStep = findViewById(R.id.tvNavNextStep);
         btnToggleNavVoice = findViewById(R.id.btnToggleNavVoice);
         tvNavEta = findViewById(R.id.tvNavEta);
         tvNavDistanceArrival = findViewById(R.id.tvNavDistanceArrival);
@@ -783,8 +778,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
                 updateBottomNavSummary(finalDist, finalDur);
                 if (getIntent().getBooleanExtra("auto_start_navigation", false) && !isNavigating) {
                     startTurnByTurnNavigation();
-                } else if (isNavigating) {
-                    updateActiveTurnBanner();
                 }
 
                 renderNativeRoadRouteOnMap(routePolylinePoints, finalInfo, isNavigating);
@@ -1486,7 +1479,7 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         if (btnToggleNavVoice != null) {
             btnToggleNavVoice.setOnClickListener(v -> {
                 isVoiceMuted = !isVoiceMuted;
-                btnToggleNavVoice.setText(isVoiceMuted ? "🔇" : "🔊");
+                btnToggleNavVoice.setText(isVoiceMuted ? "🔇 Voice" : "🔊 Voice");
                 if (isVoiceMuted && navTts != null) {
                     navTts.stop();
                 }
@@ -1519,7 +1512,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         currentStepIndex = 0;
 
         if (rlMapTopBar != null) rlMapTopBar.setVisibility(View.GONE);
-        if (cardNavBanner != null) cardNavBanner.setVisibility(View.VISIBLE);
         if (layoutMapNavControls != null) layoutMapNavControls.setVisibility(View.VISIBLE);
         if (tvRouteInfoBadge != null) tvRouteInfoBadge.setVisibility(View.GONE);
 
@@ -1532,7 +1524,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
             osmMapView.getController().animateTo(new GeoPoint(activeStartLat, activeStartLng), 18.0, 450L);
         }
 
-        updateActiveTurnBanner();
         if (!navSteps.isEmpty()) {
             speakInstruction("Starting navigation. " + navSteps.get(0).instruction);
         } else {
@@ -1550,7 +1541,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         if (navTts != null) navTts.stop();
 
         if (rlMapTopBar != null) rlMapTopBar.setVisibility(View.VISIBLE);
-        if (cardNavBanner != null) cardNavBanner.setVisibility(View.GONE);
         if (layoutMapNavControls != null) layoutMapNavControls.setVisibility(View.GONE);
 
         if (btnStartNavigation != null) {
@@ -1583,31 +1573,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         }
     }
 
-    private void updateActiveTurnBanner() {
-        if (navSteps.isEmpty()) {
-            if (tvNavTurnIcon != null) tvNavTurnIcon.setText("↑");
-            if (tvNavStepDistance != null) tvNavStepDistance.setText("Navigating");
-            if (tvNavInstruction != null) tvNavInstruction.setText("Follow blue route to accident");
-            if (tvNavNextStep != null) tvNavNextStep.setText("Valencia City, Bukidnon");
-            return;
-        }
-
-        int idx = Math.min(currentStepIndex, navSteps.size() - 1);
-        NavStep cur = navSteps.get(idx);
-        if (tvNavTurnIcon != null) tvNavTurnIcon.setText(cur.turnIcon);
-        if (tvNavStepDistance != null) tvNavStepDistance.setText(formatDistanceShort(cur.distanceMeters));
-        if (tvNavInstruction != null) tvNavInstruction.setText(cur.instruction);
-
-        if (tvNavNextStep != null) {
-            if (idx + 1 < navSteps.size()) {
-                NavStep next = navSteps.get(idx + 1);
-                tvNavNextStep.setText("Then: " + next.instruction);
-            } else {
-                tvNavNextStep.setText("Destination ahead — Valencia City");
-            }
-        }
-    }
-
     private void updateNavigationProgress(double curLat, double curLng) {
         activeStartLat = curLat;
         activeStartLng = curLng;
@@ -1616,10 +1581,6 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
 
         double distToDest = haversineMeters(curLat, curLng, targetIncidentLat, targetIncidentLng);
         if (distToDest <= 30.0) {
-            if (tvNavTurnIcon != null) tvNavTurnIcon.setText("🏁");
-            if (tvNavStepDistance != null) tvNavStepDistance.setText("0 m");
-            if (tvNavInstruction != null) tvNavInstruction.setText("You have arrived at the accident location");
-            if (tvNavNextStep != null) tvNavNextStep.setText("Mark yourself On Scene when ready");
             if (tvNavEta != null) tvNavEta.setText("Arrived");
             if (tvNavDistanceArrival != null) tvNavDistanceArrival.setText("0 m remaining");
             speakInstruction("You have arrived at the accident location.");
@@ -1630,12 +1591,8 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         if (currentStepIndex + 1 < navSteps.size()) {
             NavStep nextStep = navSteps.get(currentStepIndex + 1);
             double distToNext = haversineMeters(curLat, curLng, nextStep.lat, nextStep.lng);
-            if (tvNavStepDistance != null) {
-                tvNavStepDistance.setText("In " + formatDistanceShort(distToNext));
-            }
             if (distToNext <= 35.0) {
                 currentStepIndex++;
-                updateActiveTurnBanner();
                 speakInstruction(navSteps.get(currentStepIndex).instruction);
             }
         }

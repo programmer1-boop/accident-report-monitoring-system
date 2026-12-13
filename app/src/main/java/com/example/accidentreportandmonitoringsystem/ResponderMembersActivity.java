@@ -269,12 +269,13 @@ public class ResponderMembersActivity extends AppCompatActivity {
 
         LayoutInflater inflater = LayoutInflater.from(this);
         for (JSONObject m : merged) {
-            View card = inflater.inflate(R.layout.item_recent_report, containerAgencyRoster, false);
-            ImageView ivThumb = card.findViewById(R.id.ivReportThumb);
-            TextView tvName = card.findViewById(R.id.tvReportRef);
-            TextView tvRank = card.findViewById(R.id.tvReportStatus);
-            TextView tvEmail = card.findViewById(R.id.tvReportLocation);
-            TextView tvHint = card.findViewById(R.id.tvReportTime);
+            View card = inflater.inflate(R.layout.item_responder_member, containerAgencyRoster, false);
+            View flAvatarBg = card.findViewById(R.id.flMemberAvatarBg);
+            ImageView ivRoleIcon = card.findViewById(R.id.ivMemberRoleIcon);
+            TextView tvName = card.findViewById(R.id.tvMemberName);
+            TextView tvRank = card.findViewById(R.id.tvMemberRankPill);
+            TextView tvEmail = card.findViewById(R.id.tvMemberEmail);
+            TextView tvHint = card.findViewById(R.id.tvMemberAssignHint);
 
             String mId = m.optString("id", "");
             String name = m.optString("full_name", m.optString("name", "Agency Officer"));
@@ -282,9 +283,15 @@ public class ResponderMembersActivity extends AppCompatActivity {
             String rank = m.optString("responder_rank", "MEMBER").toUpperCase(Locale.ROOT);
             boolean isHead = "HEAD".equals(rank);
 
-            if (ivThumb != null) {
-                ivThumb.setImageResource(isHead ? R.drawable.ic_shield : R.drawable.ic_user);
-                ivThumb.setColorFilter(agencyConfig.primaryColor);
+            if (flAvatarBg != null) {
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(isHead ? agencyConfig.primaryColor : agencyConfig.softSurfaceColor);
+                flAvatarBg.setBackground(circle);
+            }
+            if (ivRoleIcon != null) {
+                ivRoleIcon.setImageResource(isHead ? R.drawable.ic_shield : R.drawable.ic_user);
+                ivRoleIcon.setColorFilter(isHead ? Color.WHITE : agencyConfig.primaryColor);
             }
             if (tvName != null) tvName.setText(name);
             if (tvRank != null) {

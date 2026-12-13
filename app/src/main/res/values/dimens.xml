@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="screen_padding">16dp</dimen>
-    <dimen name="card_corner_radius">12dp</dimen>
-    <dimen name="button_height">54dp</dimen>
+    <dimen name="card_corner_radius">16dp</dimen>
+    <dimen name="button_height">48dp</dimen>
     <dimen name="elevation_card">2dp</dimen>
+
+    <!-- Strict 4-Step Responder Typography Scale (10 / 12 / 14 / 16sp) -->
+    <dimen name="text_size_xs">10sp</dimen>
+    <dimen name="text_size_sm">12sp</dimen>
+    <dimen name="text_size_md">14sp</dimen>
+    <dimen name="text_size_lg">16sp</dimen>
+
+    <!-- Standardized Responder Spacing Rhythm -->
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_sm">8dp</dimen>
+    <dimen name="space_md">12dp</dimen>
+    <dimen name="space_lg">16dp</dimen>
+    <dimen name="space_xl">24dp</dimen>
 </resources>

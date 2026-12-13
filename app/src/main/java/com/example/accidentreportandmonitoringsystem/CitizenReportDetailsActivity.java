@@ -143,7 +143,9 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
     private void setupEvidenceMedia(boolean hasVideo, String videoUri, JSONObject storedReport, JSONArray intentMedia) {
         com.google.android.material.button.MaterialButton btnPlayVideo = findViewById(R.id.btnPlayCitizenVideo);
         TextView tvVideoUnavailable = findViewById(R.id.tvCitizenVideoUnavailable);
+        TextView tvEvidenceTitle = findViewById(R.id.tvUploadedEvidenceTitle);
         LinearLayout additionalMediaActions = findViewById(R.id.layoutAdditionalEvidenceActions);
+        if (tvEvidenceTitle != null) tvEvidenceTitle.setVisibility(View.GONE);
         if (additionalMediaActions != null) additionalMediaActions.removeAllViews();
 
         JSONArray mediaItems = storedReport != null ? storedReport.optJSONArray("evidence_media") : null;
@@ -163,6 +165,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
             if (tvVideoUnavailable != null) {
                 tvVideoUnavailable.setVisibility(hasVideo && !hasPlayableUri ? View.VISIBLE : View.GONE);
             }
+            if (tvEvidenceTitle != null && hasVideo) tvEvidenceTitle.setVisibility(View.VISIBLE);
             return;
         }
 
@@ -200,6 +203,9 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
         }
         if (additionalMediaActions != null) {
             additionalMediaActions.setVisibility(additionalMediaActions.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+        }
+        if (tvEvidenceTitle != null && (hasVideo || mediaItems.length() > 0)) {
+            tvEvidenceTitle.setVisibility(View.VISIBLE);
         }
     }
 
@@ -455,9 +461,11 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
     private void loadEvidencePhotoAsync(String reference, final String fallbackImageUrl) {
         final ImageView ivEvidencePhoto = findViewById(R.id.ivEvidencePhoto);
         final View cardEvidenceCard = findViewById(R.id.cardEvidenceCard);
+        final View tvEvidenceTitle = findViewById(R.id.tvUploadedEvidenceTitle);
 
         if (ivEvidencePhoto != null) ivEvidencePhoto.setVisibility(View.GONE);
         if (cardEvidenceCard != null) cardEvidenceCard.setVisibility(View.GONE);
+        if (tvEvidenceTitle != null) tvEvidenceTitle.setVisibility(View.GONE);
 
         if (reference == null || reference.trim().isEmpty()) return;
 
@@ -490,6 +498,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
                             if (cardEvidenceCard != null) {
                                 cardEvidenceCard.setVisibility(View.VISIBLE);
                             }
+                            if (tvEvidenceTitle != null) tvEvidenceTitle.setVisibility(View.VISIBLE);
                         });
                         return;
                     }
@@ -507,6 +516,7 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
                             if (cardEvidenceCard != null) {
                                 cardEvidenceCard.setVisibility(View.VISIBLE);
                             }
+                            if (tvEvidenceTitle != null) tvEvidenceTitle.setVisibility(View.VISIBLE);
                         }
 
                         @Override

@@ -28,7 +28,6 @@ import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncide
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderMemberAssignmentHelper;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -51,7 +50,6 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
     private TextView stepDot1, stepDot2, stepDot3, stepDot4, stepDot5;
     private View stepLine1, stepLine2, stepLine3, stepLine4;
     private MaterialButton btnSmartNextStep, btnAccept, btnEnRoute, btnOnScene, btnResolve;
-    private MaterialCheckBox cb1, cb2, cb3, cb4;
     private TextInputEditText etResponderNotes;
     private LinearLayout containerSavedNotes;
     private androidx.activity.result.ActivityResultLauncher<Intent> resolutionPhotoLauncher;
@@ -168,7 +166,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
             tvInjured.setTextColor(Color.parseColor(injured > 0 ? "#B91C1C" : "#142B4A"));
         }
         if (layoutInjuredBox != null) {
-            layoutInjuredBox.setBackgroundColor(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F8FAFC"));
+            layoutInjuredBox.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F8FAFC")));
         }
         if (tvDesc != null && description != null && !description.trim().isEmpty()) {
             tvDesc.setText(description);
@@ -216,7 +214,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         setupMemberAssignmentPanel(stored);
         setupAgencySpecificPanels();
         setupStatusProgressionButtons();
-        setupChecklistAndNotes();
+        setupNotes();
         setupDeclineCard();
 
         updateLifecycleVisuals();
@@ -275,13 +273,13 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         if (!memberName.isEmpty()) {
             boolean isMe = memberName.equalsIgnoreCase(sessionManager.getUserName());
             tvAssignedMember.setText(isMe ? "★ Assigned to You: " + memberName : "Assigned Member: " + memberName);
-            tvAssignedMember.setBackgroundColor(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF"));
+            tvAssignedMember.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF")));
             tvAssignedMember.setTextColor(Color.parseColor(isMe ? "#166534" : "#1E3A8A"));
         } else {
             tvAssignedMember.setText(sessionManager.isAgencyHead()
                     ? "No field member assigned yet — tap Assign Member below"
                     : "Assigned Member: Unassigned (awaiting Head Account assignment)");
-            tvAssignedMember.setBackgroundColor(Color.parseColor("#F8FAFC"));
+            tvAssignedMember.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F8FAFC")));
             tvAssignedMember.setTextColor(Color.parseColor("#475569"));
         }
     }
@@ -455,21 +453,13 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         finish();
     }
 
-    private void setupChecklistAndNotes() {
-        TextView tvChecklistTitle = findViewById(R.id.tvChecklistTitle);
+    private void setupNotes() {
         TextView tvNotesTitle = findViewById(R.id.tvNotesSectionTitle);
         TextInputLayout tilFieldNotes = findViewById(R.id.tilFieldNotes);
         etResponderNotes = findViewById(R.id.etResponderNotes);
         MaterialButton btnSaveNote = findViewById(R.id.btnSaveResponderNote);
         containerSavedNotes = findViewById(R.id.containerSavedNotes);
         LinearLayout containerQuickChips = findViewById(R.id.containerQuickNoteChips);
-
-        cb1 = findViewById(R.id.cbAgencyTask1);
-        cb2 = findViewById(R.id.cbAgencyTask2);
-        cb3 = findViewById(R.id.cbAgencyTask3);
-        cb4 = findViewById(R.id.cbAgencyTask4);
-
-        if (tvChecklistTitle != null) tvChecklistTitle.setText(agencyConfig.agencyCode + " Operational Checklist");
         if (tvNotesTitle != null) tvNotesTitle.setText(agencyConfig.notesSectionTitle);
         if (tilFieldNotes != null) tilFieldNotes.setHint(agencyConfig.notesHint);
         if (btnSaveNote != null) btnSaveNote.setBackgroundTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
@@ -481,7 +471,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
             for (String tpl : quickTemplates) {
                 TextView chip = new TextView(this);
                 chip.setText("+ " + tpl);
-                chip.setTextSize(11f);
+                chip.setTextSize(12f);
                 chip.setTextColor(agencyConfig.primaryColor);
                 chip.setPadding((int) (12 * density), (int) (6 * density), (int) (12 * density), (int) (6 * density));
                 GradientDrawable bg = new GradientDrawable();
@@ -493,7 +483,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                 );
-                lp.setMarginEnd((int) (6 * density));
+                lp.setMarginEnd((int) (8 * density));
                 chip.setLayoutParams(lp);
                 chip.setOnClickListener(v -> {
                     sessionManager.appendResponderNote(incidentRef, agencyConfig.agencyCode, sessionManager.getUserName(), tpl);
@@ -502,17 +492,6 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                     Toast.makeText(this, "✓ Quick note logged: " + tpl, Toast.LENGTH_SHORT).show();
                 });
                 containerQuickChips.addView(chip);
-            }
-        }
-
-        MaterialCheckBox[] boxes = new MaterialCheckBox[]{cb1, cb2, cb3, cb4};
-        JSONObject savedChecks = sessionManager.getResponderChecklist(incidentRef, agencyConfig.agencyCode);
-        for (int i = 0; i < boxes.length; i++) {
-            if (boxes[i] != null && i < agencyConfig.checklistItems.length) {
-                boxes[i].setText(agencyConfig.checklistItems[i]);
-                boxes[i].setChecked(savedChecks.optBoolean("c" + (i + 1), false));
-                boxes[i].setButtonTintList(ColorStateList.valueOf(agencyConfig.primaryColor));
-                boxes[i].setOnCheckedChangeListener((buttonView, isChecked) -> persistChecklist());
             }
         }
 
@@ -565,17 +544,6 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                 "En route to Valencia Medical Center",
                 "Minor injury treated on scene"
         };
-    }
-
-    private void persistChecklist() {
-        sessionManager.saveResponderChecklist(
-                incidentRef,
-                agencyConfig.agencyCode,
-                cb1 != null && cb1.isChecked(),
-                cb2 != null && cb2.isChecked(),
-                cb3 != null && cb3.isChecked(),
-                cb4 != null && cb4.isChecked()
-        );
     }
 
     private void renderSavedNotes() {
@@ -633,7 +601,7 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
         if (mergedNotes.length() == 0) {
             TextView tvNone = new TextView(this);
             tvNone.setText("No field notes recorded yet for this case.");
-            tvNone.setTextColor(Color.parseColor("#94A3B8"));
+            tvNone.setTextColor(Color.parseColor("#64748B"));
             tvNone.setTextSize(12f);
             containerSavedNotes.addView(tvNone);
             return;
@@ -665,13 +633,13 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
                     + entry.optString("author", "Officer") + " • "
                     + entry.optString("timestamp", "Just now"));
             tvMeta.setTextColor(agencyConfig.primaryColor);
-            tvMeta.setTextSize(11f);
+            tvMeta.setTextSize(10f);
             tvMeta.setTypeface(tvMeta.getTypeface(), android.graphics.Typeface.BOLD);
 
             TextView tvBody = new TextView(this);
             tvBody.setText(entry.optString("note", ""));
             tvBody.setTextColor(Color.parseColor("#1E293B"));
-            tvBody.setTextSize(13f);
+            tvBody.setTextSize(12f);
             tvBody.setPadding(0, (int) (4 * d), 0, 0);
 
             noteBox.addView(tvMeta);
@@ -785,17 +753,17 @@ public class ResponderStatusUpdateActivity extends AppCompatActivity {
     private void styleStepButton(MaterialButton btn, String baseLabel, boolean completed, boolean isNext, int activeTint) {
         if (btn == null) return;
         if (completed) {
-            btn.setText("✓  " + baseLabel);
-            btn.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#E2E8F0")));
-            btn.setTextColor(Color.parseColor("#334155"));
+            btn.setText("✓ " + baseLabel);
+            btn.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#DCFCE7")));
+            btn.setTextColor(Color.parseColor("#166534"));
         } else if (isNext) {
             btn.setText(baseLabel);
             btn.setBackgroundTintList(ColorStateList.valueOf(activeTint));
             btn.setTextColor(Color.WHITE);
         } else {
             btn.setText(baseLabel);
-            btn.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#334155")));
-            btn.setTextColor(Color.WHITE);
+            btn.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F1F5F9")));
+            btn.setTextColor(Color.parseColor("#334155"));
         }
     }
 

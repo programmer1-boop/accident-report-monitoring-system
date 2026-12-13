@@ -238,6 +238,9 @@ public class ResponderDashboardActivity extends AppCompatActivity {
                 .setView(dialogView)
                 .setCancelable(true)
                 .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        }
 
         if (container != null) {
             container.removeAllViews();
@@ -282,7 +285,7 @@ public class ResponderDashboardActivity extends AppCompatActivity {
                         : "No active emergency reports assigned to your account.");
                 tvEmpty.setTextColor(Color.parseColor("#64748B"));
                 tvEmpty.setPadding(8, 24, 8, 24);
-                tvEmpty.setTextSize(13f);
+                tvEmpty.setTextSize(12f);
                 container.addView(tvEmpty);
             }
         }

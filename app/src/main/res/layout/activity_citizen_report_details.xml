@@ -40,54 +40,6 @@
                 android:textStyle="bold" />
         </RelativeLayout>
 
-        <!-- Banner Evidence Image Preview Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardEvidenceCard"
-            android:layout_width="match_parent"
-            android:layout_height="220dp"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/arms_navy"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp">
-
-            <ImageView
-                android:id="@+id/ivEvidencePhoto"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/app_name"
-                android:scaleType="centerCrop" />
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPlayCitizenVideo"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="10dp"
-            android:text="Play Accident Video"
-            android:visibility="gone"
-            app:cornerRadius="12dp" />
-
-        <TextView
-            android:id="@+id/tvCitizenVideoUnavailable"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_status_pill"
-            android:gravity="center"
-            android:padding="12dp"
-            android:text="Video was recorded, but is not available on this device."
-            android:textColor="@color/arms_secondary_text"
-            android:textSize="13sp"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/layoutAdditionalEvidenceActions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone" />
-
         <!-- Incident Header Info -->
         <TextView
             android:id="@+id/tvDetailTitle"
@@ -485,6 +437,64 @@
                 app:cornerRadius="12dp"
                 app:strokeColor="#BFDBFE" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvUploadedEvidenceTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Uploaded Evidence"
+            android:textColor="@color/arms_navy"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardEvidenceCard"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="8dp"
+            app:cardBackgroundColor="@color/arms_navy"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="2dp">
+
+            <ImageView
+                android:id="@+id/ivEvidencePhoto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/app_name"
+                android:scaleType="centerCrop" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPlayCitizenVideo"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:text="Play Accident Video"
+            android:visibility="gone"
+            app:cornerRadius="12dp" />
+
+        <TextView
+            android:id="@+id/tvCitizenVideoUnavailable"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_status_pill"
+            android:gravity="center"
+            android:padding="12dp"
+            android:text="Video was recorded, but is not available on this device."
+            android:textColor="@color/arms_secondary_text"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/layoutAdditionalEvidenceActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
         <!-- Responder Proof of Resolution Photo Card (Shown when responder attaches scene-cleared photo) -->
         <com.google.android.material.card.MaterialCardView

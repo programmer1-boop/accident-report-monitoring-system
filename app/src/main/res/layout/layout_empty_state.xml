@@ -15,11 +15,11 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:padding="24dp">
 
         <ImageView
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:contentDescription="Empty"
             android:src="@drawable/ic_shield"
             app:tint="@color/arms_secondary_text" />
@@ -29,6 +29,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:gravity="center"
             android:text="Nothing Pending"
             android:textColor="@color/arms_navy"
             android:textSize="16sp"
@@ -40,8 +41,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
+            android:lineSpacingExtra="2dp"
             android:text="New reports and alerts for Valencia City will appear here."
             android:textColor="@color/arms_secondary_text"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

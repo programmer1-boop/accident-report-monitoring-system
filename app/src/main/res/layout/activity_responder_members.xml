@@ -13,10 +13,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/responder_pnp_primary"
-        android:elevation="4dp"
+        android:elevation="3dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="16dp"
         android:paddingVertical="14dp">
 
         <ImageButton
@@ -32,14 +32,15 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.08"
-                android:text="AGENCY HEAD • ROSTER MANAGEMENT"
+                android:letterSpacing="0.06"
+                android:text="AGENCY HEAD • ROSTER"
                 android:textColor="#E2E8F0"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -49,9 +50,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Team Members &amp; Accounts"
                 android:textColor="@color/arms_white"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -60,12 +63,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_status_pill"
-            android:backgroundTint="#33FFFFFF"
+            android:backgroundTint="#2EFFFFFF"
             android:paddingHorizontal="10dp"
             android:paddingVertical="4dp"
-            android:text="0 Members"
+            android:text="0 Officers"
             android:textColor="@color/arms_white"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -75,7 +78,11 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:padding="16dp">
+        android:overScrollMode="never"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="28dp"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -86,7 +93,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="18dp"
+                android:layout_marginBottom="20dp"
                 app:cardBackgroundColor="@color/arms_card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
@@ -105,14 +112,14 @@
                         android:letterSpacing="0.06"
                         android:text="CREATE AGENCY ACCOUNT"
                         android:textColor="@color/arms_secondary_text"
-                        android:textSize="11sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvCreateMemberSubtitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="4dp"
                         android:layout_marginBottom="14dp"
                         android:text="Provision a verified Member or Head account for your agency."
                         android:textColor="@color/arms_body"
@@ -226,7 +233,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:text="Create Agency Account"
-                        android:textSize="14sp" />
+                        android:textSize="14sp"
+                        app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -238,7 +246,7 @@
                 android:letterSpacing="0.06"
                 android:text="ACTIVE AGENCY ROSTER"
                 android:textColor="@color/arms_secondary_text"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <LinearLayout
