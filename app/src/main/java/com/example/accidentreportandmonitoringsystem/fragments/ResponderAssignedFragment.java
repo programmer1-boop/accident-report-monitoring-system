@@ -346,27 +346,25 @@ public class ResponderAssignedFragment extends Fragment {
         if (tvPeople != null) tvPeople.setText("People: " + people);
         if (tvInjured != null) {
             tvInjured.setText("Injured: " + injured);
-            tvInjured.setBackgroundColor(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F1F5F9"));
+            tvInjured.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F1F5F9")));
             tvInjured.setTextColor(Color.parseColor(injured > 0 ? "#B91C1C" : "#334155"));
         }
 
         if (tvAssigned != null) {
             String assignedUnits = rep.optString("assigned_responders", "").trim();
-            tvAssigned.setText("Assigned Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
+            tvAssigned.setText("Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
         }
 
         if (tvAssignedMemberBadge != null) {
             String memberName = ResponderMemberAssignmentHelper.extractAssignedMemberName(rep, sessionManager, agencyConfig.agencyCode);
             if (!memberName.isEmpty()) {
                 boolean isMe = memberName.equalsIgnoreCase(sessionManager.getUserName());
-                tvAssignedMemberBadge.setText(isMe ? "★ Assigned to You: " + memberName : "Assigned Member: " + memberName);
-                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF"));
+                tvAssignedMemberBadge.setText(isMe ? "★ You: " + memberName : memberName);
+                tvAssignedMemberBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF")));
                 tvAssignedMemberBadge.setTextColor(Color.parseColor(isMe ? "#166534" : "#1E3A8A"));
             } else {
-                tvAssignedMemberBadge.setText(sessionManager.isAgencyHead()
-                        ? "Assigned Member: Unassigned (Tap Assign)"
-                        : "Assigned Member: Unassigned");
-                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor("#F1F5F9"));
+                tvAssignedMemberBadge.setText(sessionManager.isAgencyHead() ? "Unassigned • Assign" : "Unassigned");
+                tvAssignedMemberBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F1F5F9")));
                 tvAssignedMemberBadge.setTextColor(Color.parseColor("#475569"));
             }
         }

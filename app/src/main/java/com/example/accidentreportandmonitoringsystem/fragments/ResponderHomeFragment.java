@@ -60,7 +60,6 @@ public class ResponderHomeFragment extends Fragment {
     private MaterialCardView[] kpiCards;
     private TextView[] kpiLabels;
     private TextView[] kpiCounts;
-    private ImageView[] kpiIcons;
 
     // Head Responder All-Accidents Monitoring Map Views
     private View cardHeadMonitoringMap;
@@ -127,13 +126,6 @@ public class ResponderHomeFragment extends Fragment {
                 view.findViewById(R.id.tvKpiCount3),
                 view.findViewById(R.id.tvKpiCount4)
         };
-        kpiIcons = new ImageView[]{
-                view.findViewById(R.id.ivKpiIcon1),
-                view.findViewById(R.id.ivKpiIcon2),
-                view.findViewById(R.id.ivKpiIcon3),
-                view.findViewById(R.id.ivKpiIcon4)
-        };
-
         cardHeadMonitoringMap = view.findViewById(R.id.cardHeadMonitoringMap);
         flHeadMapBadge = view.findViewById(R.id.flHeadMapBadge);
         ivHeadMapBadgeIcon = view.findViewById(R.id.ivHeadMapBadgeIcon);
@@ -150,6 +142,7 @@ public class ResponderHomeFragment extends Fragment {
         containerAgencyOperationsMenu = view.findViewById(R.id.containerAgencyOperationsMenu);
         containerResponderActiveIncidents = view.findViewById(R.id.containerResponderActiveIncidents);
 
+        moveHeadMonitoringMapBelowMetrics(view);
         bindAgencyChrome();
         setupHeadMonitoringMapCard();
         setupHeaderActions();
@@ -207,11 +200,23 @@ public class ResponderHomeFragment extends Fragment {
             }
             if (kpiLabels[i] != null) kpiLabels[i].setText(item.label);
             if (kpiCounts[i] != null) kpiCounts[i].setTextColor(item.accentColor);
-            if (kpiIcons[i] != null) {
-                kpiIcons[i].setImageResource(item.iconRes);
-                kpiIcons[i].setColorFilter(item.accentColor);
-            }
+            if (kpiLabels[i] != null) kpiLabels[i].setTextColor(item.accentColor);
         }
+    }
+
+    private void moveHeadMonitoringMapBelowMetrics(View root) {
+        if (cardHeadMonitoringMap == null || !(cardHeadMonitoringMap.getParent() instanceof LinearLayout)) return;
+        TextView tvLiveQueueTitle = root.findViewById(R.id.tvLiveQueueTitle);
+        if (tvLiveQueueTitle == null || !(tvLiveQueueTitle.getParent() instanceof LinearLayout)) return;
+
+        LinearLayout dashboardContent = (LinearLayout) cardHeadMonitoringMap.getParent();
+        LinearLayout queueSection = (LinearLayout) tvLiveQueueTitle.getParent();
+        if (queueSection.getParent() != dashboardContent) return;
+        int insertionIndex = dashboardContent.indexOfChild(queueSection);
+        if (insertionIndex < 0) return;
+
+        dashboardContent.removeView(cardHeadMonitoringMap);
+        dashboardContent.addView(cardHeadMonitoringMap, insertionIndex);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -246,6 +251,7 @@ public class ResponderHomeFragment extends Fragment {
 
         if (osmHeadMiniMap != null && osmHeadMiniMap.getOverlays().isEmpty()) {
             osmHeadMiniMap.setTileSource(ArmsMapTileSources.satellite());
+            osmHeadMiniMap.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
             osmHeadMiniMap.setMultiTouchControls(true);
             osmHeadMiniMap.getController().setZoom(14.0);
             osmHeadMiniMap.getController().setCenter(new GeoPoint(agencyConfig.stationLat, agencyConfig.stationLng));
@@ -500,7 +506,7 @@ public class ResponderHomeFragment extends Fragment {
         int[] counts = agencyConfig.computeKpiCounts(allWithHistory);
         for (int i = 0; i < 4 && i < kpiCounts.length; i++) {
             if (kpiCounts[i] != null) {
-                kpiCounts[i].setText(String.format(Locale.getDefault(), "%02d", counts[i]));
+                kpiCounts[i].setText(String.format(Locale.getDefault(), "%d", counts[i]));
             }
         }
 
@@ -715,27 +721,25 @@ public class ResponderHomeFragment extends Fragment {
         if (tvPeople != null) tvPeople.setText("People: " + people);
         if (tvInjured != null) {
             tvInjured.setText("Injured: " + injured);
-            tvInjured.setBackgroundColor(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F1F5F9"));
+            tvInjured.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(injured > 0 ? "#FEE2E2" : "#F1F5F9")));
             tvInjured.setTextColor(Color.parseColor(injured > 0 ? "#B91C1C" : "#334155"));
         }
 
         if (tvAssigned != null) {
             String assignedUnits = rep.optString("assigned_responders", "").trim();
-            tvAssigned.setText("Assigned Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
+            tvAssigned.setText("Agency: " + (assignedUnits.isEmpty() ? agencyConfig.agencyCode : assignedUnits));
         }
 
         if (tvAssignedMemberBadge != null) {
             String memberName = ResponderMemberAssignmentHelper.extractAssignedMemberName(rep, sessionManager, agencyConfig.agencyCode);
             if (!memberName.isEmpty()) {
                 boolean isMe = memberName.equalsIgnoreCase(sessionManager.getUserName());
-                tvAssignedMemberBadge.setText(isMe ? "★ Assigned to You: " + memberName : "Assigned Member: " + memberName);
-                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF"));
+                tvAssignedMemberBadge.setText(isMe ? "★ You: " + memberName : memberName);
+                tvAssignedMemberBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(isMe ? "#DCFCE7" : "#EFF6FF")));
                 tvAssignedMemberBadge.setTextColor(Color.parseColor(isMe ? "#166534" : "#1E3A8A"));
             } else {
-                tvAssignedMemberBadge.setText(sessionManager.isAgencyHead()
-                        ? "Assigned Member: Unassigned (Tap Assign)"
-                        : "Assigned Member: Unassigned");
-                tvAssignedMemberBadge.setBackgroundColor(Color.parseColor("#F1F5F9"));
+                tvAssignedMemberBadge.setText(sessionManager.isAgencyHead() ? "Unassigned • Assign" : "Unassigned");
+                tvAssignedMemberBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F1F5F9")));
                 tvAssignedMemberBadge.setTextColor(Color.parseColor("#475569"));
             }
         }
