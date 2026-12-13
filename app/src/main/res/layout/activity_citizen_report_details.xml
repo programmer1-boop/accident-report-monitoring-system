@@ -114,26 +114,6 @@
                 android:orientation="vertical"
                 android:visibility="gone" />
 
-            <!-- Incident Header Info -->
-            <TextView
-                android:id="@+id/tvDetailTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Road Accident"
-                android:textColor="@color/arms_navy"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvDetailTimestamp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Apr 28, 2025 • 10:24 AM · Ref: #ARMS-2025-0042"
-                android:textColor="@color/arms_secondary_text"
-                android:textSize="12sp" />
-
             <!-- Status & Precise Location Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
@@ -150,6 +130,31 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="20dp">
+
+                    <TextView
+                        android:id="@+id/tvDetailTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Road Accident"
+                        android:textColor="@color/arms_navy"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailTimestamp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="14dp"
+                        android:text="Apr 28, 2025 • 10:24 AM · Ref: #ARMS-2025-0042"
+                        android:textColor="@color/arms_secondary_text"
+                        android:textSize="12sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="#BFDBFE" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -482,45 +487,7 @@
                 app:iconPadding="8dp"
                 app:iconTint="@color/arms_white" />
 
-            <!-- Offline First-Aid Guide While Waiting & Send Live Update Row -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCitizenWaitingFirstAid"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="🩹 First-Aid Guide"
-                    android:textColor="@color/arms_navy"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="14dp"
-                    app:strokeColor="#CBD5E1" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCitizenSendSceneUpdate"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="💬 Send Scene Update"
-                    android:textColor="#1D4ED8"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="14dp"
-                    app:strokeColor="#BFDBFE" />
-            </LinearLayout>
 
             <!-- Responder Proof of Resolution Photo Card (Shown when responder attaches scene-cleared photo) -->
             <com.google.android.material.card.MaterialCardView

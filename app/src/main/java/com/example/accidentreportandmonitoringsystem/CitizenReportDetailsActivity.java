@@ -296,54 +296,6 @@ public class CitizenReportDetailsActivity extends AppCompatActivity {
     private void setupCitizenActionsAndResolutionProof(final String reference, final String status) {
         final SessionManager sm = new SessionManager(this);
 
-        com.google.android.material.button.MaterialButton btnFirstAid = findViewById(R.id.btnCitizenWaitingFirstAid);
-        if (btnFirstAid != null) {
-            btnFirstAid.setOnClickListener(v ->
-                    startActivity(new android.content.Intent(this, HelpSupportActivity.class)));
-        }
-
-        com.google.android.material.button.MaterialButton btnSceneUpdate = findViewById(R.id.btnCitizenSendSceneUpdate);
-        if (btnSceneUpdate != null) {
-            btnSceneUpdate.setOnClickListener(v -> {
-                android.widget.EditText input = new android.widget.EditText(this);
-                input.setHint("e.g. Northbound lane blocked, 1 more injured passenger");
-                int pad = (int) (20 * getResources().getDisplayMetrics().density);
-                android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
-                wrap.setPadding(pad, pad / 2, pad, 0);
-                wrap.addView(input);
-
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Send Live Scene Update")
-                        .setMessage("Responders and dispatchers will immediately see this update on #" + reference + ".")
-                        .setView(wrap)
-                        .setPositiveButton("Send Update", (d, w) -> {
-                            String msg = input.getText() != null ? input.getText().toString().trim() : "";
-                            if (msg.isEmpty()) return;
-                            sm.appendResponderNote(reference, "CITIZEN UPDATE", sm.getUserName(), msg);
-                            String token = sm.getAuthToken();
-                            if (token != null && !token.trim().isEmpty() && !token.startsWith("arms_offline_")) {
-                                new IncidentRepository().addIncidentNote(reference, msg, token, new ApiClient.ApiCallback() {
-                                    @Override
-                                    public void onSuccess(JSONObject response) {
-                                        android.widget.Toast.makeText(CitizenReportDetailsActivity.this,
-                                                "✅ Scene update sent to responders!", android.widget.Toast.LENGTH_SHORT).show();
-                                    }
-
-                                    @Override
-                                    public void onError(int statusCode, String errorMessage) {
-                                        android.widget.Toast.makeText(CitizenReportDetailsActivity.this,
-                                                "Saved update locally (" + errorMessage + ")", android.widget.Toast.LENGTH_SHORT).show();
-                                    }
-                                });
-                            } else {
-                                android.widget.Toast.makeText(this, "✅ Scene update saved!", android.widget.Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                        .setNegativeButton("Cancel", null)
-                        .show();
-            });
-        }
-
         com.google.android.material.button.MaterialButton btnCancel = findViewById(R.id.btnCancelMistakenReport);
         if (btnCancel != null) {
             String upper = status != null ? status.trim().toUpperCase() : "PENDING";

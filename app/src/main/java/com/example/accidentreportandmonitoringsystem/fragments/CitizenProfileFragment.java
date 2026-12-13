@@ -61,8 +61,7 @@ public class CitizenProfileFragment extends Fragment {
         tvSubMedicalInfo = view.findViewById(R.id.tvSubMedicalInfo);
 
         MaterialButton btnSignOut = view.findViewById(R.id.btnSignOut);
-        MaterialButton btnQuickEdit = view.findViewById(R.id.btnQuickEditProfile);
-        ImageButton btnProfileSettings = view.findViewById(R.id.btnProfileSettings);
+        ImageButton btnQuickEdit = view.findViewById(R.id.btnQuickEditProfile);
         FrameLayout frameAvatarContainer = view.findViewById(R.id.frameAvatarContainer);
         ivProfileAvatar = view.findViewById(R.id.ivProfileAvatar);
 
@@ -114,11 +113,7 @@ public class CitizenProfileFragment extends Fragment {
         }
 
         if (btnQuickEdit != null) {
-            btnQuickEdit.setOnClickListener(v -> openEditProfile());
-        }
-
-        if (btnProfileSettings != null) {
-            btnProfileSettings.setOnClickListener(v -> {
+            btnQuickEdit.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
                 startActivity(new Intent(requireContext(), SettingsActivity.class));
@@ -157,7 +152,16 @@ public class CitizenProfileFragment extends Fragment {
         loadSavedProfilePicture();
     }
 
-    private void refreshProfileTexts() {
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden) {
+            refreshProfileTexts();
+            loadSavedProfilePicture();
+        }
+    }
+
+    public void refreshProfileTexts() {
         if (sessionManager == null) return;
         String name = sessionManager.getUserName();
         String email = sessionManager.getUserEmail();
@@ -276,19 +280,66 @@ public class CitizenProfileFragment extends Fragment {
     }
 
     private void setupClickListeners(View view) {
-        setupMenuRow(view, R.id.menuPersonalDetails);
-        setupMenuRow(view, R.id.menuAddress);
-        setupMenuRow(view, R.id.menuContact);
-        setupMenuRow(view, R.id.menuEmergencyContact);
-        setupMenuRow(view, R.id.menuMedicalInfo);
-        setupMenuRow(view, R.id.menuSecurity);
+        View rowPersonal = view.findViewById(R.id.menuPersonalDetails);
+        if (rowPersonal != null) {
+            rowPersonal.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.PersonalDetailsActivity.class));
+            });
+        }
+
+        View rowAddress = view.findViewById(R.id.menuAddress);
+        if (rowAddress != null) {
+            rowAddress.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.AddressActivity.class));
+            });
+        }
+
+        View rowContact = view.findViewById(R.id.menuContact);
+        if (rowContact != null) {
+            rowContact.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.ContactInfoActivity.class));
+            });
+        }
+
+        View rowEmergency = view.findViewById(R.id.menuEmergencyContact);
+        if (rowEmergency != null) {
+            rowEmergency.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.EmergencyContactActivity.class));
+            });
+        }
+
+        View rowMedical = view.findViewById(R.id.menuMedicalInfo);
+        if (rowMedical != null) {
+            rowMedical.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.MedicalInfoActivity.class));
+            });
+        }
+
+        View rowSecurity = view.findViewById(R.id.menuSecurity);
+        if (rowSecurity != null) {
+            rowSecurity.setOnClickListener(v -> {
+                if (System.currentTimeMillis() - lastClickTime < 800) return;
+                lastClickTime = System.currentTimeMillis();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.SecurityPasswordActivity.class));
+            });
+        }
 
         View menuNotif = view.findViewById(R.id.menuNotificationsSetting);
         if (menuNotif != null) {
             menuNotif.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                startActivity(new Intent(requireContext(), SettingsActivity.class));
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.NotificationPreferencesActivity.class));
             });
         }
 
@@ -297,11 +348,7 @@ public class CitizenProfileFragment extends Fragment {
             menuPrivacy.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Privacy & Data Protection")
-                        .setMessage("Your personal details, live GPS coordinates, and incident media are encrypted in transit and shared strictly with authorized Valencia City emergency responder agencies (PNP, Red Cross, BFP, and Valencia Medical Center) for emergency dispatch.")
-                        .setPositiveButton("Got It", null)
-                        .show();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.PrivacyPolicyActivity.class));
             });
         }
 
@@ -319,11 +366,7 @@ public class CitizenProfileFragment extends Fragment {
             menuAbout.setOnClickListener(v -> {
                 if (System.currentTimeMillis() - lastClickTime < 800) return;
                 lastClickTime = System.currentTimeMillis();
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("About ARMS")
-                        .setMessage("Accident Report & Monitoring System (ARMS) v1.0.0\nValencia City, Bukidnon\n\nConnecting citizens directly with PNP, Philippine Red Cross, Valencia City Fire Station (BFP), and Valencia Medical Center with real-time GPS dispatch and photo/video evidence.")
-                        .setPositiveButton("Close", null)
-                        .show();
+                startActivity(new Intent(requireContext(), com.example.accidentreportandmonitoringsystem.AboutArmsActivity.class));
             });
         }
     }

@@ -58,7 +58,7 @@
     <!-- Media Preview Container -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="260dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         app:cardBackgroundColor="@color/arms_navy"
         app:cardCornerRadius="16dp"
@@ -68,7 +68,11 @@
         <FrameLayout
             android:id="@+id/containerMediaPreview"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="wrap_content"
+            android:minHeight="200dp"
+            android:maxHeight="320dp"
+            android:foregroundGravity="center"
+            android:gravity="center" />
     </com.google.android.material.card.MaterialCardView>
 
     <!-- Actions -->

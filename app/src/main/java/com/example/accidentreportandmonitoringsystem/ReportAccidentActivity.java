@@ -385,8 +385,11 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
         if (btnRetake != null) btnRetake.setText("Retake");
 
         ImageView preview = new ImageView(this);
-        preview.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        int previewHeight = (int) (getResources().getDisplayMetrics().density * 260);
+        FrameLayout.LayoutParams imageLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, previewHeight);
+        imageLp.gravity = android.view.Gravity.CENTER;
+        preview.setLayoutParams(imageLp);
         preview.setImageURI(photoUri);
         preview.setAdjustViewBounds(true);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -432,8 +435,11 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
         if (btnRetake != null) btnRetake.setText("Record Again");
 
         VideoView preview = new VideoView(this);
-        preview.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        int videoHeight = (int) (getResources().getDisplayMetrics().density * 260);
+        FrameLayout.LayoutParams videoLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, videoHeight);
+        videoLp.gravity = android.view.Gravity.CENTER;
+        preview.setLayoutParams(videoLp);
         MediaController mediaController = new MediaController(this);
         mediaController.setAnchorView(preview);
         preview.setMediaController(mediaController);
@@ -672,14 +678,10 @@ public class ReportAccidentActivity extends AppCompatActivity implements Locatio
             Intent intent = new Intent(ReportAccidentActivity.this, IncidentLocationActivity.class);
             intent.putExtra("has_video", hasVideo);
             intent.putExtra("video_uri", videoUri != null ? videoUri : "");
-            intent.putExtra("photo_base64", photoBase64 != null ? photoBase64 : "");
-            intent.putExtra("evidence_media_json", attachedEvidence != null ? attachedEvidence.toString() : "[]");
-            if (hasCapturedGps) {
-                intent.putExtra("captured_lat", capturedLat);
-                intent.putExtra("captured_lng", capturedLng);
-                intent.putExtra("captured_accuracy", capturedAccuracy);
-                intent.putExtra("captured_address", capturedAddress);
-            }
+            intent.putExtra("captured_lat", capturedLat);
+            intent.putExtra("captured_lng", capturedLng);
+            intent.putExtra("captured_accuracy", capturedAccuracy);
+            intent.putExtra("captured_address", capturedAddress != null ? capturedAddress : "Valencia City, Bukidnon");
             startActivity(intent);
             finish();
         } catch (Exception e) {

@@ -18,6 +18,7 @@ import androidx.fragment.app.Fragment;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.R;
 import com.example.accidentreportandmonitoringsystem.remote.SessionManager;
+import com.example.accidentreportandmonitoringsystem.remote.ValenciaGlobalIncidentStore;
 import com.example.accidentreportandmonitoringsystem.utils.ResponderAgencyConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -79,6 +80,9 @@ public class CitizenReportsFragment extends Fragment {
     }
 
     private void loadAndDisplayReports() {
+        // Render local and global store reports instantly with zero network delay
+        mergeAndDisplayReports(null);
+
         String token = sessionManager.getAuthToken();
         if (token != null && !token.startsWith("arms_instant_token_") && !token.startsWith("arms_fallback_token_")) {
             com.example.accidentreportandmonitoringsystem.remote.ApiClient.get("/incidents/my-reports", token,
@@ -92,22 +96,29 @@ public class CitizenReportsFragment extends Fragment {
                         }
 
                         @Override
-                        public void onError(int statusCode, String errorMessage) {
-                            if (!isAdded()) return;
-                            mergeAndDisplayReports(null);
-                        }
+                        public void onError(int statusCode, String errorMessage) {}
                     });
-        } else {
-            mergeAndDisplayReports(null);
         }
     }
 
     private void mergeAndDisplayReports(@Nullable JSONArray apiReports) {
         try {
             JSONArray local = sessionManager.getLocalReportsForCurrentUser();
+            JSONArray globalStore = ValenciaGlobalIncidentStore.getReports();
 
             JSONArray merged = new JSONArray();
             Set<String> seenRefs = new HashSet<>();
+
+            if (globalStore != null) {
+                for (int i = 0; i < globalStore.length(); i++) {
+                    JSONObject r = globalStore.getJSONObject(i);
+                    String ref = r.optString("incident_reference", "");
+                    if (!ref.isEmpty() && !seenRefs.contains(ref)) {
+                        seenRefs.add(ref);
+                        merged.put(r);
+                    }
+                }
+            }
 
             if (apiReports != null) {
                 for (int i = 0; i < apiReports.length(); i++) {

@@ -13,7 +13,6 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
-import com.example.accidentreportandmonitoringsystem.CameraCaptureActivity;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenAlertsFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenHomeFragment;
 import com.example.accidentreportandmonitoringsystem.fragments.CitizenProfileFragment;
@@ -31,12 +30,12 @@ public class CitizenDashboardActivity extends AppCompatActivity {
     private ImageView ivHome, ivReports, ivNotifications, ivProfile;
     private TextView tvNavHome, tvNavReports, tvNavNotifications, tvNavProfile;
 
-    private final Fragment homeFragment = new CitizenHomeFragment();
-    private final Fragment reportsFragment = new CitizenReportsFragment();
-    private final Fragment alertsFragment = new CitizenAlertsFragment();
-    private final Fragment profileFragment = new CitizenProfileFragment();
-    private final FragmentManager fm = getSupportFragmentManager();
-    private Fragment activeFragment = homeFragment;
+    private CitizenHomeFragment homeFragment;
+    private CitizenReportsFragment reportsFragment;
+    private CitizenAlertsFragment alertsFragment;
+    private CitizenProfileFragment profileFragment;
+    private FragmentManager fm;
+    private Fragment activeFragment;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,17 +80,44 @@ public class CitizenDashboardActivity extends AppCompatActivity {
 
         setupBottomNavigation();
 
-        if (savedInstanceState == null) {
-            fm.beginTransaction().add(R.id.fragmentContainer, profileFragment, "4").hide(profileFragment).commit();
-            fm.beginTransaction().add(R.id.fragmentContainer, alertsFragment, "3").hide(alertsFragment).commit();
-            fm.beginTransaction().add(R.id.fragmentContainer, reportsFragment, "2").hide(reportsFragment).commit();
-            fm.beginTransaction().add(R.id.fragmentContainer, homeFragment, "1").commit();
+        fm = getSupportFragmentManager();
+        homeFragment = (CitizenHomeFragment) fm.findFragmentByTag("home");
+        reportsFragment = (CitizenReportsFragment) fm.findFragmentByTag("reports");
+        alertsFragment = (CitizenAlertsFragment) fm.findFragmentByTag("alerts");
+        profileFragment = (CitizenProfileFragment) fm.findFragmentByTag("profile");
+
+        if (homeFragment == null) {
+            homeFragment = new CitizenHomeFragment();
+            reportsFragment = new CitizenReportsFragment();
+            alertsFragment = new CitizenAlertsFragment();
+            profileFragment = new CitizenProfileFragment();
+
+            fm.beginTransaction()
+                    .add(R.id.fragmentContainer, profileFragment, "profile")
+                    .hide(profileFragment)
+                    .add(R.id.fragmentContainer, alertsFragment, "alerts")
+                    .hide(alertsFragment)
+                    .add(R.id.fragmentContainer, reportsFragment, "reports")
+                    .hide(reportsFragment)
+                    .add(R.id.fragmentContainer, homeFragment, "home")
+                    .commit();
             activeFragment = homeFragment;
             updateActiveTab(0);
+        } else {
+            if (reportsFragment != null && reportsFragment.isVisible()) activeFragment = reportsFragment;
+            else if (alertsFragment != null && alertsFragment.isVisible()) activeFragment = alertsFragment;
+            else if (profileFragment != null && profileFragment.isVisible()) activeFragment = profileFragment;
+            else activeFragment = homeFragment;
+        }
+
+        int startTab = getIntent().getIntExtra("open_tab", -1);
+        if (startTab >= 0 && startTab <= 3) {
+            openTab(startTab);
         }
     }
 
     public void openTab(int tabIndex) {
+        if (homeFragment == null || reportsFragment == null || alertsFragment == null || profileFragment == null) return;
         if (tabIndex == 0) switchFragment(homeFragment);
         else if (tabIndex == 1) switchFragment(reportsFragment);
         else if (tabIndex == 2) switchFragment(alertsFragment);
@@ -113,7 +139,14 @@ public class CitizenDashboardActivity extends AppCompatActivity {
 
     private void switchFragment(Fragment target) {
         if (activeFragment != target) {
-            fm.beginTransaction().hide(activeFragment).show(target).commit();
+            androidx.fragment.app.FragmentTransaction tx = fm.beginTransaction();
+            if (activeFragment != null) {
+                tx.hide(activeFragment);
+            }
+            if (target != null) {
+                tx.show(target);
+            }
+            tx.commit();
             activeFragment = target;
         }
     }
@@ -147,6 +180,17 @@ public class CitizenDashboardActivity extends AppCompatActivity {
         if (label != null) {
             label.setTextColor(active ? whiteText : inactiveTint);
             label.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (tvUserGreeting != null) {
+            tvUserGreeting.setText("Hello, " + sessionManager.getUserName());
+        }
+        if (profileFragment != null && profileFragment.isAdded()) {
+            profileFragment.refreshProfileTexts();
         }
     }
 }

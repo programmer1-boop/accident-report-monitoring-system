@@ -19,7 +19,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import com.example.accidentreportandmonitoringsystem.CameraCaptureActivity;
 import com.example.accidentreportandmonitoringsystem.CitizenDashboardActivity;
 import com.example.accidentreportandmonitoringsystem.CitizenReportDetailsActivity;
 import com.example.accidentreportandmonitoringsystem.IncidentLocationActivity;

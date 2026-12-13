@@ -261,9 +261,11 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         TextView tvAutoLocationBadge = findViewById(R.id.tvAutoLocationBadge);
         TextView btnRefreshGpsLocation = findViewById(R.id.btnRefreshGpsLocation);
 
-        if (!isDispatcherMap && getIntent().hasExtra("captured_lat") && getIntent().hasExtra("captured_lng")) {
-            currentLatitude = getIntent().getDoubleExtra("captured_lat", 7.9064);
-            currentLongitude = getIntent().getDoubleExtra("captured_lng", 125.0942);
+        if (!isDispatcherMap) {
+            double lat = getIntent().getDoubleExtra("captured_lat", 7.9064);
+            double lng = getIntent().getDoubleExtra("captured_lng", 125.0942);
+            currentLatitude = (lat != 0.0) ? lat : 7.9064;
+            currentLongitude = (lng != 0.0) ? lng : 125.0942;
             currentAccuracy = getIntent().getFloatExtra("captured_accuracy", 5.0f);
             hasReceivedLiveGps = true;
             String preAddr = getIntent().getStringExtra("captured_address");
@@ -1354,10 +1356,10 @@ public class IncidentLocationActivity extends AppCompatActivity implements Locat
         Intent intent;
         if (isLoggedInCitizen) {
             intent = new Intent(IncidentLocationActivity.this, CitizenDashboardActivity.class);
+            intent.putExtra("open_tab", 1);
         } else {
             intent = new Intent(IncidentLocationActivity.this, WelcomeActivity.class);
         }
-        intent.putExtra("photo_base64", photoBase64);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
 

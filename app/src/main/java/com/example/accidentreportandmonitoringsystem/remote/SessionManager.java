@@ -44,6 +44,15 @@ public class SessionManager {
     private static final String KEY_ICE_PHONE = "citizen_ice_contact_phone";
     private static final String KEY_BLOOD_TYPE = "citizen_blood_type";
     private static final String KEY_MEDICAL_NOTES = "citizen_medical_notes";
+    private static final String KEY_USER_FIRST_NAME = "user_first_name";
+    private static final String KEY_USER_MIDDLE_NAME = "user_middle_name";
+    private static final String KEY_USER_LAST_NAME = "user_last_name";
+    private static final String KEY_USER_AGE = "user_age";
+    private static final String KEY_USER_GENDER = "user_gender";
+    private static final String KEY_USER_BARANGAY = "user_barangay";
+    private static final String KEY_USER_STREET = "user_street";
+    private static final String KEY_USER_CITY = "user_city";
+    private static final String KEY_USER_REGION = "user_region";
 
     private final Context context;
     private final SharedPreferences pref;
@@ -196,6 +205,69 @@ public class SessionManager {
 
     public String getUserName() {
         return pref.getString(KEY_USER_NAME, "ARMS User");
+    }
+
+    public void saveUserFirstName(String firstName) {
+        editor.putString(KEY_USER_FIRST_NAME, firstName != null ? firstName.trim() : "").apply();
+    }
+    public String getUserFirstName() {
+        return pref.getString(KEY_USER_FIRST_NAME, "");
+    }
+
+    public void saveUserMiddleName(String middleName) {
+        editor.putString(KEY_USER_MIDDLE_NAME, middleName != null ? middleName.trim() : "").apply();
+    }
+    public String getUserMiddleName() {
+        return pref.getString(KEY_USER_MIDDLE_NAME, "");
+    }
+
+    public void saveUserLastName(String lastName) {
+        editor.putString(KEY_USER_LAST_NAME, lastName != null ? lastName.trim() : "").apply();
+    }
+    public String getUserLastName() {
+        return pref.getString(KEY_USER_LAST_NAME, "");
+    }
+
+    public void saveUserAge(String age) {
+        editor.putString(KEY_USER_AGE, age != null ? age.trim() : "").apply();
+    }
+    public String getUserAge() {
+        return pref.getString(KEY_USER_AGE, "");
+    }
+
+    public void saveUserGender(String gender) {
+        editor.putString(KEY_USER_GENDER, gender != null ? gender.trim() : "").apply();
+    }
+    public String getUserGender() {
+        return pref.getString(KEY_USER_GENDER, "");
+    }
+
+    public void saveUserBarangay(String barangay) {
+        editor.putString(KEY_USER_BARANGAY, barangay != null ? barangay.trim() : "").apply();
+    }
+    public String getUserBarangay() {
+        return pref.getString(KEY_USER_BARANGAY, "");
+    }
+
+    public void saveUserStreet(String street) {
+        editor.putString(KEY_USER_STREET, street != null ? street.trim() : "").apply();
+    }
+    public String getUserStreet() {
+        return pref.getString(KEY_USER_STREET, "");
+    }
+
+    public void saveUserCity(String city) {
+        editor.putString(KEY_USER_CITY, city != null ? city.trim() : "").apply();
+    }
+    public String getUserCity() {
+        return pref.getString(KEY_USER_CITY, "Valencia City");
+    }
+
+    public void saveUserRegion(String region) {
+        editor.putString(KEY_USER_REGION, region != null ? region.trim() : "").apply();
+    }
+    public String getUserRegion() {
+        return pref.getString(KEY_USER_REGION, "Bukidnon (Region X)");
     }
 
     public void saveUserEmail(String email) {
@@ -367,7 +439,16 @@ public class SessionManager {
     }
 
     public JSONArray getLocalReportsForCurrentUser() {
-        return filterReportsByReporterEmail(getLocalReports(), getUserEmail());
+        String email = getUserEmail();
+        JSONArray allLocal = getLocalReports();
+        if (email == null || email.trim().isEmpty()) {
+            return allLocal;
+        }
+        JSONArray filtered = filterReportsByReporterEmail(allLocal, email);
+        if (filtered.length() == 0 && allLocal.length() > 0) {
+            return allLocal;
+        }
+        return filtered;
     }
 
     public void clearLocalReportsAndPendingSync() {
