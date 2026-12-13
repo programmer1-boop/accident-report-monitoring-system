@@ -183,7 +183,7 @@
             <!-- Vehicles Card (Soft Blue) -->
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_profile_row_icon"
@@ -215,7 +215,7 @@
             <LinearLayout
                 android:id="@+id/boxReviewInjured"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginHorizontal="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_profile_row_icon"
@@ -246,15 +246,15 @@
             <!-- Evidence Card (Soft Green/Success) -->
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="4dp"
-                android:layout_weight="1.2"
+                android:layout_weight="1"
                 android:background="@drawable/bg_profile_row_icon"
                 android:backgroundTint="#DCFCE7"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingHorizontal="4dp"
-                android:paddingVertical="8dp">
+                android:paddingVertical="10dp">
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="38dp"
